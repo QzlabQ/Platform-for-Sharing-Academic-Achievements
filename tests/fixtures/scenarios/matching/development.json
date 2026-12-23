@@ -1,0 +1,47 @@
+{
+  "case": "T-28",
+  "achievement_id": "e9531843-05cf-5bd3-abfb-f1a5ddf423db",
+  "namesakes": [
+    {
+      "id": "80452617-475f-5421-846a-1850d8efef94",
+      "position_no": 1,
+      "raw_name": "王宁",
+      "scholar_id": "318a53c7-da4a-546c-a422-f160789765aa",
+      "confirmed": true,
+      "institution_ids": [
+        "ff9872c4-312a-5eaa-b172-f0032bb2c0a3"
+      ]
+    },
+    {
+      "id": "e2b430af-7adb-5990-97b7-bdbdef8761d2",
+      "position_no": 2,
+      "raw_name": "王宁",
+      "scholar_id": "23747d85-d94e-5232-9096-158e25729742",
+      "confirmed": true,
+      "institution_ids": [
+        "a45c8e5e-c140-52dd-b561-34e361f24eb2"
+      ]
+    }
+  ],
+  "expected_distinct_scholars": 2,
+  "one_author_two_institutions": {
+    "id": "7bfe610a-82e6-5256-82af-a025c935c933",
+    "position_no": 3,
+    "raw_name": "穆飞",
+    "scholar_id": "88a1ed6f-401e-567c-b1b1-31e07520daff",
+    "confirmed": true,
+    "institution_ids": [
+      "0d7c5f8b-2186-5692-8230-940c2b79c2fa",
+      "68aacc0d-be79-5de3-9fc9-8745a3f23856"
+    ]
+  },
+  "before_review": {
+    "contribution_id": "80452617-475f-5421-846a-1850d8efef94",
+    "scholar_id": null,
+    "confirmed": false,
+    "candidate_ids": [
+      "318a53c7-da4a-546c-a422-f160789765aa",
+      "23747d85-d94e-5232-9096-158e25729742"
+    ]
+  }
+}

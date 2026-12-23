@@ -1,0 +1,39 @@
+{
+  "dataset": "minimal",
+  "version": "1.0.0",
+  "simulated": true,
+  "seed": 20261231,
+  "reference_time": "2026-12-31T00:00:00Z",
+  "faker_version": "37.4.0",
+  "locale": "zh_CN",
+  "expected_by_type": {
+    "paper": 18,
+    "patent": 4,
+    "project": 4,
+    "award": 4
+  },
+  "expected_counts": {
+    "achievements": 30,
+    "contributions": 90,
+    "source_records": 31,
+    "scholars": 12,
+    "portals": 12,
+    "institutions": 4,
+    "domains": 5,
+    "tasks": 2,
+    "claims": 4,
+    "corrections": 2,
+    "notifications": 6,
+    "accounts": 10,
+    "sources": 2
+  },
+  "sha256": {
+    "minimal/data.json": "6cb04b63647315a09e544a4ab813c74fc7d08489b357b45df5e1c65e20d78614",
+    "scenarios/cleaning/minimal.json": "0b3882508ebf3026a088510c328ad079651834da1cfa20975bf004e40eddbb56",
+    "scenarios/matching/minimal.json": "3e25da10699b9aaf0f7376f151e12cd78d82f5fac28a635d2d59caaa0bb0956d",
+    "scenarios/statistics/minimal.json": "32855d13b869ed786171bb174077b560be9973b3725874afef0a6d90b2826d40",
+    "scenarios/claim/minimal.json": "65e0c3c8775fcfebb7868665fe859f7e0f8f96f75f4ba7e2709ea28fc4ef9168",
+    "scenarios/search/minimal.json": "62c703789ed36f1b74e770e713773b9496633d48602649be12197a8fd308e614",
+    "scenarios/collection/minimal.json": "a49dd9c837fbef222c05a47bed9fdfabc8e31a727f89f0a31604320e9f78cf6d"
+  }
+}
