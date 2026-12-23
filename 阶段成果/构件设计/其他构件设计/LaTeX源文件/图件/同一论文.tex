@@ -1,0 +1,39 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.6}{12}\selectfont,>=Stealth]
+\definecolor{sky}{HTML}{E8F2FB}
+\definecolor{mint}{HTML}{E5F4F0}
+\definecolor{sand}{HTML}{FFF2DD}
+\path[draw=ink!48,fill=sky,line width=.55pt,rounded corners=1.7mm] (0.0,0.0) rectangle (44.0,14.0);
+\node[align=center,text=ink,font=\fontsize{9.7}{12}\selectfont] at (22,4.2) {\bfseries 来源甲与来源乙};
+\node[align=center,text=black,font=\fontsize{8.6}{12}\selectfont] at (22,9.7) {各有一条论文著录};
+\path[draw=sea!48,fill=mint,line width=.55pt,rounded corners=1.7mm] (55.0,0.0) rectangle (99.0,14.0);
+\node[align=center,text=sea,font=\fontsize{9.7}{12}\selectfont] at (77,4.2) {\bfseries 采集与清洗};
+\node[align=center,text=black,font=\fontsize{8.6}{12}\selectfont] at (77,9.7) {保留两份原件和署名};
+\path[draw=warm!48,fill=sand,line width=.55pt,rounded corners=1.7mm] (110.0,0.0) rectangle (154.0,14.0);
+\node[align=center,text=warm,font=\fontsize{9.7}{12}\selectfont] at (132,4.2) {\bfseries 比对证据};
+\node[align=center,text=black,font=\fontsize{8.6}{12}\selectfont] at (132,9.7) {相同 DOI，等待核实};
+\draw[->,ink!80,line width=.8pt] (44,7) -- (55,7);
+\draw[->,ink!80,line width=.8pt] (99,7) -- (110,7);
+\draw[->,ink!80,line width=.8pt] (132,14) -- (132,25);
+\path[draw=sea!48,fill=mint,line width=.55pt,rounded corners=1.7mm] (110.0,25.0) rectangle (154.0,39.0);
+\node[align=center,text=sea,font=\fontsize{9.7}{12}\selectfont] at (132,29.2) {\bfseries 审核人确认};
+\node[align=center,text=black,font=\fontsize{8.6}{12}\selectfont] at (132,34.7) {正式论文 A};
+\path[draw=ink!48,fill=sky,line width=.55pt,rounded corners=1.7mm] (55.0,25.0) rectangle (99.0,39.0);
+\node[align=center,text=ink,font=\fontsize{9.7}{12}\selectfont] at (77,29.2) {\bfseries 检索结果};
+\node[align=center,text=black,font=\fontsize{8.6}{12}\selectfont] at (77,34.7) {一项成果、两处出处};
+\path[draw=ink!48,fill=sky,line width=.55pt,rounded corners=1.7mm] (0.0,25.0) rectangle (44.0,39.0);
+\node[align=center,text=ink,font=\fontsize{9.7}{12}\selectfont] at (22,29.2) {\bfseries 统计结果};
+\node[align=center,text=black,font=\fontsize{8.6}{12}\selectfont] at (22,34.7) {全站一篇、两校有记录};
+\draw[->,ink!80,line width=.8pt] (110,32) -- (99,32);
+\draw[->,ink!80,line width=.8pt] (55,32) -- (44,32);
+\end{tikzpicture}\end{document}

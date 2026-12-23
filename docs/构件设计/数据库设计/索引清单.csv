@@ -1,0 +1,126 @@
+﻿表名,索引名,索引定义
+user_account,account_login,CREATE UNIQUE INDEX account_login ON scholar.user_account USING btree (lower(btrim(login_name)))
+user_account,user_account_id_credential_ref_key,"CREATE UNIQUE INDEX user_account_id_credential_ref_key ON scholar.user_account USING btree (id, credential_ref)"
+user_account,user_account_pkey,CREATE UNIQUE INDEX user_account_pkey ON scholar.user_account USING btree (id)
+institution,institution_authority_key_key,CREATE UNIQUE INDEX institution_authority_key_key ON scholar.institution USING btree (authority_key)
+institution,institution_lookup,"CREATE INDEX institution_lookup ON scholar.institution USING btree (lower(name), country_code)"
+institution,institution_pkey,CREATE UNIQUE INDEX institution_pkey ON scholar.institution USING btree (id)
+institution,institution_tree,CREATE INDEX institution_tree ON scholar.institution USING btree (parent_id)
+institution_alias,alias_lookup,CREATE INDEX alias_lookup ON scholar.institution_alias USING btree (lower(alias)) WHERE (approved_by IS NOT NULL)
+institution_alias,institution_alias_pkey,"CREATE UNIQUE INDEX institution_alias_pkey ON scholar.institution_alias USING btree (institution_id, alias)"
+scholar,scholar_name,"CREATE INDEX scholar_name ON scholar.scholar USING btree (lower(name), id)"
+scholar,scholar_orcid_key,CREATE UNIQUE INDEX scholar_orcid_key ON scholar.scholar USING btree (orcid)
+scholar,scholar_pkey,CREATE UNIQUE INDEX scholar_pkey ON scholar.scholar USING btree (id)
+affiliation,affiliation_org,"CREATE INDEX affiliation_org ON scholar.affiliation USING btree (institution_id, scholar_id)"
+affiliation,affiliation_person,"CREATE INDEX affiliation_person ON scholar.affiliation USING btree (scholar_id, start_on)"
+affiliation,affiliation_pkey,CREATE UNIQUE INDEX affiliation_pkey ON scholar.affiliation USING btree (id)
+domain,domain_code_key,CREATE UNIQUE INDEX domain_code_key ON scholar.domain USING btree (code)
+domain,domain_parent,"CREATE INDEX domain_parent ON scholar.domain USING btree (parent_id, code) WHERE enabled"
+domain,domain_pkey,CREATE UNIQUE INDEX domain_pkey ON scholar.domain USING btree (id)
+data_source,data_source_pkey,CREATE UNIQUE INDEX data_source_pkey ON scholar.data_source USING btree (id)
+data_source,data_source_source_name_key,CREATE UNIQUE INDEX data_source_source_name_key ON scholar.data_source USING btree (source_name)
+collection_task,collection_task_id_source_id_key,"CREATE UNIQUE INDEX collection_task_id_source_id_key ON scholar.collection_task USING btree (id, source_id)"
+collection_task,collection_task_pkey,CREATE UNIQUE INDEX collection_task_pkey ON scholar.collection_task USING btree (id)
+collection_task,collection_task_request_key_key,CREATE UNIQUE INDEX collection_task_request_key_key ON scholar.collection_task USING btree (request_key)
+collection_task,task_queue,"CREATE INDEX task_queue ON scholar.collection_task USING btree (next_run_at, id) WHERE (state = ANY (ARRAY['queued'::text, 'retry'::text]))"
+collection_task,task_source_active,CREATE UNIQUE INDEX task_source_active ON scholar.collection_task USING btree (source_id) WHERE (state = 'running'::text)
+collection_task,task_source_history,"CREATE INDEX task_source_history ON scholar.collection_task USING btree (source_id, created_at DESC)"
+processing_batch,processing_batch_id_source_id_key,"CREATE UNIQUE INDEX processing_batch_id_source_id_key ON scholar.processing_batch USING btree (id, source_id)"
+processing_batch,processing_batch_pkey,CREATE UNIQUE INDEX processing_batch_pkey ON scholar.processing_batch USING btree (id)
+processing_batch,processing_batch_task_id_batch_no_key,"CREATE UNIQUE INDEX processing_batch_task_id_batch_no_key ON scholar.processing_batch USING btree (task_id, batch_no)"
+processing_batch,processing_batch_task_id_id_key,"CREATE UNIQUE INDEX processing_batch_task_id_id_key ON scholar.processing_batch USING btree (task_id, id)"
+source_record,source_record_id_source_id_key,"CREATE UNIQUE INDEX source_record_id_source_id_key ON scholar.source_record USING btree (id, source_id)"
+source_record,source_record_pkey,CREATE UNIQUE INDEX source_record_pkey ON scholar.source_record USING btree (id)
+source_record,source_record_source_id_source_record_id_digest_key,"CREATE UNIQUE INDEX source_record_source_id_source_record_id_digest_key ON scholar.source_record USING btree (source_id, source_record_id, digest) NULLS NOT DISTINCT"
+processing_entry,entry_record,"CREATE INDEX entry_record ON scholar.processing_entry USING btree (record_id, batch_id)"
+processing_entry,processing_entry_pkey,"CREATE UNIQUE INDEX processing_entry_pkey ON scholar.processing_entry USING btree (batch_id, row_no)"
+achievement,achievement_id_type_key,"CREATE UNIQUE INDEX achievement_id_type_key ON scholar.achievement USING btree (id, type)"
+achievement,achievement_list,"CREATE INDEX achievement_list ON scholar.achievement USING btree (type, year DESC NULLS LAST, id) WHERE ((review_status = 'reviewed'::text) AND (visibility = 'public'::text))"
+achievement,achievement_pkey,CREATE UNIQUE INDEX achievement_pkey ON scholar.achievement USING btree (id)
+achievement,achievement_review,"CREATE INDEX achievement_review ON scholar.achievement USING btree (review_status, updated_at, id)"
+achievement,achievement_title,"CREATE INDEX achievement_title ON scholar.achievement USING btree (substr(title_normalized, 1, 150), year)"
+achievement_source,achievement_source_achievement_id_record_id_key,"CREATE UNIQUE INDEX achievement_source_achievement_id_record_id_key ON scholar.achievement_source USING btree (achievement_id, record_id)"
+achievement_source,achievement_source_pkey,CREATE UNIQUE INDEX achievement_source_pkey ON scholar.achievement_source USING btree (record_id)
+paper,paper_doi_key,CREATE UNIQUE INDEX paper_doi_key ON scholar.paper USING btree (doi)
+paper,paper_pkey,CREATE UNIQUE INDEX paper_pkey ON scholar.paper USING btree (achievement_id)
+patent,patent_country_code_application_no_key,"CREATE UNIQUE INDEX patent_country_code_application_no_key ON scholar.patent USING btree (country_code, application_no)"
+patent,patent_pkey,CREATE UNIQUE INDEX patent_pkey ON scholar.patent USING btree (achievement_id)
+patent_document,patent_document_pkey,"CREATE UNIQUE INDEX patent_document_pkey ON scholar.patent_document USING btree (patent_id, kind_code, publication_no)"
+research_project,research_project_funder_approval_no_key,"CREATE UNIQUE INDEX research_project_funder_approval_no_key ON scholar.research_project USING btree (funder, approval_no)"
+research_project,research_project_pkey,CREATE UNIQUE INDEX research_project_pkey ON scholar.research_project USING btree (achievement_id)
+award,award_issuer_award_year_award_no_key,"CREATE UNIQUE INDEX award_issuer_award_year_award_no_key ON scholar.award USING btree (issuer, award_year, award_no)"
+award,award_pkey,CREATE UNIQUE INDEX award_pkey ON scholar.award USING btree (achievement_id)
+contribution,contribution_achievement_id_position_no_key,"CREATE UNIQUE INDEX contribution_achievement_id_position_no_key ON scholar.contribution USING btree (achievement_id, position_no)"
+contribution,contribution_pkey,CREATE UNIQUE INDEX contribution_pkey ON scholar.contribution USING btree (id)
+contribution,contribution_scholar,"CREATE INDEX contribution_scholar ON scholar.contribution USING btree (scholar_id, achievement_id) WHERE confirmed"
+contribution_institution,contribution_institution_pkey,"CREATE UNIQUE INDEX contribution_institution_pkey ON scholar.contribution_institution USING btree (contribution_id, institution_id)"
+achievement_institution,achievement_institution_pkey,"CREATE UNIQUE INDEX achievement_institution_pkey ON scholar.achievement_institution USING btree (achievement_id, institution_id)"
+achievement_institution,institution_works,"CREATE INDEX institution_works ON scholar.achievement_institution USING btree (institution_id, achievement_id)"
+domain_assignment,domain_assignment_pkey,"CREATE UNIQUE INDEX domain_assignment_pkey ON scholar.domain_assignment USING btree (achievement_id, domain_id)"
+domain_assignment,domain_works,"CREATE INDEX domain_works ON scholar.domain_assignment USING btree (domain_id, achievement_id)"
+domain_assignment,one_primary_domain,CREATE UNIQUE INDEX one_primary_domain ON scholar.domain_assignment USING btree (achievement_id) WHERE is_primary
+scholar_portal,scholar_portal_owner_id_key,CREATE UNIQUE INDEX scholar_portal_owner_id_key ON scholar.scholar_portal USING btree (owner_id)
+scholar_portal,scholar_portal_pkey,CREATE UNIQUE INDEX scholar_portal_pkey ON scholar.scholar_portal USING btree (id)
+scholar_portal,scholar_portal_scholar_id_key,CREATE UNIQUE INDEX scholar_portal_scholar_id_key ON scholar.scholar_portal USING btree (scholar_id)
+portal_item,item_achievement,CREATE INDEX item_achievement ON scholar.portal_item USING btree (achievement_id)
+portal_item,portal_item_pkey,"CREATE UNIQUE INDEX portal_item_pkey ON scholar.portal_item USING btree (portal_id, achievement_id)"
+claim_application,claim_application_id_applicant_id_key,"CREATE UNIQUE INDEX claim_application_id_applicant_id_key ON scholar.claim_application USING btree (id, applicant_id)"
+claim_application,claim_application_pkey,CREATE UNIQUE INDEX claim_application_pkey ON scholar.claim_application USING btree (id)
+claim_application,claim_by_user,"CREATE INDEX claim_by_user ON scholar.claim_application USING btree (applicant_id, updated_at DESC)"
+claim_application,claim_in_progress,"CREATE UNIQUE INDEX claim_in_progress ON scholar.claim_application USING btree (portal_id) WHERE (state = ANY (ARRAY['submitted'::text, 'verifying'::text, 'reviewing'::text]))"
+claim_application,claim_review_queue,"CREATE INDEX claim_review_queue ON scholar.claim_application USING btree (updated_at, id) WHERE (state = 'reviewing'::text)"
+claim_submission,claim_submission_applicant_id_request_key_key,"CREATE UNIQUE INDEX claim_submission_applicant_id_request_key_key ON scholar.claim_submission USING btree (applicant_id, request_key)"
+claim_submission,claim_submission_pkey,"CREATE UNIQUE INDEX claim_submission_pkey ON scholar.claim_submission USING btree (application_id, material_version)"
+correction_request,correction_object,"CREATE INDEX correction_object ON scholar.correction_request USING btree (target_type, target_id)"
+correction_request,correction_queue,"CREATE INDEX correction_queue ON scholar.correction_request USING btree (state, created_at)"
+correction_request,correction_request_pkey,CREATE UNIQUE INDEX correction_request_pkey ON scholar.correction_request USING btree (id)
+correction_request,correction_request_receipt_digest_key,CREATE UNIQUE INDEX correction_request_receipt_digest_key ON scholar.correction_request USING btree (receipt_digest)
+correction_request,correction_request_receipt_no_key,CREATE UNIQUE INDEX correction_request_receipt_no_key ON scholar.correction_request USING btree (receipt_no)
+correction_request,correction_request_request_key_key,CREATE UNIQUE INDEX correction_request_request_key_key ON scholar.correction_request USING btree (request_key)
+match_candidate,match_candidate_pkey,CREATE UNIQUE INDEX match_candidate_pkey ON scholar.match_candidate USING btree (id)
+match_candidate,pending_pair,"CREATE UNIQUE INDEX pending_pair ON scholar.match_candidate USING btree (entity_type, LEAST(left_id, right_id), GREATEST(left_id, right_id)) WHERE (decision = 'pending'::text)"
+audit_log,audit_batch,CREATE INDEX audit_batch ON scholar.audit_log USING btree (batch_id) WHERE (batch_id IS NOT NULL)
+audit_log,audit_log_pkey,CREATE UNIQUE INDEX audit_log_pkey ON scholar.audit_log USING btree (id)
+audit_log,audit_object,"CREATE INDEX audit_object ON scholar.audit_log USING btree (object_type, object_id, created_at DESC)"
+audit_log,audit_request,CREATE INDEX audit_request ON scholar.audit_log USING btree (request_id)
+update_record,update_record_entity_type_entity_id_to_version_key,"CREATE UNIQUE INDEX update_record_entity_type_entity_id_to_version_key ON scholar.update_record USING btree (entity_type, entity_id, to_version)"
+update_record,update_record_pkey,CREATE UNIQUE INDEX update_record_pkey ON scholar.update_record USING btree (id)
+update_source,update_source_pkey,"CREATE UNIQUE INDEX update_source_pkey ON scholar.update_source USING btree (update_id, record_id)"
+merge_event,merge_event_candidate_id_key,CREATE UNIQUE INDEX merge_event_candidate_id_key ON scholar.merge_event USING btree (candidate_id)
+merge_event,merge_event_pkey,CREATE UNIQUE INDEX merge_event_pkey ON scholar.merge_event USING btree (id)
+merge_event,merged_once,CREATE UNIQUE INDEX merged_once ON scholar.merge_event USING btree (absorbed_id) WHERE (rollback_log_id IS NULL)
+index_task,index_queue,"CREATE INDEX index_queue ON scholar.index_task USING btree (ready_at, update_id) WHERE (state = ANY (ARRAY['pending'::text, 'failed'::text]))"
+index_task,index_task_pkey,CREATE UNIQUE INDEX index_task_pkey ON scholar.index_task USING btree (update_id)
+notification_event,notification_event_audit_id_recipient_id_target_id_key,"CREATE UNIQUE INDEX notification_event_audit_id_recipient_id_target_id_key ON scholar.notification_event USING btree (audit_id, recipient_id, target_id)"
+notification_event,notification_event_pkey,CREATE UNIQUE INDEX notification_event_pkey ON scholar.notification_event USING btree (id)
+notification_event,notification_inbox,"CREATE INDEX notification_inbox ON scholar.notification_event USING btree (recipient_id, created_at DESC)"
+delivery_attempt,delivered_once,"CREATE UNIQUE INDEX delivered_once ON scholar.delivery_attempt USING btree (event_id, channel) WHERE (state = 'sent'::text)"
+delivery_attempt,delivery_attempt_pkey,"CREATE UNIQUE INDEX delivery_attempt_pkey ON scholar.delivery_attempt USING btree (event_id, channel, attempt_no)"
+delivery_attempt,delivery_queue,CREATE INDEX delivery_queue ON scholar.delivery_attempt USING btree (scheduled_at) WHERE (state = 'pending'::text)
+search_snapshot,search_snapshot_pkey,CREATE UNIQUE INDEX search_snapshot_pkey ON scholar.search_snapshot USING btree (id)
+search_snapshot,snapshot_expiry,CREATE INDEX snapshot_expiry ON scholar.search_snapshot USING btree (expires_at)
+cache_epoch,cache_epoch_pkey,CREATE UNIQUE INDEX cache_epoch_pkey ON scholar.cache_epoch USING btree (namespace)
+access_session,access_session_pkey,CREATE UNIQUE INDEX access_session_pkey ON scholar.access_session USING btree (id)
+access_session,access_session_token_digest_key,CREATE UNIQUE INDEX access_session_token_digest_key ON scholar.access_session USING btree (token_digest)
+access_session,live_session,"CREATE INDEX live_session ON scholar.access_session USING btree (account_id, expires_at) WHERE (revoked_at IS NULL)"
+request_receipt,receipt_lookup,CREATE INDEX receipt_lookup ON scholar.request_receipt USING btree (request_id)
+request_receipt,request_receipt_pkey,"CREATE UNIQUE INDEX request_receipt_pkey ON scholar.request_receipt USING btree (principal, operation, request_key)"
+source_config,source_config_pkey,"CREATE UNIQUE INDEX source_config_pkey ON scholar.source_config USING btree (source_id, config_version)"
+source_import,source_import_id_source_id_key,"CREATE UNIQUE INDEX source_import_id_source_id_key ON scholar.source_import USING btree (id, source_id)"
+source_import,source_import_pkey,CREATE UNIQUE INDEX source_import_pkey ON scholar.source_import USING btree (id)
+source_import,source_import_raw_ref_key,CREATE UNIQUE INDEX source_import_raw_ref_key ON scholar.source_import USING btree (raw_ref)
+task_attempt,task_attempt_pkey,"CREATE UNIQUE INDEX task_attempt_pkey ON scholar.task_attempt USING btree (task_id, lease_id)"
+profile_source,profile_org,"CREATE INDEX profile_org ON scholar.profile_source USING btree (institution_id, record_id) WHERE (institution_id IS NOT NULL)"
+profile_source,profile_source_pkey,CREATE UNIQUE INDEX profile_source_pkey ON scholar.profile_source USING btree (id)
+profile_source,profile_source_scholar_id_institution_id_record_id_key,"CREATE UNIQUE INDEX profile_source_scholar_id_institution_id_record_id_key ON scholar.profile_source USING btree (scholar_id, institution_id, record_id) NULLS NOT DISTINCT"
+annual_coverage,annual_coverage_pkey,"CREATE UNIQUE INDEX annual_coverage_pkey ON scholar.annual_coverage USING btree (scope_digest, year, data_version)"
+claim_attachment,claim_attachment_application_id_id_key,"CREATE UNIQUE INDEX claim_attachment_application_id_id_key ON scholar.claim_attachment USING btree (application_id, id)"
+claim_attachment,claim_attachment_pkey,CREATE UNIQUE INDEX claim_attachment_pkey ON scholar.claim_attachment USING btree (id)
+claim_attachment,claim_attachment_raw_ref_key,CREATE UNIQUE INDEX claim_attachment_raw_ref_key ON scholar.claim_attachment USING btree (raw_ref)
+claim_draft,claim_draft_pkey,CREATE UNIQUE INDEX claim_draft_pkey ON scholar.claim_draft USING btree (application_id)
+submission_attachment,submission_attachment_application_id_material_version_attac_key,"CREATE UNIQUE INDEX submission_attachment_application_id_material_version_attac_key ON scholar.submission_attachment USING btree (application_id, material_version, attachment_id)"
+submission_attachment,submission_attachment_pkey,"CREATE UNIQUE INDEX submission_attachment_pkey ON scholar.submission_attachment USING btree (application_id, material_version, position_no)"
+correction_revision,correction_revision_correction_id_expected_version_id_key,"CREATE UNIQUE INDEX correction_revision_correction_id_expected_version_id_key ON scholar.correction_revision USING btree (correction_id, expected_version, id)"
+correction_revision,correction_revision_pkey,CREATE UNIQUE INDEX correction_revision_pkey ON scholar.correction_revision USING btree (id)
+account_credential,account_credential_credential_ref_key,CREATE UNIQUE INDEX account_credential_credential_ref_key ON scholar.account_credential USING btree (credential_ref)
+account_credential,account_credential_pkey,CREATE UNIQUE INDEX account_credential_pkey ON scholar.account_credential USING btree (account_id)

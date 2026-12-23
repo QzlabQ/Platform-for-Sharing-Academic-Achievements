@@ -1,0 +1,141 @@
+@startuml
+skinparam dpi 180
+skinparam defaultFontName Microsoft YaHei
+skinparam DefaultFontSize 15
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam BackgroundColor White
+skinparam ArrowColor #28546D
+skinparam ArrowFontColor #17374B
+skinparam DefaultFontColor #17374B
+skinparam ClassAttributeIconSize 0
+skinparam ClassBackgroundColor #F3F8FA
+skinparam ClassHeaderBackgroundColor #DAEAEF
+skinparam ClassBorderColor #6495A7
+skinparam ParticipantBackgroundColor #DFEFF3
+skinparam ParticipantBorderColor #477888
+skinparam LifeLineBorderColor #70919C
+skinparam SequenceGroupBackgroundColor #DCF0E9
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceGroupBorderColor #83A7AD
+skinparam SequenceMessageAlign center
+skinparam SequenceArrowThickness 1.4
+skinparam SequenceArrowFontSize 15
+skinparam NoteBackgroundColor #FDF5E2
+skinparam NoteBorderColor #C3AB73
+skinparam NoteFontSize 14
+skinparam UsecaseBackgroundColor #EAF5F4
+skinparam UsecaseBorderColor #548B94
+skinparam StateBackgroundColor #E2F3EE
+skinparam StateBorderColor #558F91
+skinparam ActivityBackgroundColor #E6F2F5
+skinparam ActivityBorderColor #548799
+skinparam ActivityDiamondBackgroundColor #F5EFDA
+skinparam ActivityDiamondBorderColor #A5874C
+skinparam nodesep 34
+skinparam ranksep 47
+class "成果\nAchievement" as C1 {
+- id: UUID
+- title: Text
+- year: Int?
+- reviewStatus: ReviewStatus
+- visibility: Visibility
+- recordVersion: Long
+- qualityFlags: Set<Flag>
++ strongKeys(): Set<Key>
++ isPublic(): Boolean
+}
+class "用户账号\nUserAccount" as C13 {
+- id: UUID
+- roles: Set<Role>
+- loginName: Text
++ hasRole(role): Boolean
+}
+class "采集任务\nCollectionTask" as C15 {
+- id: UUID
+- state: TaskState
+- sourceConfig: Config
+- retryCount: Int
+- checkpoint: Text?
+- lastError: Code?
+- leaseId: UUID?
++ start(): void
++ stop(): void
++ retry(): void
+}
+class "操作日志\nAuditLog" as C17 {
+- id: UUID
+- target: ObjectRef
+- operator: ActorRef
+- action: Text
+- before: Ref?
+- after: Ref?
+- reason: Text
+- at: Time
++ describeChange(): Text
+}
+class "来源记录\nSourceMetadata" as C18 {
+- id: UUID
+- sourceName: Text
+- sourceRecordId: Text?
+- url: Text
+- collectedAt: Time
+- licenseNote: Text
+- rawRef: Ref
+- digest: Text
++ locate(): Ref
+}
+class "更新记录\nUpdateRecord" as C19 {
+- id: UUID
+- target: ObjectRef
+- fromVersion: Long?
+- toVersion: Long
+- changedAt: Time
+- reason: Text
++ compare(): Diff
+}
+class "处理批次\nProcessingBatch" as C21 {
+- id: UUID
+- startAt: Text?
+- nextAt: Text?
+- counts: Map
++ commit(): void
+}
+class "匹配候选\nMatchCandidate" as C22 {
+- id: UUID
+- left: ObjectRef
+- right: ObjectRef
+- score: Decimal?
+- ruleVersion: Text
+- decision: State
++ decide(): void
+}
+class "同步事项\nIndexTask" as C25 {
+- id: UUID
+- target: ObjectRef
+- version: Long
+- status: State
+- action: Text
++ apply(): void
+}
+class "处理明细\nProcessingEntry" as C26 {
+- id: UUID
+- sourceRef: Ref
+- result: State
+- ruleVersion: Text
+- reason: Text?
++ classify(): void
+}
+
+C15 "1" *-- "0..*" C21
+C21 "1" *-- "0..*" C26
+C26 "0..*" -- "0..1" C18 : 识别原件
+C18 "1..*" -- "0..1" C1 : 归入
+C26 "0..1" -- "0..*" C22 : 产生
+C19 "0..*" -- "0..1" C21 : 来源批次
+C19 "0..*" -- "0..*" C18 : 依据
+C19 "0..*" -- "1" C17 : 记录操作
+C19 "1" -- "0..1" C25
+C15 "0..*" -- "0..1" C13 : 创建人
+C17 "0..*" -- "0..1" C13 : 人工操作
+@enduml

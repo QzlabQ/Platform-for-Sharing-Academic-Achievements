@@ -1,0 +1,50 @@
+{
+  "size": 100,
+  "track_total_hits": true,
+  "query": {
+    "bool": {
+      "filter": [
+        {
+          "term": {
+            "visibility": "public"
+          }
+        },
+        {
+          "term": {
+            "review_status": "reviewed"
+          }
+        }
+      ],
+      "should": [
+        {
+          "multi_match": {
+            "query": "研究",
+            "fields": [
+              "name^3",
+              "domains"
+            ]
+          }
+        },
+        {
+          "constant_score": {
+            "filter": {
+              "term": {
+                "identifiers": "0000-0002-1825-0097"
+              }
+            },
+            "boost": 0
+          }
+        }
+      ],
+      "minimum_should_match": 1
+    }
+  },
+  "sort": [
+    {
+      "_score": "desc"
+    },
+    {
+      "scholar_id": "asc"
+    }
+  ]
+}

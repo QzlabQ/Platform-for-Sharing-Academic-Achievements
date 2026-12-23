@@ -1,0 +1,127 @@
+@startuml
+skinparam dpi 180
+skinparam defaultFontName Microsoft YaHei
+skinparam DefaultFontSize 15
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam BackgroundColor White
+skinparam ArrowColor #28546D
+skinparam ArrowFontColor #17374B
+skinparam DefaultFontColor #17374B
+skinparam ClassAttributeIconSize 0
+skinparam ClassBackgroundColor #F3F8FA
+skinparam ClassHeaderBackgroundColor #DAEAEF
+skinparam ClassBorderColor #6495A7
+skinparam ParticipantBackgroundColor #DFEFF3
+skinparam ParticipantBorderColor #477888
+skinparam LifeLineBorderColor #70919C
+skinparam SequenceGroupBackgroundColor #DCF0E9
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceGroupBorderColor #83A7AD
+skinparam SequenceMessageAlign center
+skinparam SequenceArrowThickness 1.4
+skinparam SequenceArrowFontSize 15
+skinparam NoteBackgroundColor #FDF5E2
+skinparam NoteBorderColor #C3AB73
+skinparam NoteFontSize 14
+skinparam UsecaseBackgroundColor #EAF5F4
+skinparam UsecaseBorderColor #548B94
+skinparam StateBackgroundColor #E2F3EE
+skinparam StateBorderColor #558F91
+skinparam ActivityBackgroundColor #E6F2F5
+skinparam ActivityBorderColor #548799
+skinparam ActivityDiamondBackgroundColor #F5EFDA
+skinparam ActivityDiamondBorderColor #A5874C
+skinparam nodesep 34
+skinparam ranksep 47
+class "成果\nAchievement" as C1 {
+- id: UUID
+- title: Text
+- year: Int?
+- reviewStatus: ReviewStatus
+- visibility: Visibility
+- recordVersion: Long
+- qualityFlags: Set<Flag>
++ strongKeys(): Set<Key>
++ isPublic(): Boolean
+}
+class "论文\nPaper" as C2 {
+- doi: Text?
+- venue: Text?
++ strongKeys(): Set<Key>
+}
+class "专利\nPatent" as C3 {
+- countryCode: Text
+- applicationNo: Text?
+- kindCode: Text?
++ strongKeys(): Set<Key>
+}
+class "科研项目\nResearchProject" as C4 {
+- funder: Text
+- approvalNo: Text?
++ strongKeys(): Set<Key>
+}
+class "获奖\nAward" as C5 {
+- issuer: Text
+- awardNo: Text?
+- grade: Text?
++ strongKeys(): Set<Key>
+}
+class "成果参与记录\nAchievementContribution" as C6 {
+- id: UUID
+- rawName: Text
+- position: Int?
+- roles: Set<Role>
+- confirmState: State
++ confirm(scholarId): void
+}
+class "学者\nScholar" as C7 {
+- id: UUID
+- name: Text
+- orcid: Text?
++ publicProfile(): Profile
+}
+class "机构\nInstitution" as C8 {
+- id: UUID
+- name: Text
+- aliases: Set<Text>
++ addAlias(name): void
+}
+class "领域\nDomain" as C11 {
+- id: UUID
+- code: Text
+- name: Text
+- enabled: Boolean
+- level: Int
++ disable(): void
+}
+class "领域归属\nDomainAssignment" as C12 {
+- id: UUID
+- isPrimary: Boolean
+- confidence: Decimal?
+- reviewerId: UUID?
+- evidence: Text
++ confirm(): void
+}
+class "任职记录\nAffiliation" as C20 {
+- id: UUID
+- start: Date?
+- end: Date?
+- source: Ref
++ activeAt(date): Boolean
+}
+
+C1 <|-- C2
+C1 <|-- C3
+C1 <|-- C4
+C1 <|-- C5
+C1 "1" *-- "0..*" C6
+C6 "0..*" -- "0..1" C7 : 确认身份
+C7 "1" -- "0..*" C20
+C20 "0..*" -- "1" C8
+C6 "0..*" -right- "0..*" C8 : 原署名单位
+C1 "0..*" -- "0..*" C8 : 成果所属单位
+C1 "1" *-- "0..*" C12
+C12 "0..*" -- "1" C11
+C11 "0..1" -- "0..*" C11 : 上级与下级
+@enduml

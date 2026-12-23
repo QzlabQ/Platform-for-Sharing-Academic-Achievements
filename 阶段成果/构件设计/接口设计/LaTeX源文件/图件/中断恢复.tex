@@ -1,0 +1,37 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.3}{12.6}\selectfont,>=Stealth]
+\definecolor{boxc}{HTML}{ECF4FB}
+\node[draw=ink!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n00) at (23,0) {\color{ink}\bfseries 原件未上传\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 第二批缺少可用引用};
+\definecolor{boxc}{HTML}{EAF6F1}
+\node[draw=sea!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n01) at (77,0) {\color{sea}\bfseries 已确认 100 条\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 保留第一批结束位置};
+\definecolor{boxc}{HTML}{FFF5E7}
+\node[draw=warm!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n02) at (131,0) {\color{warm}\bfseries 恢复读取\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 重新保存第二批原件};
+\draw[->,ink!80,line width=.68pt] (n00.east) -- (n01.west);
+\draw[->,ink!80,line width=.68pt] (n01.east) -- (n02.west);
+\definecolor{boxc}{HTML}{ECF4FB}
+\node[draw=ink!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n10) at (23,22) {\color{ink}\bfseries 写入操作记录失败\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 第二批原件已保存};
+\definecolor{boxc}{HTML}{EAF6F1}
+\node[draw=sea!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n11) at (77,22) {\color{sea}\bfseries 已确认 100 条\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 本批数据库变更一起取消};
+\definecolor{boxc}{HTML}{FFF5E7}
+\node[draw=warm!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n12) at (131,22) {\color{warm}\bfseries 重做本批\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 核对原件摘要后复用};
+\draw[->,ink!80,line width=.68pt] (n10.east) -- (n11.west);
+\draw[->,ink!80,line width=.68pt] (n11.east) -- (n12.west);
+\definecolor{boxc}{HTML}{ECF4FB}
+\node[draw=ink!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n20) at (23,44) {\color{ink}\bfseries 索引写入失败\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 第二批已提交};
+\definecolor{boxc}{HTML}{EAF6F1}
+\node[draw=sea!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n21) at (77,44) {\color{sea}\bfseries 已确认 180 条\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 保留最新进度和待办};
+\definecolor{boxc}{HTML}{FFF5E7}
+\node[draw=warm!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n22) at (131,44) {\color{warm}\bfseries 只恢复索引\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 按最新版本继续同步};
+\draw[->,ink!80,line width=.68pt] (n20.east) -- (n21.west);
+\draw[->,ink!80,line width=.68pt] (n21.east) -- (n22.west);
+\end{tikzpicture}\end{document}

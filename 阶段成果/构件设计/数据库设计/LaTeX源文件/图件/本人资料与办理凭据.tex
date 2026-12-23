@@ -1,0 +1,38 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.4}{12.5}\selectfont,
+ box/.style={rectangle,rounded corners=1.2mm,inner sep=1.25mm,align=center,minimum height=14mm,fill=white,draw=rulec,line width=.6pt,text=black},
+ a/.style={-Latex,line width=.85pt,draw=ink,rounded corners=.9mm},
+ b/.style={a,draw=sea},
+ lab/.style={fill=white,text=ink,font=\fontsize{8.4}{10}\selectfont,inner sep=.65mm,align=center},
+ head/.style={text=ink,font=\bfseries\fontsize{10}{12}\selectfont,inner sep=0pt,anchor=west}]
+\node[box,minimum width=55mm,minimum height=10mm,fill=ink!6,draw=ink!58,text=ink,font=\bfseries\fontsize{10.5}{13}\selectfont] (n00) at (34,5){平台账号};
+\node[box,minimum width=55mm,minimum height=10mm,fill=sea!6,draw=sea!58,text=sea,font=\bfseries\fontsize{10.5}{13}\selectfont] (n01) at (132,5){登录会话};
+\draw[draw=ink!70,line width=.75pt] (n00)--node[lab,pos=.16]{1}node[lab,pos=.5,text=sea]{登录}node[lab,pos=.84]{0..*}(n01);
+\node[box,minimum width=55mm,minimum height=10mm,fill=ink!6,draw=ink!58,text=ink,font=\bfseries\fontsize{10.5}{13}\selectfont] (n10) at (34,20){申请主体};
+\node[box,minimum width=55mm,minimum height=10mm,fill=sea!6,draw=sea!58,text=sea,font=\bfseries\fontsize{10.5}{13}\selectfont] (n11) at (132,20){请求回执};
+\draw[draw=ink!70,line width=.75pt] (n10)--node[lab,pos=.16]{1}node[lab,pos=.5,text=sea]{重试核对}node[lab,pos=.84]{0..*}(n11);
+\node[box,minimum width=55mm,minimum height=10mm,fill=ink!6,draw=ink!58,text=ink,font=\bfseries\fontsize{10.5}{13}\selectfont] (n20) at (34,35){认领申请};
+\node[box,minimum width=55mm,minimum height=10mm,fill=sea!6,draw=sea!58,text=sea,font=\bfseries\fontsize{10.5}{13}\selectfont] (n21) at (132,35){本人草稿};
+\draw[draw=ink!70,line width=.75pt] (n20)--node[lab,pos=.16]{1}node[lab,pos=.5,text=sea]{暂存}node[lab,pos=.84]{0..1}(n21);
+\node[box,minimum width=55mm,minimum height=10mm,fill=ink!6,draw=ink!58,text=ink,font=\bfseries\fontsize{10.5}{13}\selectfont] (n30) at (34,50){申请材料版本};
+\node[box,minimum width=55mm,minimum height=10mm,fill=sea!6,draw=sea!58,text=sea,font=\bfseries\fontsize{10.5}{13}\selectfont] (n31) at (132,50){附件关联};
+\draw[draw=ink!70,line width=.75pt] (n30)--node[lab,pos=.16]{1}node[lab,pos=.5,text=sea]{引用}node[lab,pos=.84]{0..5}(n31);
+\node[box,minimum width=55mm,minimum height=10mm,fill=ink!6,draw=ink!58,text=ink,font=\bfseries\fontsize{10.5}{13}\selectfont] (n40) at (34,65){证明文件};
+\node[box,minimum width=55mm,minimum height=10mm,fill=sea!6,draw=sea!58,text=sea,font=\bfseries\fontsize{10.5}{13}\selectfont] (n41) at (132,65){附件关联};
+\draw[draw=ink!70,line width=.75pt] (n40)--node[lab,pos=.16]{1}node[lab,pos=.5,text=sea]{供各版使用}node[lab,pos=.84]{0..*}(n41);
+\node[box,minimum width=55mm,minimum height=10mm,fill=ink!6,draw=ink!58,text=ink,font=\bfseries\fontsize{10.5}{13}\selectfont] (n50) at (34,80){纠错申请};
+\node[box,minimum width=55mm,minimum height=10mm,fill=sea!6,draw=sea!58,text=sea,font=\bfseries\fontsize{10.5}{13}\selectfont] (n51) at (132,80){拟采用的修订};
+\draw[draw=ink!70,line width=.75pt] (n50)--node[lab,pos=.16]{1}node[lab,pos=.5,text=sea]{核对}node[lab,pos=.84]{0..*}(n51);
+
+\end{tikzpicture}
+\end{document}

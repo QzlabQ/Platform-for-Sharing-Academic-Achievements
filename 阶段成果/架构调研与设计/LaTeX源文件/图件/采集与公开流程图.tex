@@ -1,0 +1,42 @@
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFontExistsTF{Cambria}{\setmainfont{Cambria}}{\setmainfont{TeX Gyre Pagella}}
+\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}
+\usetikzlibrary{arrows.meta}
+\definecolor{sfblue}{HTML}{194869}
+\definecolor{sfteal}{HTML}{28695F}
+\definecolor{sfline}{HTML}{AFC4D3}
+\definecolor{sflight}{HTML}{EDF4F9}
+\definecolor{sfmint}{HTML}{EAF5EF}
+\definecolor{sfgold}{HTML}{F9F1DF}
+\tikzset{
+ band/.style={rounded corners=2pt,draw=sfline,fill=sflight},
+ card/.style={rounded corners=2pt,draw=sfline,fill=white,align=center,
+ minimum height=8mm,inner xsep=1mm,inner ysep=1mm,font=\fontsize{9.6}{13}\selectfont},
+ flow/.style={-{Stealth[length=1.6mm]},draw=sfteal,line width=.85pt,shorten <=.3mm,shorten >=.3mm},
+ call/.style={-{Stealth[length=1.6mm]},draw=sfblue,line width=.85pt,shorten <=.3mm,shorten >=.3mm},
+ note/.style={font=\fontsize{8.5}{11}\selectfont,inner sep=1pt,fill=white},
+ labelbox/.style={anchor=west,text=sfblue,font=\small\bfseries}}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+
+\path[band] (0,1.75) rectangle (15.15,4.08);
+\path[band,fill=sfmint] (0,0) rectangle (15.15,1.46);
+\node[labelbox] at (.22,3.78) {从来源到正式记录};
+\foreach \x/\id/\label in {1.57/a/{读取来源},4.56/b/{整理与查重},7.56/c/{保存批次},10.55/d/{审核与发布},13.56/e/{更新公开索引}} {
+ \node[card,text width=24mm] (\id) at (\x,2.86) {\label};
+}
+\draw[flow] (a.east) -- (b.west);
+\draw[flow] (b.east) -- (c.west);
+\draw[flow] (c.east) -- (d.west);
+\draw[flow] (d.east) -- (e.west);
+\node[font=\footnotesize] at (7.56,2.15) {正式数据与已确认进度一起保存，索引失败按待办恢复};
+\node[card,text width=26mm] (f) at (2.02,.73) {收到查询};
+\node[card,text width=27mm] (g) at (5.53,.73) {索引查候选};
+\node[card,text width=31mm] (h) at (9.42,.73) {正式库复核公开状态};
+\node[card,text width=27mm] (i) at (13.35,.73) {返回结果与计数};
+\draw[call] (f.east) -- (g.west);
+\draw[call] (g.east) -- (h.west);
+\draw[call] (h.east) -- (i.west);
+\end{tikzpicture}
+\end{document}

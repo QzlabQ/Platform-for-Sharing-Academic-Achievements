@@ -1,0 +1,34 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.6}{12}\selectfont,>=Stealth]
+\definecolor{sky}{HTML}{E8F2FB}
+\definecolor{mint}{HTML}{E5F4F0}
+\definecolor{sand}{HTML}{FFF2DD}
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (7,0) {首次失败};
+\node[align=center,text=sea,font=\fontsize{9.4}{12}\selectfont] at (7,16) {0 秒};
+\fill[sea] (7,8) circle (1.6mm);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (57,0) {第一次重试};
+\node[align=center,text=sea,font=\fontsize{9.4}{12}\selectfont] at (57,16) {90 秒};
+\draw[ink!60,line width=.8pt] (7,8) -- (57,8);
+\node[align=center,text=warm,font=\fontsize{9.4}{12}\selectfont] at (32.0,25) {按来源要求等 90 秒};
+\fill[sea] (57,8) circle (1.6mm);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (91,0) {第二次重试};
+\node[align=center,text=sea,font=\fontsize{9.4}{12}\selectfont] at (91,16) {150 秒};
+\draw[ink!60,line width=.8pt] (57,8) -- (91,8);
+\node[align=center,text=warm,font=\fontsize{9.4}{12}\selectfont] at (74.0,25) {等 60 秒};
+\fill[sea] (91,8) circle (1.6mm);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (151,0) {第三次重试};
+\node[align=center,text=sea,font=\fontsize{9.4}{12}\selectfont] at (151,16) {270 秒};
+\draw[ink!60,line width=.8pt] (91,8) -- (151,8);
+\node[align=center,text=warm,font=\fontsize{9.4}{12}\selectfont] at (121.0,25) {等 120 秒};
+\fill[sea] (151,8) circle (1.6mm);
+\end{tikzpicture}\end{document}

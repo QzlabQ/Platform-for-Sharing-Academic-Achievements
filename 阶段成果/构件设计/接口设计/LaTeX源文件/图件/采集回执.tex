@@ -1,0 +1,39 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.3}{12.6}\selectfont,>=Stealth]
+\definecolor{boxc}{HTML}{ECF4FB}
+\node[draw=ink!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n00) at (23,0) {\color{ink}\bfseries 管理员提交任务\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 来源、范围、请求键};
+\definecolor{boxc}{HTML}{EAF6F1}
+\node[draw=sea!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n01) at (77,0) {\color{sea}\bfseries 在线应用\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 核对许可并在 RDS 登记};
+\definecolor{boxc}{HTML}{FFF5E7}
+\node[draw=warm!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n02) at (131,0) {\color{warm}\bfseries 浏览器收到 202\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 保存任务编号与查询地址};
+\draw[->,ink!80,line width=.68pt] (n00.east) -- (n01.west);
+\draw[->,ink!80,line width=.68pt] (n01.east) -- (n02.west);
+\definecolor{boxc}{HTML}{ECF4FB}
+\node[draw=ink!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n10) at (23,22) {\color{ink}\bfseries 后台领取任务\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 取得限时执行权};
+\definecolor{boxc}{HTML}{EAF6F1}
+\node[draw=sea!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n11) at (77,22) {\color{sea}\bfseries 按批提交资料\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 明细、版本、进度和待办};
+\definecolor{boxc}{HTML}{FFF5E7}
+\node[draw=warm!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n12) at (131,22) {\color{warm}\bfseries 浏览器查询进度\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 200 表示本次查询成功};
+\draw[->,ink!80,line width=.68pt] (n10.east) -- (n11.west);
+\draw[->,ink!80,line width=.68pt] (n11.east) -- (n12.west);
+\draw[->,rulec,line width=.68pt] (n02.south) -- (n12.north);
+\definecolor{boxc}{HTML}{ECF4FB}
+\node[draw=ink!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n20) at (23,44) {\color{ink}\bfseries 后台处理完全部批次\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 核对必要的同步事项};
+\definecolor{boxc}{HTML}{EAF6F1}
+\node[draw=sea!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n21) at (77,44) {\color{sea}\bfseries 完成或停止\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 保留计数和失败原因};
+\definecolor{boxc}{HTML}{FFF5E7}
+\node[draw=warm!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n22) at (131,44) {\color{warm}\bfseries 浏览器停止轮询\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 展示结果与可用操作};
+\draw[->,ink!80,line width=.68pt] (n20.east) -- (n21.west);
+\draw[->,ink!80,line width=.68pt] (n21.east) -- (n22.west);
+\draw[->,rulec,line width=.68pt] (n12.south) -- (n22.north);
+\end{tikzpicture}\end{document}

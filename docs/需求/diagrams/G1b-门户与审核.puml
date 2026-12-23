@@ -1,0 +1,119 @@
+@startuml
+skinparam dpi 180
+skinparam defaultFontName Microsoft YaHei
+skinparam DefaultFontSize 15
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam BackgroundColor White
+skinparam ArrowColor #28546D
+skinparam ArrowFontColor #17374B
+skinparam DefaultFontColor #17374B
+skinparam ClassAttributeIconSize 0
+skinparam ClassBackgroundColor #F3F8FA
+skinparam ClassHeaderBackgroundColor #DAEAEF
+skinparam ClassBorderColor #6495A7
+skinparam ParticipantBackgroundColor #DFEFF3
+skinparam ParticipantBorderColor #477888
+skinparam LifeLineBorderColor #70919C
+skinparam SequenceGroupBackgroundColor #DCF0E9
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceGroupBorderColor #83A7AD
+skinparam SequenceMessageAlign center
+skinparam SequenceArrowThickness 1.4
+skinparam SequenceArrowFontSize 15
+skinparam NoteBackgroundColor #FDF5E2
+skinparam NoteBorderColor #C3AB73
+skinparam NoteFontSize 14
+skinparam UsecaseBackgroundColor #EAF5F4
+skinparam UsecaseBorderColor #548B94
+skinparam StateBackgroundColor #E2F3EE
+skinparam StateBorderColor #558F91
+skinparam ActivityBackgroundColor #E6F2F5
+skinparam ActivityBorderColor #548799
+skinparam ActivityDiamondBackgroundColor #F5EFDA
+skinparam ActivityDiamondBorderColor #A5874C
+skinparam nodesep 34
+skinparam ranksep 47
+class "成果\nAchievement" as C1 {
+- id: UUID
+- title: Text
+- year: Int?
+- reviewStatus: ReviewStatus
+- visibility: Visibility
+- recordVersion: Long
+- qualityFlags: Set<Flag>
++ strongKeys(): Set<Key>
++ isPublic(): Boolean
+}
+class "学者\nScholar" as C7 {
+- id: UUID
+- name: Text
+- orcid: Text?
++ publicProfile(): Profile
+}
+class "学者门户\nScholarPortal" as C9 {
+- id: UUID
+- fieldPolicy: Policy
+- version: Long
++ publicItems(): List<PortalItem>
+}
+class "门户展示项\nPortalItem" as C10 {
+- id: UUID
+- displayFields: Map
+- visibility: Visibility
++ hide(): void
++ editDisplay(): void
+}
+class "用户账号\nUserAccount" as C13 {
+- id: UUID
+- roles: Set<Role>
+- loginName: Text
++ hasRole(role): Boolean
+}
+class "认领申请\nClaimApplication" as C14 {
+- id: UUID
+- state: ClaimState
+- version: Long
+- evidenceRefs: List<Ref>
+- decisionReason: Text?
++ submit(): void
++ review(): void
++ withdraw(): void
+}
+class "纠错申请\nCorrectionRequest" as C16 {
+- id: UUID
+- target: ObjectRef
+- state: State
+- reason: Text
+- receiptNo: Text
++ submit(): void
++ resolve(): void
+}
+class "通知事件\nNotificationEvent" as C23 {
+- id: UUID
+- recipientId: UUID
+- target: ObjectRef
+- state: State
++ schedule(): void
+}
+class "投递记录\nDeliveryAttempt" as C24 {
+- id: UUID
+- channel: Text
+- attempt: Int
+- status: State
+- at: Time
++ record(): void
+}
+
+C7 "1" -- "0..1" C9
+C9 "1" *-- "0..*" C10
+C10 "0..*" -- "1" C1
+C9 "0..1" -- "0..1" C13 : 管理者
+C14 "0..*" -- "1" C9 : 目标
+C14 "0..*" -- "1" C13 : 申请人
+C14 "0..*" -- "0..1" C13 : 审核人
+C16 "0..*" -- "0..1" C13 : 提交人
+C16 "0..*" -- "0..1" C13 : 处理人
+C23 "0..*" -- "1" C13 : 收件人
+C23 "1" *-- "0..*" C24
+@enduml

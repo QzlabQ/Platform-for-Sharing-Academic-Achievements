@@ -1,0 +1,530 @@
+\makeatletter
+\def\input@path{{LaTeX模板/}}
+\makeatother
+\documentclass{scholarflow-report}
+
+\ReportSetup{
+  project=ScholarFlow,
+  title=接口设计说明书,
+  cover-title={接口\\设计说明书},
+  subtitle={学术成果分享平台　RESTful API 与异步任务}
+}
+
+\begin{document}
+\MakeReportCover
+\raggedbottom
+\setlength{\tabcolsep}{5pt}
+\setlength{\parskip}{6pt}
+\sloppy
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{接口范围与使用方式}
+
+一名学者在论文详情中找到自己的名字，点开学者门户后提交认领申请。浏览器可以当场告诉他材料是否已经收到，却要等到审核人作出决定，才能显示门户的管理入口。采集任务也有类似的时间差，页面收到任务编号时，后台可能还没有开始读取第一条资料。
+
+\begin{ReportFigure}\includegraphics[width=151mm]{图件/接口访问范围.pdf}\caption{公开查询、办理决定与后台任务分别返回的内容}\end{ReportFigure}
+
+\subsection{一次调用能够确认的结果}
+
+公开查询返回本次允许展示的资料。修改操作返回已经保存的业务版本。需要在后台继续执行的任务先返回受理凭据，浏览器凭编号单独查询处理进度。判断成功时应先看用户正在执行哪一步，再看返回的业务状态。
+
+\begin{ReportDecision}例如，查询任务得到 HTTP 200，正文中的任务状态仍然可能是 failed。管理员此时能够看到失败原因和上次进度，页面应继续显示这项任务的实际情况。\end{ReportDecision}
+
+\subsection{设计文件}
+
+openapi.yaml 采用 OpenAPI 3.1.1，记录路径、权限、参数、数据结构、响应及示例。说明书给出操作顺序与容易混淆的业务约束。附录按用途列出全部操作，开发资料中的校验程序可以独立检查约定和样例。
+
+\clearpage
+\linespread{1.12}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{RESTful 接口规范}
+
+\subsection{资源命名与版本}
+
+网站通过 HTTPS 在同一域名下提供 /\allowbreak{}api/\allowbreak{}v1 入口。下文路径均省略这一前缀。集合使用小写英文复数，多个词用连字符连接，例如 /\allowbreak{}collection-\allowbreak{}tasks。单项资源用 UUID 定位。材料版本只在一份申请内有意义，因此使用该申请下的正整数版本号定位。
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.19\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.46\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 方法 & \bfseries 资源含义 & \bfseries 平台中的用法\\\endhead
+\rowcolor{faint}GET & 读取资料及当前状态 & 查询门户、审核队列或任务进度。读取详情不会批准申请，也不会将消息标为已读\\
+POST & 创建记录或提交一次办理请求 & 申请材料、审核决定、停止请求都保留业务依据，按独立记录受理\\
+\rowcolor{faint}PUT & 完整设置指定资源 & 用门户与成果编号确定唯一展示项，传入全部设置。再次标为已读时保留第一次阅读时间\\
+PATCH & 修改已有资料中的指定内容 & 调整本人门户设置。省略的顶层属性保持原值，传入的展示策略整体替换\\
+\rowcolor{faint}DELETE & 撤销当前会话 & 退出后令牌失效，成功返回 204。历史申请、决定和原件仍可按权限追查\\
+\end{longtable}}
+
+\subsection{参数和时间}
+
+JSON 正文使用 UTF-\allowbreak{}8，名称使用小写字母和下划线。时间按带时区的日期时间传输，例如 2026-\allowbreak{}11-\allowbreak{}15T09:30:00+08:00。只有日期的资料保留日期精度。查询列表时将同名参数重复传入，浏览器负责对中文及保留字符进行 URL 编码。
+
+\begin{ReportDecision}路径版本用于区分不兼容的接口，schema\_\allowbreak{}version 表示响应结构，record\_\allowbreak{}version 表示业务资料版本。切换接口版本和修改一篇论文是两件独立的事。\end{ReportDecision}
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{请求编号、会话与重复提交}
+
+请求头 X-\allowbreak{}Request-\allowbreak{}Id 标识一次网络调用。客户端没有提供时，由服务生成。X-\allowbreak{}Schema-\allowbreak{}Version 缺省为 1.0。服务把两项信息写回响应头，JSON 正文同时含 request\_\allowbreak{}id 与 schema\_\allowbreak{}version。文件下载和 204 响应只用响应头传递这些信息。
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.29\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.71\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 调用凭据 & \bfseries 使用范围和核实办法\\\endhead
+\rowcolor{faint}Authorization & 登录后取得不透明的访问令牌，按 Bearer 加空格及令牌发送。服务根据会话检查账号、角色与目标对象，个人主页的管理权以当前授权为准\\
+Idempotency-\allowbreak{}Key & 登录以外的 POST、PUT 和 PATCH 都需携带一个 UUID。一次操作发生网络重试时保留原键，用户更改内容或再次发起操作时使用新键\\
+\rowcolor{faint}expected\_\allowbreak{}version & 审核、撤回及展示设置等写入携带用户阅读时的版本。服务在保存前核对当前记录，冲突时返回 409\\
+Receipt-\allowbreak{}Token & 纠错受理时交给提交人。查询有限回执时与回执编号一同使用，私密凭据只放在请求头中\\
+\end{longtable}}
+
+先核对调用者的身份和当前访问权限，再按提交主体、方法、地址及请求键找回执。内容一致时重放已保存的业务结果，本次传输使用新的请求编号。相同键配上不同内容时返回冲突。若首个请求还在办理，提示稍后查询，避免并行执行两份相同写入。
+
+\begin{ReportIncident}假设管理员的批准已经提交，但网络在响应到达前中断。使用原键重试时应先查回执，再做旧版本检查。另一位审核人拿着自己的请求键提交同一旧版申请，则会得到版本冲突。\end{ReportIncident}
+
+退出登录后清理本机会话。令牌、证明正文、完整查询内容与私人联系方式不写入运行日志。业务响应使用 Cache-\allowbreak{}Control 的 no-\allowbreak{}store 指令，服务内部的公开统计缓存另按数据版本管理。
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{状态码与错误响应}
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.22\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.32\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.46\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries HTTP 状态 & \bfseries 含义或错误码 & \bfseries 调用方处理\\\endhead
+\rowcolor{faint}200、201 & 已读取或保存、已创建 & 201 的 Location 指向新资源，后续状态仍由正文决定\\
+202、204 & 已受理、无正文 & 202 保存任务地址。退出会话收到 204 时结束当前登录\\
+\rowcolor{faint}400 & INVALID\_\allowbreak{}INPUT & 保留输入，按 details 中的名称和原因提示修改\\
+401、403 & 未登录、无权限 & 前者重新登录，后者核对角色、来源许可或对象归属\\
+\rowcolor{faint}404 & NOT\_\allowbreak{}FOUND & 对象不存在或已不可见，撤下旧详情\\
+409 & CONFLICT & 保留未提交内容，重新读取当前版本。检索凭据失效时从第一页重新查询\\
+\rowcolor{faint}413、415 & 文件过大、媒体类型错误 & 更换文件或修正正文的内容类型\\
+422 & INVALID\_\allowbreak{}EVIDENCE & 材料结构正确但证明无法通过校验，保留草稿供修改\\
+\rowcolor{faint}429 & RATE\_\allowbreak{}LIMITED & 按 Retry-\allowbreak{}After 给出的秒数等待。外部来源限流由采集后台处理\\
+500、503 & 内部错误、依赖不可用 & 记录请求编号。写入结果未知时先核对原回执\\
+\end{longtable}}
+
+\subsection{版本冲突示例}
+
+错误正文统一包含 code、message、request\_\allowbreak{}id 和 schema\_\allowbreak{}version。校验失败可附 details 数组，每项给出 name 与 reason。只有调用者有权知道当前版本时才给出 current\_\allowbreak{}version。
+
+\begin{ReportDecision}审核人提交第 4 版申请的批准决定时，申请人已经撤回。服务返回 409，code 为 CONFLICT，current\_\allowbreak{}version 为 5。页面提示“申请已经撤回，请重新查看办理结果”，随后重新读取第 5 版。\end{ReportDecision}
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{成果检索与学者门户}
+
+\subsection{检索条件与排序}
+
+GET /\allowbreak{}search 支持查询成果、学者及机构。查询对象由 entity\_\allowbreak{}type 指定，默认查询成果。调用方可发送空关键词，只按条件筛选。未知参数、非法类型、年份倒置或非正页码都在发起检索前检查。
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.36\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.64\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 参数 & \bfseries 取值及行为\\\endhead
+\rowcolor{faint}q & 压缩首尾与连续空白，统一 Unicode NFC 表示后按不区分大小写的方式匹配。保留 DOI 等标识中的特殊符号\\
+type & 支持 paper、patent、project、award。多次传入同一参数时满足其中一项即可\\
+\rowcolor{faint}year\_\allowbreak{}from、year\_\allowbreak{}to & 起止年份均包含在内。指定年份时排除年份未知的资料。只给一端时按该端限制\\
+domain\_\allowbreak{}id、author\_\allowbreak{}id、institution\_\allowbreak{}id & 按领域、已确认学者及机构编号筛选。同项多值取并集，不同条件取交集\\
+\rowcolor{faint}sort & 默认 relevance，可改为 year\_\allowbreak{}desc。两种方式都先返回精确标识命中项\\
+page、page\_\allowbreak{}size & 页码从 1 开始，默认每页 20 条，最多 100 条。第二页起必须带原 snapshot\_\allowbreak{}token\\
+\end{longtable}}
+
+例如，用户搜索“学术成果”，选择论文和项目，限定 2023 至 2025 年。请求中分别传 type=paper 和 type=project，同时传 year\_\allowbreak{}from=2023 与 year\_\allowbreak{}to=2025。这样会排除时间范围之外的论文，也会排除范围内的专利。
+
+相关性排序综合文本、标识、作者或机构、时间和质量，权重依次是 50\%、20\%、15\%、10\% 和 5\%。相关性相同时依次比较年份降序、规范名称和对象编号升序。按年份优先时把年份移到相关性之前，未知年份排在末尾。
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{翻页期间公开范围的变化}
+
+第一次查询把规范条件、排序、每页数量、访问范围及对象类型与候选顺序一起保存，五分钟内可凭 snapshot\_\allowbreak{}token 继续翻页。后续请求除页码外沿用原条件。改变条件时丢弃旧凭据，重新从第一页开始。
+
+\begin{ReportFigure}\includegraphics[width=151mm]{图件/检索翻页.pdf}\caption{五项候选中撤回 A 和 E 后，两页的展示与计数}\end{ReportFigure}
+
+每次返回前，服务在 RDS 中以同一份一致读取重新核实全部候选的当前版本、公开范围和筛选条件。items 按候选原位置截取。total 和 facets 使用全部仍可展示的匹配项，has\_\allowbreak{}next 检查原页末尾以后是否还有可见项。visibility\_\allowbreak{}changed 说明当前可见集合相对初次查询是否变动。
+
+\begin{ReportDecision}如果 A、B 同时撤回而 C、D 仍可见，第一页会出现空列表和可以继续翻页的提示。前端直接使用 has\_\allowbreak{}next 判断，按页长或总数反算末页都会漏掉记录。\end{ReportDecision}
+
+同一次查询中新增的公开资料在重新检索后进入结果。凭据过期或错用时返回 409。CSS 无法检索或 RDS 无法核实当前权限时返回 503 与请求编号，列表、计数和自动补全都暂停返回旧数据。
+
+\clearpage
+\linespread{1.11}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{详情、门户和个人展示}
+
+成果详情返回公共资料 work 和与成果类型一致的 detail。论文保留 DOI 与出处，专利分别列申请与各期公开文献，科研项目区分立项和结题，奖励按颁奖机构、年度与编号核实。允许公开的原始链接、采集时间、最近更新时间和审核摘要随资料返回。
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.7\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 点击位置 & \bfseries 数据来源与页面处理\\\endhead
+\rowcolor{faint}成果题名 & 按 achievement\_\allowbreak{}id 读取详情，保留当前版本用于提交纠错。已撤回或无法展示的资料返回 404\\
+作者姓名 & 按原始署名位置展示，只有核实身份且允许公开时才返回 scholar\_\allowbreak{}id。若已有 portal\_\allowbreak{}id，可以直接打开门户\\
+\rowcolor{faint}学者档案 & 按 scholar\_\allowbreak{}id 请求公开档案。档案可以先于门户存在，缺少 portal\_\allowbreak{}id 时保留学者详情\\
+学者门户 & 按 portal\_\allowbreak{}id 查询已授权公开的资料及认领状态。管理账号仅由当前会话和本人设置接口核对\\
+\rowcolor{faint}论文、项目等标签 & 读取门户下的 achievements 集合，按成果类型和页码查询。切换标签保留门户编号\\
+本人管理入口 & 读取 settings 和 items。编辑个人文字用 PATCH，维护指定成果的展示项用 PUT，首次设置时预期版本为 0\\
+\end{longtable}}
+
+\subsection{个人展示和正式归属}
+
+同一篇论文由李青与陈林共同完成。李青在本人门户将展示项设为 private 时，陈林的门户和全站检索仍能显示这篇论文。若管理员撤回整篇论文，所有门户、详情、筛选数量、统计与合作关系都按最新权限处理。
+
+\begin{ReportIncident}调整个人展示设置不能修改原始署名。用户发现论文作者或单位有误时，从详情提交纠错，随申请保留目标编号、版本和依据。\end{ReportIncident}
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{门户认领与审核}
+
+\subsection{从选择门户到提交材料}
+
+学者核对本人姓名、任职机构与目标门户，登录后用 POST /\allowbreak{}claims 创建草稿。申请账号取自会话。若本人已经有办理中的申请，页面查询本人列表并恢复进度。其他人正在办理时只提示冲突，已有管理者时提供归属申诉入口。
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.27\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.73\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 操作 & \bfseries 请求和处理结果\\\endhead
+\rowcolor{faint}建立草稿 & 传 portal\_\allowbreak{}id，说明和证据可以稍后填写。返回 201、申请编号、版本和详情地址\\
+保存与补充 & 同时核对申请版本和草稿版本。未保存草稿时 expected\_\allowbreak{}draft\_\allowbreak{}version 为 0，保存后使用最新 draft\_\allowbreak{}version。会话失效后重新登录，再核实原门户与版本\\
+\rowcolor{faint}上传文件 & 每次使用 multipart/\allowbreak{}form-\allowbreak{}data 提交一个 file。允许 PDF、PNG、JPEG，单份上限 10 MiB。成功后只返回受限的附件编号、类型及大小\\
+正式提交 & 向申请的 submissions 集合发送预期版本、说明、证据和 consent=true。首次提交或补交成功返回 201，Location 指向这一版材料\\
+\rowcolor{faint}查看进度 & 使用申请编号获取当前状态和办理时间线。历史证明按申请编号与材料版本读取，打开详情只读\\
+\end{longtable}}
+
+\subsection{身份证明}
+
+evidence 中至少包含有效 orcid 或可核实的机构个人主页 institution\_\allowbreak{}url。格式正确的编号仍需核对与本人的关系。代表作 doi 及最多五个附件编号可辅助判断，单独给出 DOI 无法完成身份证明。同一篇共同论文可以用于不同作者各自的申请。
+
+\begin{ReportIncident}文件先由在线应用核对归属与类型，再写入 OBS 私有证明桶。中断后按上传编号查明已有引用，确认无人使用后才可清理。原件暂时不可读时保留申请，提示稍后再核验。\end{ReportIncident}
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{审核与撤回同时发生}
+
+提交完整材料后，申请从 submitted 进入 verifying，校验通过后进入 reviewing。发现缺项时可从已提交退回草稿。证据校验失败时保留驳回理由。已提交、验证中和审核中都允许本人撤回，草稿可以放弃。
+
+\begin{ReportFigure}\includegraphics[width=151mm]{图件/申请版本.pdf}\caption{后两行表示同一申请的两种先后顺序，只会发生其中一种}\end{ReportFigure}
+
+审核人从队列打开申请，取得当前 version 和材料版本。提交决定时只发送预期版本、决定、核验确认与必要理由。服务器从会话取得审核人身份，拒绝本人办理自己的申请。批准时必须确认已核验证据，驳回时提供去除首尾空白后至少 10 个字符的具体原因。
+
+批准时，数据库在同一次提交中保存决定、门户管理权、操作记录和站内消息。需要外部通知时，应用一并登记待发送事项。账号同时最多管理一个本人门户，一个门户同时最多有一位管理者。先完成的决定生效后，旧请求返回冲突。
+
+\begin{ReportDecision}补交沿用原申请编号。申请版本记录每次修改，材料版本记录每次正式提交的证明。驳回后编辑补充内容时保留原决定，提交新版材料后直接回到已提交。已批准和已撤回都结束本次申请。\end{ReportDecision}
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{异步采集与进度查询}
+
+\subsection{受理、执行与查询}
+
+管理员先从 /\allowbreak{}sources 获取来源编号、启用状态和配置版本，再向 /\allowbreak{}collection-\allowbreak{}tasks 提交采集范围。服务器在 RDS 中登记任务后返回 202。响应头 Location 给出任务地址，Retry-\allowbreak{}After 给出建议等待的秒数。浏览器可以先离开，稍后凭任务编号继续查看。
+
+\begin{ReportFigure}\includegraphics[width=151mm]{图件/采集回执.pdf}\caption{页面取得任务地址后，后台执行与浏览器查询可以独立进行}\end{ReportFigure}
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.24\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.76\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 读取模式 & \bfseries 提交前需要核对的内容\\\endhead
+\rowcolor{faint}full & 限定年份、机构或来源记录范围，核实来源明确允许读取。只提交已登记的来源编号\\
+incremental & scope 内提供 updated\_\allowbreak{}since，按来源规则读取更新。允许时间范围重叠，重复输入仍有批次明细\\
+\rowcolor{faint}file & 先上传获准的 UTF-\allowbreak{}8 CSV 或 JSON Lines 文件，单份最多 50 MiB。再在 scope 中传同来源的 import\_\allowbreak{}id\\
+\end{longtable}}
+
+登记时保存名称、范围、模式与配置版本。scheduled\_\allowbreak{}at 未传入时尽快执行。重新运行终态任务时提供 previous\_\allowbreak{}task\_\allowbreak{}id 和新的请求键，保留旧任务历史。外部接口地址由已核实的来源配置提供。
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{任务状态与进度显示}
+
+单项任务使用 GET /\allowbreak{}collection-\allowbreak{}tasks/\allowbreak{}\{task\_\allowbreak{}id\} 读取。查询成功返回 200，正文的 state 表示实际执行状态。任务有变化时使用最新 version 发起控制请求。自动重试与人工重试共用同一计数和版本检查。
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.25\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.75\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 状态 & \bfseries 后台动作与页面反馈\\\endhead
+\rowcolor{faint}queued 待执行 & 显示原计划时间。提前执行请求只调整可领取时间，后台仍需核实许可，停止请求可以立即生效\\
+running 运行中 & 展示已提交数量与最新批次。收到停止请求后先完成正在保存的一批，再停止读取\\
+\rowcolor{faint}failed 失败 & 保留失败阶段、错误码、最近原因和能否重试。任务尚可能转入重试或停止\\
+retry 重试 & 展示下一次可执行时间及累计重试次数。等待期间允许停止\\
+\rowcolor{faint}success 成功 & 所有批次完成，必要同步已处理或由更新版本取代。资料能否公开仍取决于各自审核结果\\
+stopped 已停止 & 保留最后进度和原因。达到重试上限、不能恢复或管理员要求停止时进入此状态\\
+\end{longtable}}
+
+\subsection{已处理数量与新增成果}
+
+例如，前两批共 180 条，其中接收 164 条、拒绝 4 条、重复 10 条、暂存 2 条，四项之和为 180。另有 8 条警告、3 个待复核候选和 5 个同步事项。带警告的记录可能已经接收，候选也可能来自同一条原文，因此它们单独展示。
+
+\begin{ReportDecision}进度查询返回批次明细的实际计数。上游没有提供总量时，页面显示已处理条数和最近批次。只在 success 或 stopped 时停止自动轮询，网络中断时沿用原任务地址恢复查询。\end{ReportDecision}
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{故障出现后的恢复位置}
+
+后台按来源串行访问，默认至少间隔一秒。每次领取任务取得有期限的执行编号，运行中续期。保存批次前再次核对该编号与起始位置。原进程失去执行权后再尝试提交，整批写入会被拒绝。
+
+\begin{ReportFigure}\includegraphics[width=151mm]{图件/中断恢复.pdf}\caption{第一批 100 条已经保存，第二批 80 条在不同位置发生中断}\end{ReportFigure}
+
+临时网络错误、来源返回 429 或 5xx 时，首次执行之外最多重试三次，依次等待 30、60、120 秒。来源指定的合法等待时间更长时采用较长值。认证失败、来源许可被拒绝或整体结构变化时，先保存失败依据，再将任务停止。
+
+\subsection{任务失败与接口错误}
+
+后台收到来源限流时，在任务的 last\_\allowbreak{}error 内记录 SOURCE\_\allowbreak{}RATE\_\allowbreak{}LIMITED。此时管理员读取任务仍可得到 200。平台自身限制浏览器调用频率时，浏览器才会直接收到 429。前者影响后台的取数时间，后者影响网页下一次调用时间。
+
+\begin{ReportIncident}进度响应只给出便于阅读的 checkpoint\_\allowbreak{}label。来源的实际分页凭据和访问密钥保留在服务端。管理员可按任务编号、批次号和行号定位失败输入。\end{ReportIncident}
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{公开统计与合作分析}
+
+\subsection{统计范围和分组}
+
+GET /\allowbreak{}statistics 用 metric 指定成果数或学者人数，dimensions 指定年份、类型、领域或机构，可组合两个维度。查询先限定范围，再从当前正式资料选取已审核、允许公开的对象。响应带回实际筛选、数据版本、样本量、计算时间与方法。
+
+\begin{ReportFigure}\includegraphics[width=151mm]{图件/统计去重.pdf}\caption{同一论文在多个来源出现，按正式编号和已核实署名计算}\end{ReportFigure}
+
+年度趋势中，已确认覆盖且没有成果的年份显示零。缺少覆盖依据时 coverage 为 unknown，count 为 null。没有年份的成果归入未知年份，指定时间范围时排除。筛选后没有样本时 sample\_\allowbreak{}count 为零，返回空分组。领域默认按主领域汇总，改用标签时一项成果可能属于多个组。
+
+机构榜按发表时已核实的归属计算，同数并列。数量为 5、5、3 的机构分别排第 1、1、3 名。机构未知的成果计入全站总量，另列待核实数量。跨单位合著会使机构数量之和高于成果总数。
+
+\begin{ReportDecision}合作关系只用公开论文和确认过的公开学者，默认最多 100 个节点，最低合作次数为 1。先按次数降序，再比较两端编号。被筛除或超出限制时标明截断，样本不足时提示用户谨慎解读。\end{ReportDecision}
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{纠错、资料复核与通知}
+
+\subsection{从举报到正式修订}
+
+访客从公开详情提交目标类型、编号、当前版本、问题类别、说明和证据网址。服务返回回执号及单独的查询凭据。凭两者可以查询受理状态。涉及门户管理权的申诉必须先登录，申请人只能查看自己的办理详情。
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.77\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 办理阶段 & \bfseries 服务需要保留的事实\\\endhead
+\rowcolor{faint}受理 & 以请求键识别重复提交，保留原目标和版本。管理员将 submitted 改为 processing\\
+核实资料 & 核对当前版本和提交时的差异。署名位置使用所属成果版本。存在变更时先返回冲突，保留此前材料\\
+\rowcolor{faint}准备修订 & 在 revisions 下保存拟采用的内容、原件依据及目标版本。受理人核对后可通过 resolution\_\allowbreak{}ref 引用这份修订\\
+采纳或驳回 & 采纳时同时保存正式变更、原因、历史及必要的同步与通知。驳回时保留理由和原正式版本\\
+\end{longtable}}
+
+\subsection{人工复核与通知}
+
+批量审核仅用于来源已核实且没有归属或隐私争议的普通成果。每批最多 100 条，逐条给出对象编号和版本，任一冲突取消整批。批量通过只改变审核结论，公开范围单独决定。合并时记录保留对象、各采用值的依据和原有关联，撤销时产生新版本。
+
+同一条通知按收件人、事件与渠道识别。站内消息按业务决定保存，外部发送失败只重试对应渠道。首次之外最多再试三次。重试用尽后，管理员可以凭最近一次失败序号和理由提交人工重发请求。第 5 次起仅允许人工操作，已成功渠道不重复发送。消息正文只包含业务编号与状态，受保护资料需在授权页面打开。
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{实现与验证}
+
+\subsection{接口操作与数据库记录}
+
+数据库按 01 至 04 的顺序初始化。收到写入请求后，服务先核实身份与目标，再在同一事务中登记请求、提交业务变更并保存结果。下表列出核对每类操作时可以直接查看的记录。
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.27\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.73\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 位置 & \bfseries 保存位置和核对方法\\\endhead
+\rowcolor{faint}会话与回执 & access\_\allowbreak{}session 保存会话，request\_\allowbreak{}receipt 记录请求。受理写入时同时保留去重键、请求摘要和业务结果。匿名回执另存私密凭据的校验依据\\
+来源与任务 & source\_\allowbreak{}config 保存配置快照。collection\_\allowbreak{}task 保留版本与原任务关联，task\_\allowbreak{}attempt 记录历次执行。领取、停止和重试均核对版本\\
+\rowcolor{faint}材料与草稿 & claim\_\allowbreak{}attachment 登记归属，claim\_\allowbreak{}draft 保存本人还在修改的资料。区分草稿和已提交的不可覆盖版本。按授权读取证明\\
+纠错与复核 & correction\_\allowbreak{}revision 保存拟修订内容，采纳时引用同一目标版本。目标版本、办理状态与决定一起核对，正式变更与同步事项同次保存\\
+\rowcolor{faint}公开资料与统计 & profile\_\allowbreak{}source 保存公开出处，annual\_\allowbreak{}coverage 保存年度覆盖证据。年度覆盖证据和统计读取版本需要与公开结果一同取得\\
+\end{longtable}}
+
+\subsection{验证范围}
+
+开发资料中的 check.py 检查 OpenAPI 结构、路径参数、示例请求与响应，复核任务计数、过期批准、重试恢复及空页仍可继续翻阅的情形。测试材料均为模拟数据。真实身份授权、数据库并发写入、OBS 读写和云上性能仍需在运行环境验证。
+
+\begin{ReportDecision}前后端联调时可以从 examples 目录取出同名操作的输入与结果，按实际会话替换令牌和编号。比较响应时要同时核对 HTTP 状态、业务状态、版本号和页面可执行的操作。\end{ReportDecision}
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{调用示例}
+
+\subsection{检索和统计使用相同的筛选条件}
+
+以下请求省略域名，关键词由浏览器编码。检索按论文与项目筛选，统计沿用原条件，按年份汇总。两种成果类型分别使用一个 type 参数。
+
+\begin{tcolorbox}[colback=faint,colframe=reportblue,boxrule=0pt,leftrule=1.3pt,arc=1mm,left=3mm,right=2mm,top=2mm,bottom=2mm]\ttfamily\fontsize{9.2}{11.3}\selectfont GET\ /api/v1/search?type=paper\&type=project\&year\_from=2023\&year\_to=2025\\\ \ \ \ \&sort=year\_desc\&page=1\&page\_size=20\end{tcolorbox}
+
+服务返回 snapshot\_\allowbreak{}token 后，下一页请求保持筛选、排序和每页数量不变。下例中的凭据仅用于展示格式。
+
+\begin{tcolorbox}[colback=faint,colframe=reportblue,boxrule=0pt,leftrule=1.3pt,arc=1mm,left=3mm,right=2mm,top=2mm,bottom=2mm]\ttfamily\fontsize{9.2}{11.3}\selectfont GET\ /api/v1/search?type=paper\&type=project\&year\_from=2023\&year\_to=2025\\\ \ \ \ \&sort=year\_desc\&page=2\&page\_size=20\\\ \ \ \ \&snapshot\_token=00000000-0000-4000-8000-000000000010\end{tcolorbox}
+
+查询年度趋势时使用统计入口。统计读取当前公开记录，因而无需携带检索页的临时凭据。
+
+\begin{tcolorbox}[colback=faint,colframe=reportblue,boxrule=0pt,leftrule=1.3pt,arc=1mm,left=3mm,right=2mm,top=2mm,bottom=2mm]\ttfamily\fontsize{9.2}{11.3}\selectfont GET\ /api/v1/statistics?type=paper\&type=project\&year\_from=2023\\\ \ \ \ \&year\_to=2025\&dimensions=year\&metric=achievement\_count\end{tcolorbox}
+
+\begin{ReportDecision}为方便阅读，较长地址在参数之间换行。实际传输时把同一请求的地址连接成一行。多个同名参数保留原来的值。\end{ReportDecision}
+
+\subsection{错误响应示例}
+
+下面是同一申请的撤回已经生效后，审核人继续批准时收到的 HTTP 409 正文。
+
+\begin{tcolorbox}[colback=faint,colframe=reportblue,boxrule=0pt,leftrule=1.3pt,arc=1mm,left=3mm,right=2mm,top=2mm,bottom=2mm]\ttfamily\fontsize{9.2}{11.3}\selectfont \{\\\ \ "request\_id":\ "00000000-0000-4000-8000-000000000099",\\\ \ "schema\_version":\ "1.0",\\\ \ "code":\ "CONFLICT",\\\ \ "message":\ "申请已经撤回，请重新查看办理结果。",\\\ \ "current\_version":\ 5\\\}\end{tcolorbox}
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{凭机构主页提交申请}
+
+下列写入均需要有效会话和各自的请求键。学者已建立草稿，取回申请编号和当前版本。向该申请的 submissions 集合提交时，使用可供核验的个人主页作为证据。
+
+\begin{tcolorbox}[colback=faint,colframe=reportblue,boxrule=0pt,leftrule=1.3pt,arc=1mm,left=3mm,right=2mm,top=2mm,bottom=2mm]\ttfamily\fontsize{9.2}{11.3}\selectfont \{\\\ \ "expected\_version":\ 1,\\\ \ "expected\_draft\_version":\ 0,\\\ \ "statement":\ "本人任职于示例大学，机构主页列出了我的代表作。",\\\ \ "evidence":\ \{\\\ \ \ \ "institution\_url":\ "https://example.org/people/li"\\\ \ \},\\\ \ "consent":\ true\\\}\end{tcolorbox}
+
+提交成功返回 201。申请人可以通过回执中的 application\_\allowbreak{}id 查阅进度，或从响应头 Location 打开当次提交的证明版本。
+
+\begin{tcolorbox}[colback=faint,colframe=reportblue,boxrule=0pt,leftrule=1.3pt,arc=1mm,left=3mm,right=2mm,top=2mm,bottom=2mm]\ttfamily\fontsize{9.2}{11.3}\selectfont \{\\\ \ "request\_id":\ "00000000-0000-4000-8000-000000000099",\\\ \ "schema\_version":\ "1.0",\\\ \ "application\_id":\ "00000000-0000-4000-8000-000000000006",\\\ \ "portal\_id":\ "00000000-0000-4000-8000-000000000003",\\\ \ "state":\ "submitted",\\\ \ "version":\ 2,\\\ \ "material\_version":\ 1,\\\ \ "updated\_at":\ "2026-11-15T09:30:00+08:00",\\\ \ "draft\_version":\ 0\\\}\end{tcolorbox}
+
+\subsection{审核人作出决定}
+
+申请先后经过材料核验和人工审核，版本从 2 增至 4。审核人实际阅读第 4 版后，向该申请的 decisions 集合提交以下正文。
+
+\begin{tcolorbox}[colback=faint,colframe=reportblue,boxrule=0pt,leftrule=1.3pt,arc=1mm,left=3mm,right=2mm,top=2mm,bottom=2mm]\ttfamily\fontsize{9.2}{11.3}\selectfont \{\\\ \ "expected\_version":\ 4,\\\ \ "decision":\ "approved",\\\ \ "evidence\_checked":\ true\\\}\end{tcolorbox}
+
+\begin{ReportIncident}办理成功后重新读取门户权限。核验通过只表示审核人检查过证明，必须等正式授权保存后才显示本人管理入口。\end{ReportIncident}
+
+\clearpage
+\linespread{1.1}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{提交采集任务}
+
+管理员用来源列表中查到的配置版本提交请求。以下为 POST /\allowbreak{}api/\allowbreak{}v1/\allowbreak{}collection-\allowbreak{}tasks 的 JSON 正文。
+
+\begin{tcolorbox}[colback=faint,colframe=reportblue,boxrule=0pt,leftrule=1.3pt,arc=1mm,left=3mm,right=2mm,top=2mm,bottom=2mm]\ttfamily\fontsize{9.2}{11.3}\selectfont \{\\\ \ "source\_id":\ "00000000-0000-4000-8000-000000000007",\\\ \ "config\_version":\ "v3",\\\ \ "mode":\ "full",\\\ \ "name":\ "示例大学\ 2025\ 年论文",\\\ \ "scope":\ \{\\\ \ \ \ "year\_from":\ 2025,\\\ \ \ \ "year\_to":\ 2025,\\\ \ \ \ "institution\_ids":\ [\\\ \ \ \ \ \ "00000000-0000-4000-8000-000000000004"\\\ \ \ \ ]\\\ \ \}\\\}\end{tcolorbox}
+
+收到 HTTP 202 时保存以下响应头。三秒为此次示例给出的建议等待时间，实际取值按响应调整。
+
+\begin{tcolorbox}[colback=faint,colframe=reportblue,boxrule=0pt,leftrule=1.3pt,arc=1mm,left=3mm,right=2mm,top=2mm,bottom=2mm]\ttfamily\fontsize{9.2}{11.3}\selectfont Location:\ /api/v1/collection-tasks/00000000-0000-4000-8000-000000000008\\Retry-After:\ 3\end{tcolorbox}
+
+\subsection{核对最近一次成功保存的进度}
+
+对任务地址发起 GET。以下节选返回对象中的 counts。若最近错误位于索引阶段，恢复后只应减少待同步数量。
+
+\begin{tcolorbox}[colback=faint,colframe=reportblue,boxrule=0pt,leftrule=1.3pt,arc=1mm,left=3mm,right=2mm,top=2mm,bottom=2mm]\ttfamily\fontsize{9.2}{11.3}\selectfont \{\\\ \ "processed\_count":\ 180,\\\ \ "accepted\_count":\ 164,\\\ \ "rejected\_count":\ 4,\\\ \ "duplicate\_count":\ 10,\\\ \ "held\_count":\ 2,\\\ \ "warning\_count":\ 8,\\\ \ "error\_count":\ 4,\\\ \ "review\_pending":\ 3,\\\ \ "sync\_pending":\ 5\\\}\end{tcolorbox}
+
+\begin{ReportDecision}按最新版本控制任务。请求停止后如果 stop\_\allowbreak{}requested 为 true 且任务仍在运行，页面显示已收到停止请求，继续查询直到出现最终状态。\end{ReportDecision}
+
+\clearpage
+\linespread{1.12}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{接口清单}
+
+\subsection{会话、检索与门户}
+
+下表省略共同前缀 /\allowbreak{}api/\allowbreak{}v1。花括号表示需要替换的路径参数，末列为成功时的 HTTP 状态码。
+
+从公开检索进入详情时，先看对象类型和业务编号。学者编号与门户编号各有用途，打开门户前读取该学者的 portal\_\allowbreak{}id。
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.13\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.47\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 方法 & \bfseries 资源路径 & \bfseries 操作 & \bfseries 成功\\\endhead
+\rowcolor{faint}POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}sessions} & 登录 & 201\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}sessions/\allowbreak{}current} & 查询当前身份 & 200\\
+\rowcolor{faint}DELETE & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}sessions/\allowbreak{}current} & 退出登录 & 204\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}search} & 检索成果、学者和机构 & 200\\
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}suggestions} & 获取公开搜索提示 & 200\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}achievements/\allowbreak{}\{achievement\_\allowbreak{}id\}} & 成果详情 & 200\\
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}scholars/\allowbreak{}\{scholar\_\allowbreak{}id\}} & 学者详情 & 200\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}institutions/\allowbreak{}\{institution\_\allowbreak{}id\}} & 机构详情 & 200\\
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}domains} & 读取领域树 & 200\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}portals/\allowbreak{}\{portal\_\allowbreak{}id\}} & 读取学者门户 & 200\\
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}portals/\allowbreak{}\{portal\_\allowbreak{}id\}/\allowbreak{}achievements} & 按类别查看门户成果 & 200\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}portals/\allowbreak{}\{portal\_\allowbreak{}id\}/\allowbreak{}settings} & 查看本人展示设置 & 200\\
+\rowcolor{faint}PATCH & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}portals/\allowbreak{}\{portal\_\allowbreak{}id\}/\allowbreak{}settings} & 修改门户展示设置 & 200\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}portals/\allowbreak{}\{portal\_\allowbreak{}id\}/\allowbreak{}items} & 列出本人维护的展示项 & 200\\
+\rowcolor{faint}PUT & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}portals/\allowbreak{}\{portal\_\allowbreak{}id\}/\allowbreak{}items/\allowbreak{}\{achievement\_\allowbreak{}id\}} & 添加或替换个人展示项 & 200\\
+\end{longtable}}
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{门户申请与审核}
+
+申请集合以门户为目标，后续凭 application\_\allowbreak{}id 读取。选择补交材料时使用原申请编号和新版本。审核队列和本人申请列表共用集合接口，授权范围由服务端核实。
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.13\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.47\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 方法 & \bfseries 资源路径 & \bfseries 操作 & \bfseries 成功\\\endhead
+\rowcolor{faint}POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}claims} & 创建本人认领草稿 & 201\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}claims} & 查询本人申请或审核队列 & 200\\
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}claims/\allowbreak{}\{application\_\allowbreak{}id\}} & 查看申请与时间线 & 200\\
+PATCH & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}claims/\allowbreak{}\{application\_\allowbreak{}id\}} & 保存草稿 & 200\\
+\rowcolor{faint}POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}claims/\allowbreak{}\{application\_\allowbreak{}id\}/\allowbreak{}attachments} & 上传一份证明 & 201\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}claims/\allowbreak{}\{application\_\allowbreak{}id\}/\allowbreak{}attachments/\allowbreak{}\{attachment\_\allowbreak{}id\}} & 读取获准查看的证明 & 200\\
+\rowcolor{faint}POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}claims/\allowbreak{}\{application\_\allowbreak{}id\}/\allowbreak{}submissions} & 首次提交或补充重提 & 201\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}claims/\allowbreak{}\{application\_\allowbreak{}id\}/\allowbreak{}submissions/\allowbreak{}\{material\_\allowbreak{}version\}} & 查看已提交的历史材料 & 200\\
+\rowcolor{faint}POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}claims/\allowbreak{}\{application\_\allowbreak{}id\}/\allowbreak{}withdrawals} & 放弃草稿或撤回在办申请 & 200\\
+POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}claims/\allowbreak{}\{application\_\allowbreak{}id\}/\allowbreak{}decisions} & 批准或驳回认领 & 200\\
+\end{longtable}}
+
+\begin{ReportDecision}材料下载返回实际文件。若目标不可见或临时无法读取，服务按统一错误结构返回 JSON，客户端应先检查状态和媒体类型，再处理文件。\end{ReportDecision}
+
+\clearpage
+\linespread{1.11}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{来源配置和任务执行}
+
+采集人员先核对来源是否启用，管理员负责登记许可。任务地址用于查看进度，单独的批次和行明细用于解释计数。
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.13\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.47\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 方法 & \bfseries 资源路径 & \bfseries 操作 & \bfseries 成功\\\endhead
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}sources} & 查询登记来源 & 200\\
+POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}sources} & 登记数据来源 & 201\\
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}sources/\allowbreak{}\{source\_\allowbreak{}id\}} & 查看来源配置 & 200\\
+PUT & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}sources/\allowbreak{}\{source\_\allowbreak{}id\}} & 替换或停用来源配置 & 200\\
+\rowcolor{faint}POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}sources/\allowbreak{}\{source\_\allowbreak{}id\}/\allowbreak{}imports} & 上传获准导入的来源文件 & 201\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}sources/\allowbreak{}\{source\_\allowbreak{}id\}/\allowbreak{}imports/\allowbreak{}\{import\_\allowbreak{}id\}} & 核对导入文件归属 & 200\\
+\rowcolor{faint}POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}collection-\allowbreak{}tasks} & 提交采集任务 & 202\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}collection-\allowbreak{}tasks} & 筛选和查询任务列表 & 200\\
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}collection-\allowbreak{}task-\allowbreak{}counts} & 读取任务统计卡 & 200\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}collection-\allowbreak{}tasks/\allowbreak{}\{task\_\allowbreak{}id\}} & 查询任务状态与进度 & 200\\
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}collection-\allowbreak{}tasks/\allowbreak{}\{task\_\allowbreak{}id\}/\allowbreak{}batches} & 核对已提交批次 & 200\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}collection-\allowbreak{}tasks/\allowbreak{}\{task\_\allowbreak{}id\}/\allowbreak{}batches/\allowbreak{}\{batch\_\allowbreak{}id\}/\allowbreak{}entries} & 查看批次内的处理明细 & 200\\
+\rowcolor{faint}POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}collection-\allowbreak{}tasks/\allowbreak{}\{task\_\allowbreak{}id\}/\allowbreak{}stop-\allowbreak{}requests} & 请求停止采集 & 202\\
+POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}collection-\allowbreak{}tasks/\allowbreak{}\{task\_\allowbreak{}id\}/\allowbreak{}retry-\allowbreak{}requests} & 安排一次重试 & 202\\
+\rowcolor{faint}POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}collection-\allowbreak{}tasks/\allowbreak{}\{task\_\allowbreak{}id\}/\allowbreak{}start-\allowbreak{}requests} & 请求提前执行 & 202\\
+\end{longtable}}
+
+\clearpage
+\linespread{1.15}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{统计、纠错与通知}
+
+纠错提交人获得回执号。管理员可以在处理过程中登记拟采用的修订，再提交办理决定。站内通知按当前收件人过滤。
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.13\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.47\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 方法 & \bfseries 资源路径 & \bfseries 操作 & \bfseries 成功\\\endhead
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}statistics} & 分组统计与年度趋势 & 200\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}statistics/\allowbreak{}institutions} & 查询机构排名 & 200\\
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}statistics/\allowbreak{}collaborations} & 分析公开论文合作关系 & 200\\
+POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}corrections} & 提交纠错或申诉 & 201\\
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}receipts/\allowbreak{}\{receipt\_\allowbreak{}no\}} & 查询有限受理状态 & 200\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}corrections} & 查看纠错记录 & 200\\
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}corrections/\allowbreak{}\{correction\_\allowbreak{}id\}} & 查看纠错依据与反馈 & 200\\
+POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}corrections/\allowbreak{}\{correction\_\allowbreak{}id\}/\allowbreak{}decisions} & 受理或办结纠错 & 200\\
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}notifications} & 查看站内消息 & 200\\
+PUT & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}notifications/\allowbreak{}\{event\_\allowbreak{}id\}/\allowbreak{}read-\allowbreak{}status} & 标为已读 & 200\\
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}notifications/\allowbreak{}\{event\_\allowbreak{}id\}/\allowbreak{}attempts} & 查看通知投递记录 & 200\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}audit-\allowbreak{}logs} & 查询操作记录 & 200\\
+\rowcolor{faint}POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}corrections/\allowbreak{}\{correction\_\allowbreak{}id\}/\allowbreak{}revisions} & 登记拟采纳的修订 & 201\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}corrections/\allowbreak{}\{correction\_\allowbreak{}id\}/\allowbreak{}revisions/\allowbreak{}\{resolution\_\allowbreak{}ref\}} & 复查拟采纳的修订 & 200\\
+\rowcolor{faint}POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}notifications/\allowbreak{}\{event\_\allowbreak{}id\}/\allowbreak{}redeliveries} & 人工重发失败通知 & 202\\
+\end{longtable}}
+
+\clearpage
+\linespread{1.12}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{资料复核与原件查询}
+
+署名确认只建立参与位置与学者的对应关系。合并两份档案时，审核人还要指定保留的对象。
+
+{\fontsize{10.0}{13.1}\selectfont\renewcommand{\arraystretch}{1.22}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.13\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.47\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.1\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 方法 & \bfseries 资源路径 & \bfseries 操作 & \bfseries 成功\\\endhead
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}achievement-\allowbreak{}reviews} & 查看待审和已处理成果 & 200\\
+POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}achievements/\allowbreak{}\{achievement\_\allowbreak{}id\}/\allowbreak{}decisions} & 审核成果或撤回公开 & 200\\
+\rowcolor{faint}POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}achievement-\allowbreak{}approvals} & 批量通过已核实的普通记录 & 200\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}match-\allowbreak{}candidates} & 查询匹配候选 & 200\\
+\rowcolor{faint}GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}match-\allowbreak{}candidates/\allowbreak{}\{candidate\_\allowbreak{}id\}} & 查看两端证据与得分 & 200\\
+POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}match-\allowbreak{}candidates/\allowbreak{}\{candidate\_\allowbreak{}id\}/\allowbreak{}decisions} & 处理合并或署名候选 & 200\\
+\rowcolor{faint}POST & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}merges/\allowbreak{}\{merge\_\allowbreak{}id\}/\allowbreak{}reversals} & 撤销一次合并 & 200\\
+GET & {\ttfamily\fontsize{9}{11}\selectfont /\allowbreak{}source-\allowbreak{}records/\allowbreak{}\{record\_\allowbreak{}id\}} & 核对原件版本 & 200\\
+\end{longtable}}
+
+\subsection*{参考资料}
+
+{\fontsize{10.4}{12.5}\selectfont \href{https://spec.openapis.org/oas/v3.1.1.html}{OpenAPI Initiative　OpenAPI Specification 3.1.1}\\[1pt]\href{https://www.rfc-editor.org/rfc/rfc9110.html}{IETF　RFC 9110　HTTP 方法、状态码与响应头}\\[1pt]\href{https://www.rfc-editor.org/rfc/rfc6585.html}{IETF　RFC 6585　请求频率限制与 429 响应}\\[1pt]\href{https://www.rfc-editor.org/rfc/rfc6750.html}{IETF　RFC 6750　Bearer 令牌的传输方式}\\[1pt]\href{https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html}{OWASP　REST 服务的传输与访问控制}\par}
+
+\end{document}

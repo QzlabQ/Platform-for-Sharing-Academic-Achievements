@@ -1,0 +1,46 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.6}{12}\selectfont,>=Stealth]
+\definecolor{sky}{HTML}{E8F2FB}
+\definecolor{mint}{HTML}{E5F4F0}
+\definecolor{sand}{HTML}{FFF2DD}
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (9,0) {成果};
+\fill[sky] (20,-5) rectangle (71.0,5);
+\node[align=center,text=ink,font=\fontsize{8.6}{12}\selectfont] at (45.5,0) {独立};
+\fill[sand] (71.0,-5) rectangle (122.00000000000001,5);
+\node[align=center,text=warm,font=\fontsize{8.6}{12}\selectfont] at (96.5,0) {人工复核};
+\fill[mint] (122.00000000000001,-5) rectangle (156,5);
+\node[align=center,text=sea,font=\fontsize{8.6}{12}\selectfont] at (139.0,0) {高分候选};
+\draw[ink,line width=.8pt] (20,5) -- (20,7);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (20,11) {0.60};
+\draw[ink,line width=.8pt] (71.0,5) -- (71.0,7);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (71.0,11) {0.75};
+\draw[ink,line width=.8pt] (122.00000000000001,5) -- (122.00000000000001,7);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (122.00000000000001,11) {0.90};
+\draw[ink,line width=.8pt] (156,5) -- (156,7);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (156,11) {1.00};
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (9,25) {作者};
+\fill[sky] (20,20) rectangle (53.99999999999999,30);
+\node[align=center,text=ink,font=\fontsize{8.6}{12}\selectfont] at (37.0,25) {独立};
+\fill[sand] (53.99999999999999,20) rectangle (128.8,30);
+\node[align=center,text=warm,font=\fontsize{8.6}{12}\selectfont] at (91.4,25) {人工复核};
+\fill[mint] (128.8,20) rectangle (156,30);
+\node[align=center,text=sea,font=\fontsize{8.6}{12}\selectfont] at (142.4,25) {高分候选};
+\draw[ink,line width=.8pt] (20,30) -- (20,32);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (20,36) {0.60};
+\draw[ink,line width=.8pt] (53.99999999999999,30) -- (53.99999999999999,32);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (53.99999999999999,36) {0.70};
+\draw[ink,line width=.8pt] (128.8,30) -- (128.8,32);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (128.8,36) {0.92};
+\draw[ink,line width=.8pt] (156,30) -- (156,32);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (156,36) {1.00};
+\end{tikzpicture}\end{document}

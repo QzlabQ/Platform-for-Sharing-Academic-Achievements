@@ -1,0 +1,119 @@
+[
+  {
+    "status": 400,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "code": "INVALID_INPUT",
+      "message": "参数、查询条件或请求格式有误"
+    }
+  },
+  {
+    "status": 401,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "code": "UNAUTHENTICATED",
+      "message": "会话无效或需要登录"
+    }
+  },
+  {
+    "status": 403,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "code": "FORBIDDEN",
+      "message": "没有此项操作权限"
+    }
+  },
+  {
+    "status": 403,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "code": "SOURCE_NOT_APPROVED",
+      "message": "来源尚未获准读取。"
+    }
+  },
+  {
+    "status": 404,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "code": "NOT_FOUND",
+      "message": "资料不存在或当前不可见"
+    }
+  },
+  {
+    "status": 409,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "code": "CONFLICT",
+      "message": "当前版本、状态或请求键与本次操作冲突"
+    }
+  },
+  {
+    "status": 413,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "code": "PAYLOAD_TOO_LARGE",
+      "message": "附件超过允许的大小"
+    }
+  },
+  {
+    "status": 415,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "code": "UNSUPPORTED_MEDIA_TYPE",
+      "message": "文件或请求的媒体类型不受支持"
+    }
+  },
+  {
+    "status": 422,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "code": "INVALID_EVIDENCE",
+      "message": "证明不足，暂时无法提交"
+    }
+  },
+  {
+    "status": 429,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "code": "RATE_LIMITED",
+      "message": "请求过于频繁，请稍后再试"
+    }
+  },
+  {
+    "status": 500,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "code": "INTERNAL_ERROR",
+      "message": "处理失败，请凭请求编号查询"
+    }
+  },
+  {
+    "status": 500,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "code": "AUDIT_WRITE_FAILED",
+      "message": "操作记录保存失败，本次变更已取消。"
+    }
+  },
+  {
+    "status": 503,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "code": "SERVICE_UNAVAILABLE",
+      "message": "依赖暂不可用，请稍后重试"
+    }
+  }
+]

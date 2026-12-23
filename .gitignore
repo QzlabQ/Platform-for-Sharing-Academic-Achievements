@@ -1,0 +1,23 @@
+# 个人配置、运行时凭据和本机数据
+.env
+.env.*
+!.env.example
+!frontend/.env.development
+!frontend/.env.production
+web.env
+worker.env
+/.local/
+*.key
+*.p12
+*.pfx
+
+# 本地依赖和构建结果
+/frontend/node_modules/
+/frontend/dist/
+/frontend/coverage/
+/frontend/playwright-report/
+/frontend/test-results/
+/backend/**/target/
+.venv/
+__pycache__/
+*.py[cod]

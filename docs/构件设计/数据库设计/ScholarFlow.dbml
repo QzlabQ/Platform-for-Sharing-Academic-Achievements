@@ -1,0 +1,769 @@
+Project ScholarFlow {
+  database_type: 'PostgreSQL'
+  Note: '关系模型保留主键、外键和唯一键。部分索引、表达式、延迟约束及事务规则以 PostgreSQL 脚本为准。'
+}
+
+Table scholar.user_account {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '账号编号']
+  login_name "text" [not null, note: '登录名']
+  credential_ref "text" [not null, note: '认证凭据的受限引用']
+  roles "text[]" [not null, default: `'{researcher}'::text[]`, note: '业务角色']
+  enabled "boolean" [not null, default: `true`, note: '账号是否生效']
+  created_at "timestamptz" [not null, default: `now()`, note: '注册时间']
+  display_name "text" [note: '个人显示名，未填写时使用登录名']
+  email "text" [note: '本人填写的可选邮箱，未经核实，不作为登录凭据']
+  institution_name "text" [note: '用户自述单位，不改变学者及署名机构']
+  version "bigint" [not null, default: `1`, note: '账号资料、权限或密码变更后的版本']
+  indexes {
+    (id, credential_ref) [unique]
+  }
+  Note: '平台账号'
+}
+
+Table scholar.institution {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '平台机构编号']
+  name "text" [not null, note: '经核对的名称']
+  country_code "text" [note: '国家或地区']
+  parent_id "uuid" [note: '上级机构']
+  authority_key "text" [unique, note: '来源名称与官方编号组成的标识']
+  version "bigint" [not null, default: `1`, note: '公开资料版本']
+  is_public "boolean" [not null, default: `false`, note: '已审核且允许公开']
+  indexes {
+    parent_id [name: 'institution_tree']
+  }
+  Note: '机构'
+}
+
+Table scholar.institution_alias {
+  institution_id "uuid" [not null, note: '归属机构']
+  alias "text" [not null, note: '原名或历史名称']
+  source_url "text" [not null, note: '核验依据']
+  approved_by "uuid" [note: '核实人员，未核实留空']
+  indexes {
+    (institution_id, alias) [pk]
+  }
+  Note: '机构别名'
+}
+
+Table scholar.scholar {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '学者编号']
+  name "text" [not null, note: '公开姓名，同名允许']
+  orcid "text" [unique, note: '已核实的规范 ORCID']
+  research_area "text" [note: '研究方向']
+  version "bigint" [not null, default: `1`, note: '资料版本']
+  is_public "boolean" [not null, default: `false`, note: '已审核且允许公开']
+  Note: '学者'
+}
+
+Table scholar.affiliation {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '任职经历编号']
+  scholar_id "uuid" [not null, note: '学者']
+  institution_id "uuid" [not null, note: '任职单位']
+  start_on "date" [note: '起始日期']
+  end_on "date" [note: '结束日期']
+  evidence_ref "text" [not null, note: '任职依据']
+  indexes {
+    (institution_id, scholar_id) [name: 'affiliation_org']
+    (scholar_id, start_on) [name: 'affiliation_person']
+  }
+  Note: '任职经历'
+}
+
+Table scholar.domain {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '领域编号']
+  code "text" [unique, not null, note: '稳定分类代码']
+  name "text" [not null, note: '展示名称']
+  parent_id "uuid" [note: '上一级领域']
+  enabled "boolean" [not null, default: `true`, note: '停用后保留历史记录']
+  Note: '学科领域'
+}
+
+Table scholar.data_source {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '来源编号']
+  source_name "text" [unique, not null, note: '来源名称']
+  endpoint "text" [not null, note: '接口或导入说明']
+  license_note "text" [not null, note: '当前使用条件']
+  verified_at "timestamptz" [note: '许可核验时间']
+  enabled "boolean" [not null, default: `false`, note: '是否允许采集']
+  min_interval_ms "integer" [not null, default: `1000`, note: '请求最短间隔，毫秒']
+  config_version "text" [not null, default: `'1'::text`, note: '当前来源配置版本']
+  Note: '数据来源'
+}
+
+Table scholar.collection_task {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '任务编号']
+  source_id "uuid" [not null, note: '登记来源']
+  created_by "uuid" [note: '管理员，调度任务留空']
+  scope "jsonb" [not null, default: `'{}'::jsonb`, note: '本次范围、频率与许可快照']
+  config_version "text" [not null, note: '配置版本']
+  request_key "text" [unique, not null, note: '防止重复创建的请求标识']
+  state "text" [not null, default: `'queued'::text`, note: '当前任务状态']
+  retry_count "smallint" [not null, default: `0`, note: '已重试次数']
+  checkpoint "text" [note: '上一次成功保存的读取位置']
+  lease_id "uuid" [note: '当前执行权编号']
+  lease_until "timestamptz" [note: '执行权到期时间']
+  next_run_at "timestamptz" [not null, default: `now()`, note: '下次可领取时间']
+  stop_requested "boolean" [not null, default: `false`, note: '是否请求停止']
+  last_error "text" [note: '最近的失败原因']
+  created_at "timestamptz" [not null, default: `now()`, note: '创建时间']
+  started_at "timestamptz" [note: '首次开始时间']
+  finished_at "timestamptz" [note: '结束时间']
+  name "text" [not null, note: '任务显示名称']
+  mode "text" [not null, note: '全量、增量或文件导入']
+  version "bigint" [not null, default: `1`, note: '控制请求的并发版本']
+  updated_at "timestamptz" [not null, default: `clock_timestamp()`, note: '最近一次任务变更']
+  scheduled_at "timestamptz" [not null, default: `now()`, note: '首次计划时间']
+  previous_task_id "uuid" [note: '被重新运行的已结束任务']
+  import_id "uuid" [note: '所属来源的导入文件']
+  failure_stage "text" [note: '最近错误所在步骤']
+  error_code "text" [note: '最近业务错误码']
+  failed_at "timestamptz" [note: '最近错误时间']
+  retryable "boolean" [not null, default: `false`, note: '最近错误是否允许重试']
+  failed_batch_id "uuid" [note: '已保存但同步失败的批次']
+  indexes {
+    (id, source_id) [unique]
+  }
+  Note: '采集任务'
+}
+
+Table scholar.processing_batch {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '批次编号']
+  task_id "uuid" [not null, note: '所属采集任务']
+  source_id "uuid" [not null, note: '由任务限定的来源']
+  batch_no "integer" [not null, note: '同一任务的顺序号']
+  start_position "text" [note: '本批起始位置']
+  next_position "text" [note: '保存成功后的读取位置']
+  committed_at "timestamptz" [not null, default: `now()`, note: '本批保存时间']
+  indexes {
+    (task_id, batch_no) [unique]
+    (id, source_id) [unique]
+    (task_id, id) [unique]
+  }
+  Note: '处理批次'
+}
+
+Table scholar.source_record {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '一份原件版本的编号']
+  source_id "uuid" [not null, note: '登记来源']
+  source_record_id "text" [note: '来源侧的稳定编号']
+  source_url "text" [not null, note: '原始出处']
+  collected_at "timestamptz" [not null, note: '首次读取时间']
+  last_seen_at "timestamptz" [not null, note: '最近读取时间']
+  license_note "text" [not null, note: '当时的许可依据']
+  raw_ref "text" [not null, note: 'OBS 原件桶中的版本对象名']
+  digest "text" [not null, note: '规范化载荷的 SHA-256']
+  published_on "date" [note: '来源公布日期']
+  verified_at "timestamptz" [note: '最近人工核实时间']
+  indexes {
+    (source_id, source_record_id, digest) [unique]
+    (id, source_id) [unique]
+  }
+  Note: '来源原件版本'
+}
+
+Table scholar.processing_entry {
+  batch_id "uuid" [not null, note: '处理批次']
+  row_no "integer" [not null, note: '批内顺序']
+  source_id "uuid" [not null, note: '任务登记来源']
+  record_id "uuid" [note: '可识别的原件版本']
+  raw_ref "text" [not null, note: '即使拒绝也保留原始输入位置']
+  result "text" [not null, note: '接收、拒绝、重复或暂存']
+  rule_version "text" [not null, note: '清洗规则版本']
+  warnings "text[]" [not null, default: `'{}'::text[]`, note: '质量提醒']
+  errors "text[]" [not null, default: `'{}'::text[]`, note: '错误原因']
+  indexes {
+    (batch_id, row_no) [pk]
+    (record_id, batch_id) [name: 'entry_record']
+  }
+  Note: '批次处理明细'
+}
+
+Table scholar.achievement {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '统一成果编号']
+  type "text" [not null, note: '论文、专利、项目或获奖']
+  title "varchar(500)" [not null, note: '展示题名']
+  title_normalized "text" [not null, note: '供比较的题名']
+  year "smallint" [note: '成果年份，缺失时留空']
+  primary_source_id "uuid" [not null, note: '采用的主要原件']
+  review_status "text" [not null, default: `'pending'::text`, note: '审核结论']
+  visibility "text" [not null, default: `'private'::text`, note: '公开范围']
+  record_version "bigint" [not null, default: `1`, note: '正式资料版本']
+  quality_flags "text[]" [not null, default: `'{}'::text[]`, note: '质量提醒']
+  classified "boolean" [not null, default: `false`, note: '是否已完成领域分类']
+  updated_at "timestamptz" [not null, default: `now()`, note: '最近变更时间']
+  abstract "text" [note: '允许使用的摘要']
+  keywords "text[]" [not null, default: `'{}'::text[]`, note: '原件中的关键词']
+  indexes {
+    (id, type) [unique]
+    (review_status, updated_at, id) [name: 'achievement_review']
+  }
+  Note: '正式成果'
+}
+
+Table scholar.achievement_source {
+  record_id "uuid" [pk, not null, note: '原件只能归入一项正式成果']
+  achievement_id "uuid" [not null, note: '所属正式成果']
+  indexes {
+    (achievement_id, record_id) [unique]
+  }
+  Note: '成果与原件的对应'
+}
+
+Table scholar.paper {
+  achievement_id "uuid" [pk, not null, note: '继承的成果编号']
+  type "text" [not null, default: `'paper'::text`, note: '固定为论文']
+  doi "text" [unique, note: '规范 DOI']
+  venue "text" [note: '会议或期刊']
+  Note: '论文详情'
+}
+
+Table scholar.patent {
+  achievement_id "uuid" [pk, not null, note: '继承的成果编号']
+  type "text" [not null, default: `'patent'::text`, note: '固定为专利']
+  country_code "text" [not null, note: '国家或地区']
+  application_no "text" [note: '申请号']
+  indexes {
+    (country_code, application_no) [unique]
+  }
+  Note: '专利申请'
+}
+
+Table scholar.patent_document {
+  patent_id "uuid" [not null, note: '所属专利']
+  kind_code "text" [not null, note: '文献种类代码']
+  publication_no "text" [not null, note: '公布或公告号']
+  published_on "date" [note: '公布或公告日']
+  record_id "uuid" [not null, note: '原始公开文献']
+  indexes {
+    (patent_id, kind_code, publication_no) [pk]
+  }
+  Note: '专利文献'
+}
+
+Table scholar.research_project {
+  achievement_id "uuid" [pk, not null, note: '继承的成果编号']
+  type "text" [not null, default: `'project'::text`, note: '固定为科研项目']
+  funder "text" [not null, note: '资助机构规范名称']
+  approval_no "text" [note: '项目批准号']
+  start_on "date" [note: '立项日期']
+  end_on "date" [note: '结题日期']
+  start_year "smallint" [note: '仅提供年度时的立项年']
+  end_year "smallint" [note: '仅提供年度时的结题年']
+  indexes {
+    (funder, approval_no) [unique]
+  }
+  Note: '科研项目详情'
+}
+
+Table scholar.award {
+  achievement_id "uuid" [pk, not null, note: '继承的成果编号']
+  type "text" [not null, default: `'award'::text`, note: '固定为获奖']
+  issuer "text" [not null, note: '颁奖机构']
+  award_year "smallint" [note: '颁奖年度']
+  award_no "text" [note: '奖项编号']
+  grade "text" [note: '等级']
+  indexes {
+    (issuer, award_year, award_no) [unique]
+  }
+  Note: '奖励详情'
+}
+
+Table scholar.contribution {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '一处署名的稳定编号']
+  achievement_id "uuid" [not null, note: '所属成果']
+  raw_name "text" [not null, note: '原始署名']
+  position_no "integer" [note: '原始次序，未知可空']
+  roles "text[]" [not null, default: `'{}'::text[]`, note: '该署名承担的职责']
+  scholar_id "uuid" [note: '已核实的学者']
+  confirmed "boolean" [not null, default: `false`, note: '是否已确认身份']
+  indexes {
+    (achievement_id, position_no) [unique]
+  }
+  Note: '成果与学者的参与记录'
+}
+
+Table scholar.contribution_institution {
+  contribution_id "uuid" [not null, note: '署名记录']
+  institution_id "uuid" [not null, note: '原件记载的单位']
+  indexes {
+    (contribution_id, institution_id) [pk]
+  }
+  Note: '署名单位'
+}
+
+Table scholar.achievement_institution {
+  achievement_id "uuid" [not null, note: '正式成果']
+  institution_id "uuid" [not null, note: '已确认的所属单位']
+  indexes {
+    (achievement_id, institution_id) [pk]
+    (institution_id, achievement_id) [name: 'institution_works']
+  }
+  Note: '正式成果所属单位'
+}
+
+Table scholar.domain_assignment {
+  achievement_id "uuid" [not null, note: '正式成果']
+  domain_id "uuid" [not null, note: '领域']
+  is_primary "boolean" [not null, default: `false`, note: '是否作为主领域统计']
+  confidence "numeric(5,4)" [note: '推荐结果的可信程度']
+  reviewer_id "uuid" [note: '复核人']
+  evidence "text" [not null, note: '分类依据']
+  indexes {
+    (achievement_id, domain_id) [pk]
+    (domain_id, achievement_id) [name: 'domain_works']
+  }
+  Note: '成果的领域归属'
+}
+
+Table scholar.scholar_portal {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '门户编号']
+  scholar_id "uuid" [unique, not null, note: '一名学者最多一个门户']
+  owner_id "uuid" [unique, note: '经批准的管理账号']
+  field_policy "jsonb" [not null, default: `'{}'::jsonb`, note: '个人信息展示设置，默认隐藏']
+  version "bigint" [not null, default: `1`, note: '门户版本']
+  display_text "text" [not null, default: `''::text`, note: '主页说明']
+  updated_at "timestamptz" [not null, default: `clock_timestamp()`, note: '主页最近变更时间']
+  Note: '学者门户'
+}
+
+Table scholar.portal_item {
+  portal_id "uuid" [not null, note: '门户']
+  achievement_id "uuid" [not null, note: '正式成果']
+  visibility "text" [not null, default: `'private'::text`, note: '仅限当前门户']
+  display_fields "jsonb" [not null, default: `'{}'::jsonb`, note: '用户选择的展示内容']
+  version "bigint" [not null, default: `1`, note: '展示设置版本']
+  display_text "varchar(500)" [not null, default: `''::character varying`, note: '本项在当前门户的说明']
+  indexes {
+    (portal_id, achievement_id) [pk]
+    achievement_id [name: 'item_achievement']
+  }
+  Note: '门户展示项'
+}
+
+Table scholar.claim_application {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '申请编号']
+  portal_id "uuid" [not null, note: '申请管理的门户']
+  applicant_id "uuid" [not null, note: '提交申请的账号']
+  state "text" [not null, default: `'draft'::text`, note: '申请状态']
+  version "bigint" [not null, default: `1`, note: '并发控制版本']
+  material_version "integer" [not null, default: `1`, note: '当前证明版本']
+  statement "text" [not null, default: `''::text`, note: '申请说明']
+  reviewer_id "uuid" [note: '审核人']
+  decision_reason "text" [note: '处理理由']
+  created_at "timestamptz" [not null, default: `now()`, note: '创建时间']
+  updated_at "timestamptz" [not null, default: `now()`, note: '最近变更']
+  indexes {
+    (id, applicant_id) [unique]
+  }
+  Note: '认领申请'
+}
+
+Table scholar.claim_submission {
+  application_id "uuid" [not null, note: '申请编号']
+  applicant_id "uuid" [not null, note: '申请人']
+  material_version "integer" [not null, note: '证明版本']
+  request_key "text" [not null, note: '本次提交的去重标识']
+  statement "text" [not null, note: '当时的申请说明']
+  evidence_refs "text[]" [not null, note: '受限证明引用']
+  submitted_at "timestamptz" [not null, default: `now()`, note: '提交时间']
+  orcid "text" [note: '申请人提交的规范编号']
+  institution_url "text" [note: '可核实的机构个人主页']
+  doi "text" [note: '辅助举证的代表作编号']
+  consent "boolean" [not null, note: '本次提交的真实性确认']
+  indexes {
+    (application_id, material_version) [pk]
+    (applicant_id, request_key) [unique]
+  }
+  Note: '申请与补充材料的提交历史'
+}
+
+Table scholar.correction_request {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '请求编号']
+  receipt_no "uuid" [unique, not null, default: `gen_random_uuid()`, note: '对外回执编号']
+  request_key "text" [unique, not null, note: '绑定提交主体的去重标识']
+  target_type "text" [not null, note: '目标类型']
+  target_id "uuid" [not null, note: '目标编号']
+  expected_version "bigint" [not null, note: '提交时看到的版本']
+  reporter_id "uuid" [note: '匿名举报时留空']
+  issue_type "text" [not null, note: '问题类别']
+  reason "text" [not null, note: '问题描述']
+  evidence_ref "text" [not null, note: '依据']
+  state "text" [not null, default: `'submitted'::text`, note: '办理状态']
+  handler_id "uuid" [note: '处理人']
+  decision_reason "text" [note: '采纳或驳回依据']
+  created_at "timestamptz" [not null, default: `now()`, note: '受理时间']
+  receipt_digest "text" [unique, not null, note: '私密回执凭据的摘要']
+  resolution_ref "uuid" [note: '已采纳的修订']
+  updated_at "timestamptz" [not null, default: `clock_timestamp()`, note: '最近办理时间']
+  indexes {
+    (target_type, target_id) [name: 'correction_object']
+    (state, created_at) [name: 'correction_queue']
+  }
+  Note: '纠错与申诉'
+}
+
+Table scholar.match_candidate {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '候选编号']
+  entity_type "text" [not null, note: '成果、人员、机构或待核实署名']
+  left_id "uuid" [not null, note: '署名匹配时为参与记录']
+  right_id "uuid" [not null, note: '署名匹配时为候选学者']
+  feature_scores "jsonb" [not null, default: `'{}'::jsonb`, note: '逐项得分']
+  score "numeric(6,5)" [note: '总分']
+  evidence_level "text" [not null, note: '证据强度']
+  evidence_ref "text" [not null, note: '证据位置']
+  algorithm_version "text" [not null, note: '算法版本']
+  decision "text" [not null, default: `'pending'::text`, note: '人工判断']
+  reviewer_id "uuid" [note: '复核人']
+  batch_id "uuid" [note: '所属批次']
+  Note: '匹配候选'
+}
+
+Table scholar.audit_log {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '独立事件编号']
+  request_id "uuid" [not null, note: '请求编号']
+  batch_id "uuid" [note: '涉及的批次']
+  object_type "text" [not null, note: '业务对象类型']
+  object_id "uuid" [not null, note: '对象编号']
+  operator_id "uuid" [note: '人工操作者']
+  system_actor "text" [note: '后台任务或自动处理身份']
+  action "text" [not null, note: '本次操作']
+  before_ref "jsonb" [note: '变更前版本或受限引用']
+  after_ref "jsonb" [note: '变更后版本或受限引用']
+  reason "text" [not null, note: '处理依据']
+  algorithm_version "text" [note: '采用的算法版本']
+  created_at "timestamptz" [not null, default: `now()`, note: '记录时间']
+  indexes {
+    request_id [name: 'audit_request']
+  }
+  Note: '审计日志与业务操作记录'
+}
+
+Table scholar.update_record {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '更新编号']
+  entity_type "text" [not null, note: '对象类型']
+  entity_id "uuid" [not null, note: '对象编号']
+  from_version "bigint" [note: '原版本，创建时为空']
+  to_version "bigint" [not null, note: '新版本']
+  audit_id "uuid" [not null, note: '本次操作记录']
+  batch_id "uuid" [note: '自动导入时关联批次']
+  reason "text" [not null, note: '更新依据']
+  changed_at "timestamptz" [not null, default: `now()`, note: '更新时间']
+  indexes {
+    (entity_type, entity_id, to_version) [unique]
+  }
+  Note: '业务对象更新记录'
+}
+
+Table scholar.update_source {
+  update_id "uuid" [not null, note: '业务更新']
+  record_id "uuid" [not null, note: '原件版本']
+  indexes {
+    (update_id, record_id) [pk]
+  }
+  Note: '修订所依据的原件'
+}
+
+Table scholar.merge_event {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '合并事件']
+  candidate_id "uuid" [unique, not null, note: '人工采纳的候选']
+  master_id "uuid" [not null, note: '保留对象']
+  absorbed_id "uuid" [not null, note: '被合并对象']
+  decision_log_id "uuid" [not null, note: '合并依据']
+  before_ref "text" [not null, note: '合并前资料和关联的受限快照']
+  provenance "jsonb" [not null, note: '每项采用值的来源']
+  algorithm_version "text" [not null, note: '算法版本']
+  rollback_log_id "uuid" [note: '撤销合并的操作记录']
+  Note: '合并与撤销记录'
+}
+
+Table scholar.index_task {
+  update_id "uuid" [pk, not null, note: '业务版本唯一对应一项索引操作']
+  action "text" [not null, note: '更新或移除公开文档']
+  state "text" [not null, default: `'pending'::text`, note: '同步状态']
+  attempts "integer" [not null, default: `0`, note: '已尝试次数']
+  ready_at "timestamptz" [not null, default: `now()`, note: '下次尝试时间']
+  lease_until "timestamptz" [note: '本次占用期限']
+  lease_id "uuid" [note: '领取编号']
+  last_error "text" [note: '最近错误']
+  Note: '检索同步事项'
+}
+
+Table scholar.notification_event {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '事件编号']
+  audit_id "uuid" [not null, note: '引发通知的操作']
+  recipient_id "uuid" [not null, note: '接收账号']
+  target_id "uuid" [not null, note: '业务编号']
+  status "text" [not null, note: '通知中的业务状态']
+  created_at "timestamptz" [not null, default: `now()`, note: '通知时间']
+  read_at "timestamptz" [note: '站内阅读时间']
+  indexes {
+    (audit_id, recipient_id, target_id) [unique]
+  }
+  Note: '站内通知事件'
+}
+
+Table scholar.delivery_attempt {
+  event_id "uuid" [not null, note: '站内事件']
+  channel "text" [not null, note: '外部发送渠道']
+  attempt_no "smallint" [not null, note: '第 1 次为首次，2 至 4 为自动重试，此后只允许人工重发']
+  state "text" [not null, note: '尝试结果']
+  scheduled_at "timestamptz" [not null, default: `now()`, note: '计划发送时间']
+  attempted_at "timestamptz" [note: '实际尝试时间']
+  error_code "text" [note: '失败原因']
+  requested_by "uuid" [note: '发起人工重发的管理员']
+  resend_reason "text" [note: '申请再次投递的理由']
+  indexes {
+    (event_id, channel, attempt_no) [pk]
+  }
+  Note: '外部通知投递尝试'
+}
+
+Table scholar.search_snapshot {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '查询凭据']
+  entity_type "text" [not null, note: '查询对象']
+  query_hash "text" [not null, note: '规范查询、筛选、排序及访问范围的摘要']
+  page_size "smallint" [not null, note: '每页上限']
+  index_version "text" [not null, note: '检索目录版本']
+  candidate_ids "uuid[]" [not null, note: '按原位置保存的候选编号']
+  visible_ids "uuid[]" [not null, note: '初次查询时允许展示的编号']
+  created_at "timestamptz" [not null, default: `now()`, note: '创建时间']
+  expires_at "timestamptz" [note: '失效时间']
+  indexes {
+    expires_at [name: 'snapshot_expiry']
+  }
+  Note: '有效期五分钟的检索记录'
+}
+
+Table scholar.cache_epoch {
+  namespace "text" [pk, not null, note: '分类或公开资料']
+  version "bigint" [not null, default: `1`, note: '对应范围的当前版本']
+  Note: '公开结果的缓存版本'
+}
+
+Table scholar.access_session {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '内部会话编号']
+  account_id "uuid" [not null, note: '登录账号']
+  token_digest "text" [unique, not null, note: '不透明令牌的摘要']
+  issued_at "timestamptz" [not null, default: `clock_timestamp()`, note: '签发时间']
+  expires_at "timestamptz" [not null, note: '会话失效时间']
+  revoked_at "timestamptz" [note: '主动退出或停用时间']
+  Note: '登录会话'
+}
+
+Table scholar.request_receipt {
+  principal "text" [not null, note: '账号编号或受保护匿名会话的标识']
+  operation "text" [not null, note: '接口的 operationId']
+  request_key "uuid" [not null, note: '本次业务意图的幂等键']
+  request_digest "text" [not null, note: '规范请求路径和内容的摘要']
+  request_id "uuid" [not null, note: '首次受理的请求编号']
+  result_code "smallint" [note: '已提交的 HTTP 成功状态']
+  result_ref "text" [note: '已脱敏的业务结果或受限回执引用']
+  created_at "timestamptz" [not null, default: `clock_timestamp()`, note: '登记时间']
+  completed_at "timestamptz" [note: '结果确认时间']
+  indexes {
+    (principal, operation, request_key) [pk]
+    request_id [name: 'receipt_lookup']
+  }
+  Note: '写入请求与业务回执'
+}
+
+Table scholar.source_config {
+  source_id "uuid" [not null, note: '来源编号']
+  config_version "text" [not null, note: '创建任务时选择的版本']
+  settings "jsonb" [not null, note: '当时的入口、许可、启用状态与频率']
+  saved_at "timestamptz" [not null, default: `clock_timestamp()`, note: '配置保存时间']
+  indexes {
+    (source_id, config_version) [pk]
+  }
+  Note: '不可覆盖的来源配置版本'
+}
+
+Table scholar.source_import {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '导入编号']
+  source_id "uuid" [not null, note: '所属来源']
+  uploader_id "uuid" [not null, note: '上传账号']
+  raw_ref "text" [unique, not null, note: '来源桶的私有对象名']
+  size_bytes "bigint" [not null, note: '文件字节数']
+  file_kind "text" [not null, note: '读取格式']
+  uploaded_at "timestamptz" [not null, default: `clock_timestamp()`, note: '上传时间']
+  indexes {
+    (id, source_id) [unique]
+  }
+  Note: '获准导入的来源文件'
+}
+
+Table scholar.task_attempt {
+  task_id "uuid" [not null, note: '所属任务']
+  retry_count "smallint" [not null, note: '首次为零，重试依次增加']
+  lease_id "uuid" [not null, note: '本次执行编号']
+  started_at "timestamptz" [not null, note: '本次领取时间']
+  ended_at "timestamptz" [note: '本次结束时间']
+  start_position "text" [note: '开始时的已确认位置']
+  stage "text" [note: '最近失败阶段']
+  error_code "text" [note: '本次执行错误码']
+  indexes {
+    (task_id, lease_id) [pk]
+  }
+  Note: '采集执行与失败历史'
+}
+
+Table scholar.profile_source {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '关联编号']
+  scholar_id "uuid" [note: '已核实的学者']
+  institution_id "uuid" [note: '已核实的机构']
+  record_id "uuid" [not null, note: '原件版本']
+  display_allowed "boolean" [not null, default: `false`, note: '是否允许公开出处']
+  indexes {
+    (scholar_id, institution_id, record_id) [unique]
+  }
+  Note: '学者与机构的公开出处'
+}
+
+Table scholar.annual_coverage {
+  scope_digest "text" [not null, note: '统计范围和规则的摘要']
+  year "smallint" [not null, note: '统计年度']
+  data_version "bigint" [not null, note: '核实时公开资料的版本']
+  evidence_ref "text" [not null, note: '确认已覆盖该年度的依据']
+  verified_at "timestamptz" [not null, note: '核实时间']
+  indexes {
+    (scope_digest, year, data_version) [pk]
+  }
+  Note: '年度统计覆盖依据'
+}
+
+Table scholar.claim_attachment {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '私有附件编号']
+  application_id "uuid" [not null, note: '所属申请']
+  applicant_id "uuid" [not null, note: '提交人']
+  raw_ref "text" [unique, not null, note: '证明桶中不可覆盖的对象名']
+  media_type "text" [not null, note: '校验后的媒体类型']
+  size_bytes "integer" [not null, note: '文件字节数']
+  uploaded_at "timestamptz" [not null, default: `clock_timestamp()`, note: '上传时间']
+  indexes {
+    (application_id, id) [unique]
+  }
+  Note: '申请证明文件'
+}
+
+Table scholar.claim_draft {
+  application_id "uuid" [pk, not null, note: '所属申请']
+  applicant_id "uuid" [not null, note: '草稿所有者']
+  statement "text" [not null, default: `''::text`, note: '可继续修改的申请说明']
+  evidence "jsonb" [not null, default: `'{}'::jsonb`, note: '尚未提交的证明引用与身份线索']
+  version "bigint" [not null, default: `1`, note: '独立草稿版本']
+  updated_at "timestamptz" [not null, default: `clock_timestamp()`, note: '最近保存时间']
+  Note: '本人可见的未提交证明'
+}
+
+Table scholar.submission_attachment {
+  application_id "uuid" [not null, note: '所属申请']
+  material_version "integer" [not null, note: '已提交的材料版本']
+  position_no "smallint" [not null, note: '此版内的附件次序']
+  attachment_id "uuid" [not null, note: '仅可引用本申请的附件']
+  indexes {
+    (application_id, material_version, position_no) [pk]
+    (application_id, material_version, attachment_id) [unique]
+  }
+  Note: '正式材料使用的附件'
+}
+
+Table scholar.correction_revision {
+  id "uuid" [pk, not null, default: `gen_random_uuid()`, note: '修订编号']
+  correction_id "uuid" [not null, note: '所属纠错申请']
+  expected_version "bigint" [not null, note: '被修订对象的预期版本']
+  handler_id "uuid" [not null, note: '拟定修订的管理人员']
+  changes "jsonb" [not null, note: '待核实的改动及证据']
+  reason "text" [not null, note: '拟采用这些改动的依据']
+  created_at "timestamptz" [not null, default: `clock_timestamp()`, note: '创建时间']
+  indexes {
+    (correction_id, expected_version, id) [unique]
+  }
+  Note: '纠错拟采用的修订'
+}
+
+Table scholar.account_credential {
+  account_id "uuid" [pk, not null, note: '对应的唯一账号']
+  credential_ref "text" [unique, not null, note: '注册时生成的凭据引用，必须与账号记录一致']
+  password_hash "text" [not null, note: '含独立随机盐和参数的 Argon2id 编码值']
+  changed_at "timestamptz" [not null, default: `clock_timestamp()`, note: '最近一次设置密码的时间']
+  Note: '受限的账号密码验证资料'
+}
+
+Ref: scholar.institution.parent_id > scholar.institution.id
+Ref: scholar.institution_alias.institution_id > scholar.institution.id
+Ref: scholar.institution_alias.approved_by > scholar.user_account.id
+Ref: scholar.affiliation.scholar_id > scholar.scholar.id
+Ref: scholar.affiliation.institution_id > scholar.institution.id
+Ref: scholar.domain.parent_id > scholar.domain.id
+Ref: scholar.collection_task.source_id > scholar.data_source.id
+Ref: scholar.collection_task.created_by > scholar.user_account.id
+Ref: scholar.collection_task.(source_id, config_version) > scholar.source_config.(source_id, config_version)
+Ref: scholar.collection_task.(import_id, source_id) > scholar.source_import.(id, source_id)
+Ref: scholar.collection_task.(previous_task_id, source_id) > scholar.collection_task.(id, source_id)
+Ref: scholar.collection_task.(id, failed_batch_id) > scholar.processing_batch.(task_id, id)
+Ref: scholar.processing_batch.(task_id, source_id) > scholar.collection_task.(id, source_id)
+Ref: scholar.source_record.source_id > scholar.data_source.id
+Ref: scholar.processing_entry.(batch_id, source_id) > scholar.processing_batch.(id, source_id)
+Ref: scholar.processing_entry.(record_id, source_id) > scholar.source_record.(id, source_id)
+Ref: scholar.achievement.primary_source_id > scholar.source_record.id
+Ref: scholar.achievement.(id, primary_source_id) > scholar.achievement_source.(achievement_id, record_id)
+Ref: scholar.source_record.id - scholar.achievement_source.record_id
+Ref: scholar.achievement_source.achievement_id > scholar.achievement.id
+Ref: scholar.paper.(achievement_id, type) > scholar.achievement.(id, type)
+Ref: scholar.patent.(achievement_id, type) > scholar.achievement.(id, type)
+Ref: scholar.patent_document.patent_id > scholar.patent.achievement_id
+Ref: scholar.patent_document.record_id > scholar.source_record.id
+Ref: scholar.patent_document.(patent_id, record_id) > scholar.achievement_source.(achievement_id, record_id)
+Ref: scholar.research_project.(achievement_id, type) > scholar.achievement.(id, type)
+Ref: scholar.award.(achievement_id, type) > scholar.achievement.(id, type)
+Ref: scholar.contribution.achievement_id > scholar.achievement.id
+Ref: scholar.contribution.scholar_id > scholar.scholar.id
+Ref: scholar.contribution_institution.contribution_id > scholar.contribution.id
+Ref: scholar.contribution_institution.institution_id > scholar.institution.id
+Ref: scholar.achievement_institution.achievement_id > scholar.achievement.id
+Ref: scholar.achievement_institution.institution_id > scholar.institution.id
+Ref: scholar.domain_assignment.achievement_id > scholar.achievement.id
+Ref: scholar.domain_assignment.domain_id > scholar.domain.id
+Ref: scholar.domain_assignment.reviewer_id > scholar.user_account.id
+Ref: scholar.scholar.id - scholar.scholar_portal.scholar_id
+Ref: scholar.user_account.id - scholar.scholar_portal.owner_id
+Ref: scholar.portal_item.portal_id > scholar.scholar_portal.id
+Ref: scholar.portal_item.achievement_id > scholar.achievement.id
+Ref: scholar.claim_application.portal_id > scholar.scholar_portal.id
+Ref: scholar.claim_application.applicant_id > scholar.user_account.id
+Ref: scholar.claim_application.reviewer_id > scholar.user_account.id
+Ref: scholar.claim_submission.(application_id, applicant_id) > scholar.claim_application.(id, applicant_id)
+Ref: scholar.correction_request.reporter_id > scholar.user_account.id
+Ref: scholar.correction_request.handler_id > scholar.user_account.id
+Ref: scholar.correction_request.(id, expected_version, resolution_ref) > scholar.correction_revision.(correction_id, expected_version, id)
+Ref: scholar.match_candidate.reviewer_id > scholar.user_account.id
+Ref: scholar.match_candidate.batch_id > scholar.processing_batch.id
+Ref: scholar.audit_log.batch_id > scholar.processing_batch.id
+Ref: scholar.audit_log.operator_id > scholar.user_account.id
+Ref: scholar.update_record.audit_id > scholar.audit_log.id
+Ref: scholar.update_record.batch_id > scholar.processing_batch.id
+Ref: scholar.update_source.update_id > scholar.update_record.id
+Ref: scholar.update_source.record_id > scholar.source_record.id
+Ref: scholar.match_candidate.id - scholar.merge_event.candidate_id
+Ref: scholar.merge_event.decision_log_id > scholar.audit_log.id
+Ref: scholar.merge_event.rollback_log_id > scholar.audit_log.id
+Ref: scholar.update_record.id - scholar.index_task.update_id
+Ref: scholar.notification_event.audit_id > scholar.audit_log.id
+Ref: scholar.notification_event.recipient_id > scholar.user_account.id
+Ref: scholar.delivery_attempt.event_id > scholar.notification_event.id
+Ref: scholar.delivery_attempt.requested_by > scholar.user_account.id
+Ref: scholar.access_session.account_id > scholar.user_account.id
+Ref: scholar.source_config.source_id > scholar.data_source.id
+Ref: scholar.source_import.source_id > scholar.data_source.id
+Ref: scholar.source_import.uploader_id > scholar.user_account.id
+Ref: scholar.task_attempt.task_id > scholar.collection_task.id
+Ref: scholar.profile_source.scholar_id > scholar.scholar.id
+Ref: scholar.profile_source.institution_id > scholar.institution.id
+Ref: scholar.profile_source.record_id > scholar.source_record.id
+Ref: scholar.claim_attachment.(application_id, applicant_id) > scholar.claim_application.(id, applicant_id)
+Ref: scholar.claim_draft.(application_id, applicant_id) > scholar.claim_application.(id, applicant_id)
+Ref: scholar.submission_attachment.(application_id, material_version) > scholar.claim_submission.(application_id, material_version)
+Ref: scholar.submission_attachment.(application_id, attachment_id) > scholar.claim_attachment.(application_id, id)
+Ref: scholar.correction_revision.correction_id > scholar.correction_request.id
+Ref: scholar.correction_revision.handler_id > scholar.user_account.id
+Ref: scholar.account_credential.(account_id, credential_ref) > scholar.user_account.(id, credential_ref)

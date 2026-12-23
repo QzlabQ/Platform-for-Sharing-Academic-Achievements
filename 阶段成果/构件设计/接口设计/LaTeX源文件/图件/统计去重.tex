@@ -1,0 +1,37 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.3}{12.6}\selectfont,>=Stealth]
+\definecolor{boxc}{HTML}{ECF4FB}
+\node[draw=ink!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n00) at (23,0) {\color{ink}\bfseries 论文甲\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 两份来源，同一正式编号};
+\definecolor{boxc}{HTML}{EAF6F1}
+\node[draw=sea!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n01) at (77,0) {\color{sea}\bfseries 按正式编号去重\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 全站只增加一篇};
+\definecolor{boxc}{HTML}{FFF5E7}
+\node[draw=warm!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n02) at (131,0) {\color{warm}\bfseries 机构归属\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 两家单位分别增加一篇};
+\draw[->,ink!80,line width=.68pt] (n00.east) -- (n01.west);
+\draw[->,ink!80,line width=.68pt] (n01.east) -- (n02.west);
+\definecolor{boxc}{HTML}{ECF4FB}
+\node[draw=ink!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n10) at (23,22) {\color{ink}\bfseries 甲的三位署名\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 李、陈、吴均已核实};
+\definecolor{boxc}{HTML}{EAF6F1}
+\node[draw=sea!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n11) at (77,22) {\color{sea}\bfseries 按学者编号两两配对\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 李陈、李吴、陈吴};
+\definecolor{boxc}{HTML}{FFF5E7}
+\node[draw=warm!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n12) at (131,22) {\color{warm}\bfseries 每对各计一次\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 同一作者不与自己配对};
+\draw[->,ink!80,line width=.68pt] (n10.east) -- (n11.west);
+\draw[->,ink!80,line width=.68pt] (n11.east) -- (n12.west);
+\definecolor{boxc}{HTML}{ECF4FB}
+\node[draw=ink!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n20) at (23,44) {\color{ink}\bfseries 论文乙\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 李、陈共同署名};
+\definecolor{boxc}{HTML}{EAF6F1}
+\node[draw=sea!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n21) at (77,44) {\color{sea}\bfseries 新增一次李陈合作\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 两篇论文合计三位学者};
+\definecolor{boxc}{HTML}{FFF5E7}
+\node[draw=warm!52,rounded corners=1.8mm,fill=boxc,line width=.55pt,text width=43mm,minimum height=16mm,inner sep=1mm,align=center] (n22) at (131,44) {\color{warm}\bfseries 汇总合作次数\\[1.2pt]\normalfont\fontsize{8.9}{11}\selectfont 李陈两次，其他各一次};
+\draw[->,ink!80,line width=.68pt] (n20.east) -- (n21.west);
+\draw[->,ink!80,line width=.68pt] (n21.east) -- (n22.west);
+\end{tikzpicture}\end{document}

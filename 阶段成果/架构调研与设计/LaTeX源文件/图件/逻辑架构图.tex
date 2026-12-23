@@ -1,0 +1,44 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.4}{12.5}\selectfont,
+ box/.style={rectangle,rounded corners=1.2mm,inner sep=1.25mm,align=center,minimum height=14mm,fill=white,draw=rulec,line width=.6pt,text=black},
+ a/.style={-Latex,line width=.85pt,draw=ink,rounded corners=.9mm},
+ b/.style={a,draw=sea},
+ lab/.style={fill=white,text=ink,font=\fontsize{8.4}{10}\selectfont,inner sep=.65mm,align=center},
+ head/.style={text=ink,font=\bfseries\fontsize{10}{12}\selectfont,inner sep=0pt,anchor=west}]
+\newcommand{\unitbox}[8]{\node[box,draw=#5!65!white,minimum width=#4mm] (#1) at (#2,#3){\textcolor{#5}{\bfseries #6}\\[-.4mm]#7#8};}
+
+\node[head] at (0,1){资料进入平台};
+\node[head,anchor=east,text=sea] at (158,1){用户访问平台};
+\fill[ink!5,rounded corners=2mm] (0,6) rectangle (76,78);
+\fill[sea!6,rounded corners=2mm] (82,6) rectangle (158,78);
+\node[head] at (5,13){后台 ECS};
+\node[head,text=sea] at (87,13){在线 ECS 与浏览器};
+\unitbox{collect}{38}{27}{66}{ink}{采集层}{读取已核验来源，接收导入批次}{}
+\unitbox{etl}{38}{59}{66}{ink}{处理层}{清洗、查重、生成复核候选}{\\按已批准版本更新索引}
+\unitbox{view}{120}{27}{66}{sea}{展现层}{公开页面、科研人员与管理工作区}{}
+\unitbox{svc}{120}{59}{66}{sea}{服务层}{检索、门户与认领、统计、认证}{\\管理后台受理任务和审核决定}
+\draw[a] (collect)--node[lab]{原件引用与批次号}(etl);
+\draw[b] (view)--node[lab]{HTTPS 请求与响应}(svc);
+\fill[warm!7,rounded corners=2mm] (0,88) rectangle (158,121);
+\node[head,text=warm] at (5,95){存储层};
+\node[anchor=east,text=warm,font=\small] at (155,95){任务和进度由双方在 RDS 中交接};
+\unitbox{rds}{27}{109}{47}{warm}{RDS for PostgreSQL}{正式记录、权限与待办}{}
+\unitbox{css}{79}{109}{46}{warm}{CSS · Elasticsearch}{公开检索候选}{}
+\unitbox{obs}{131}{109}{46}{warm}{OBS 私有桶}{来源原件与认领材料}{}
+\draw[a] (etl.south)--(38,88);
+\draw[b] (svc.south)--(120,88);
+\node[lab] at (38,82){保存批次、同步索引};
+\node[lab] at (120,82){查询候选、核对权限、提交决定};
+
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,20 @@
+root = true
+
+[*.{java,py,sql,ts,tsx,js,jsx,mjs,cjs,css,html,json,yml,yaml,xml,properties,sh,md}]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+
+[*.{java,py,sql}]
+indent_size = 4
+
+[*.{ts,tsx,js,jsx,mjs,cjs,css,html,json,yml,yaml,xml}]
+indent_size = 2
+
+[*.{java,py,sql,ts,tsx,js,jsx,mjs,cjs,css,html,json,yml,yaml,xml,properties,sh}]
+trim_trailing_whitespace = true
+
+[*.cmd]
+end_of_line = crlf
+insert_final_newline = true

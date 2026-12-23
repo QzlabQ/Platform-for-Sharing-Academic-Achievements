@@ -1,0 +1,30 @@
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFontExistsTF{Cambria}{\setmainfont{Cambria}}{\setmainfont{TeX Gyre Pagella}}
+\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}
+\usetikzlibrary{arrows.meta}
+\definecolor{sfblue}{HTML}{194869}
+\definecolor{sfteal}{HTML}{28695F}
+\definecolor{sfline}{HTML}{AFC4D3}
+\definecolor{sflight}{HTML}{EDF4F9}
+\definecolor{sfmint}{HTML}{EAF5EF}
+\definecolor{sfgold}{HTML}{F9F1DF}
+\tikzset{
+ band/.style={rounded corners=2pt,draw=sfline,fill=sflight},
+ card/.style={rounded corners=2pt,draw=sfline,fill=white,align=center,
+ minimum height=8mm,inner xsep=1mm,inner ysep=1mm,font=\fontsize{9.6}{13}\selectfont},
+ flow/.style={-{Stealth[length=1.6mm]},draw=sfteal,line width=.85pt,shorten <=.3mm,shorten >=.3mm},
+ call/.style={-{Stealth[length=1.6mm]},draw=sfblue,line width=.85pt,shorten <=.3mm,shorten >=.3mm},
+ note/.style={font=\fontsize{8.5}{11}\selectfont,inner sep=1pt,fill=white},
+ labelbox/.style={anchor=west,text=sfblue,font=\small\bfseries}}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[card,fill=sflight,text width=29mm,minimum height=9.5mm] (n00) at (1.63,0.0) {管理员作出决定};
+\node[card,fill=sflight,text width=29mm,minimum height=9.5mm] (n01) at (5.51,0.0) {在线核对权限和版本};
+\draw[call] (n00.east) -- (n01.west);
+\node[card,fill=sflight,text width=29mm,minimum height=9.5mm] (n02) at (9.39,0.0) {保存决定与索引待办};
+\draw[call] (n01.east) -- (n02.west);
+\node[card,fill=sflight,text width=29mm,minimum height=9.5mm] (n03) at (13.27,0.0) {后台领取并更新索引};
+\draw[call] (n02.east) -- (n03.west);
+\end{tikzpicture}
+\end{document}
