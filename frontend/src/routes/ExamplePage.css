@@ -14,7 +14,12 @@
   right: -365px;
   top: -60px;
   transform: rotate(-19deg);
-  background: repeating-radial-gradient(ellipse, transparent 0 13px, #4073cf38 14px, transparent 15px);
+  background: repeating-radial-gradient(
+    ellipse,
+    transparent 0 13px,
+    #4073cf38 14px,
+    transparent 15px
+  );
   mask-image: linear-gradient(to right, transparent 5%, black 65%);
 }
 

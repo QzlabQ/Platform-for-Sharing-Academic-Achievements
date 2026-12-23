@@ -32,7 +32,11 @@
     min-width: 1080px;
     background: var(--canvas);
     color: var(--text);
-    font: 14px/1.6 'Microsoft YaHei', 'PingFang SC', 'Source Han Sans SC', sans-serif;
+    font:
+      14px/1.6 'Microsoft YaHei',
+      'PingFang SC',
+      'Source Han Sans SC',
+      sans-serif;
     overflow-wrap: anywhere;
   }
 

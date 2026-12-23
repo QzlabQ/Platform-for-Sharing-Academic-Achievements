@@ -6,7 +6,11 @@ import { AppRoutes } from './AppRoutes'
 afterEach(cleanup)
 
 function openPage(path = '/') {
-  render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>)
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <AppRoutes />
+    </MemoryRouter>,
+  )
 }
 
 it('按作者检索后可以继续筛选成果类型', () => {
