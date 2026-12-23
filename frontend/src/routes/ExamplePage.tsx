@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router'
+import { PublicLayout } from '@/components/layouts/PublicLayout'
 import './ExamplePage.css'
 
 const samples = [
@@ -51,36 +52,7 @@ export function ExamplePage() {
   }
 
   return (
-    <>
-      <header className="border-b border-line bg-surface">
-        <div className="shell flex h-[var(--header-h)] items-center gap-12">
-          <Link
-            className="flex items-center gap-2 text-[22px] font-bold tracking-tight text-ink"
-            to="/"
-          >
-            <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none">
-              <path d="M2 9 18 2 34 9 18 16Z" fill="#2358d8" />
-              <path
-                d="M2 15 18 22 34 15M2 22 18 29 34 22"
-                stroke="#2358d8"
-                strokeWidth="4"
-                strokeLinejoin="round"
-              />
-            </svg>
-            ScholarFlow
-          </Link>
-          <nav className="flex h-full">
-            <Link
-              to="/"
-              aria-current="page"
-              className="grid place-items-center border-b-3 border-primary px-2 font-bold text-primary"
-            >
-              成果检索
-            </Link>
-          </nav>
-          <span className="ml-auto text-muted">示例页面 · 仅展示虚构资料</span>
-        </div>
-      </header>
+    <PublicLayout>
       <main>
         <section className="search-banner">
           <div className="shell relative">
@@ -170,6 +142,6 @@ export function ExamplePage() {
           </section>
         </div>
       </main>
-    </>
+    </PublicLayout>
   )
 }
