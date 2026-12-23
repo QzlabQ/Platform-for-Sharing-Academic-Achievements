@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Shared local environment checks and initialization for dev.sh and dev.ps1."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import socket
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlparse
+
+
+ROOT = Path(__file__).resolve().parents[1]
+LOCAL_ENV_PATH = ROOT / ".env.local"
+LOCAL_DIRECTORIES = (
+    ".local/storage/source",
+    ".local/storage/proof",
+    ".local/logs/web",
+    ".local/logs/worker",
+    ".local/exports",
+    ".local/tmp",
+)
+REQUIRED_VARIABLES = (
+    "SF_DB_WEB_PASSWORD",
+    "SF_DB_WORKER_PASSWORD",
+    "SF_DB_MIGRATION_PASSWORD",
+    "SF_REQUEST_HMAC_KEY",
+)
+DEFAULT_DB_PORT = 15432
+DEFAULT_SEARCH_PORT = 19200
+FIXED_APPLICATION_PORTS = (5173, 8080)
+ASSIGNMENT = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$")
+JAVA_VERSION = re.compile(r'\bversion\s+"(\d+)(?:\.|"|-)')
+SEMVER = re.compile(r"v?(\d+)(?:\.(\d+))?(?:\.(\d+))?")
+
+
+class ConfigError(ValueError):
+    """A configuration error whose message never includes a value."""
+
+
+@dataclass(frozen=True)
+class Check:
+    name: str
+    ok: bool
+    detail: str
+
+
+def _parse_value(value: str, line_number: int, name: str) -> str:
+    if not value:
+        return ""
+
+    quote = value[0]
+    if quote in ("'", '"'):
+        closing_quote = value.find(quote, 1)
+        trailing_text = value[closing_quote + 1 :].lstrip() if closing_quote >= 0 else ""
+        if closing_quote < 0 or (trailing_text and not trailing_text.startswith("#")):
+            raise ConfigError(f"invalid quoted value for {name} on line {line_number}")
+        return value[1:closing_quote]
+
+    comment_at = re.search(r"\s+#", value)
+    if comment_at:
+        value = value[: comment_at.start()].rstrip()
+    return value
+
+
+def parse_env_text(text: str) -> dict[str, str]:
+    values: dict[str, str] = {}
+    for line_number, raw_line in enumerate(text.splitlines(), start=1):
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        match = ASSIGNMENT.match(raw_line)
+        if not match:
+            raise ConfigError(f"invalid configuration syntax on line {line_number}")
+        name, raw_value = match.groups()
+        values[name] = _parse_value(raw_value, line_number, name)
+    return values
+
+
+def load_config(path: Path, process_env: dict[str, str] | None = None) -> dict[str, str]:
+    values: dict[str, str] = {}
+    if path.exists():
+        try:
+            values.update(parse_env_text(path.read_text(encoding="utf-8")))
+        except UnicodeError as error:
+            raise ConfigError("configuration file must use UTF-8") from error
+
+    values.update(os.environ if process_env is None else process_env)
+    return values
+
+
+def missing_required(values: dict[str, str]) -> list[str]:
+    return [name for name in REQUIRED_VARIABLES if not values.get(name, "").strip()]
+
+
+def init_environment(root: Path = ROOT) -> tuple[bool, list[str]]:
+    template_path = root / ".env.example"
+    local_path = root / ".env.local"
+    if not template_path.is_file():
+        raise ConfigError(".env.example is missing")
+
+    template_text = template_path.read_text(encoding="utf-8")
+    template_values = parse_env_text(template_text)
+    created = not local_path.exists()
+
+    if created:
+        local_path.write_text(template_text, encoding="utf-8", newline="\n")
+        try:
+            local_path.chmod(0o600)
+        except OSError:
+            pass
+        added = list(template_values)
+    else:
+        local_text = local_path.read_text(encoding="utf-8")
+        existing_values = parse_env_text(local_text)
+        added = [name for name in template_values if name not in existing_values]
+        if added:
+            if local_text and not local_text.endswith(("\n", "\r")):
+                local_text += "\n"
+            new_lines = "".join(f"{name}={template_values[name]}\n" for name in added)
+            local_path.write_text(local_text + new_lines, encoding="utf-8", newline="\n")
+
+    for relative_path in LOCAL_DIRECTORIES:
+        (root / relative_path).mkdir(parents=True, exist_ok=True)
+    return created, added
+
+
+def _run(command: list[str], timeout: float = 8) -> tuple[int, str]:
+    try:
+        result = subprocess.run(
+            command,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except (FileNotFoundError, PermissionError, subprocess.TimeoutExpired):
+        return 1, ""
+    output = (result.stdout or "") + "\n" + (result.stderr or "")
+    return result.returncode, output.strip()
+
+
+def _version_check(name: str, command: list[str], pattern: re.Pattern[str], accepted: set[int]) -> Check:
+    code, output = _run(command)
+    if code != 0:
+        return Check(name, False, "missing or unavailable")
+    match = pattern.search(output)
+    if not match:
+        return Check(name, False, "could not read version")
+    version = match.group(0).strip()
+    major = int(match.group(1))
+    if major not in accepted:
+        return Check(name, False, f"version {version}, expected major {','.join(map(str, sorted(accepted)))}")
+    return Check(name, True, version)
+
+
+def _python_check() -> Check:
+    version = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+    return Check("Python", sys.version_info >= (3, 10), version if sys.version_info >= (3, 10) else f"{version}, expected 3.10+")
+
+
+def _java_check() -> Check:
+    code, output = _run(["java", "-version"])
+    if code != 0:
+        return Check("Java", False, "missing or unavailable")
+    match = JAVA_VERSION.search(output)
+    if not match:
+        return Check("Java", False, "could not read version")
+    major = int(match.group(1))
+    return Check("Java", major == 21, match.group(1) if major == 21 else f"{major}, expected 21")
+
+
+def _configured_ports(values: dict[str, str]) -> tuple[list[int], list[str]]:
+    ports = list(FIXED_APPLICATION_PORTS)
+    invalid: list[str] = []
+
+    db_port_text = values.get("SF_DB_PORT", str(DEFAULT_DB_PORT)).strip()
+    try:
+        db_port = int(db_port_text)
+        if not 1 <= db_port <= 65535:
+            raise ValueError
+        ports.append(db_port)
+    except ValueError:
+        invalid.append("SF_DB_PORT")
+
+    search_url = values.get("SF_SEARCH_URL", f"http://127.0.0.1:{DEFAULT_SEARCH_PORT}").strip()
+    parsed = urlparse(search_url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        invalid.append("SF_SEARCH_URL")
+    else:
+        try:
+            search_port = parsed.port or (443 if parsed.scheme == "https" else 80)
+            if not 1 <= search_port <= 65535:
+                raise ValueError
+            if parsed.hostname not in ("localhost", "127.0.0.1", "::1"):
+                invalid.append("SF_SEARCH_URL")
+            else:
+                ports.append(search_port)
+        except ValueError:
+            invalid.append("SF_SEARCH_URL")
+
+    db_host = values.get("SF_DB_HOST", "127.0.0.1").strip()
+    if db_host not in ("localhost", "127.0.0.1", "::1"):
+        invalid.append("SF_DB_HOST")
+    return sorted(set(ports)), invalid
+
+
+def port_available(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+        return True
+
+
+def collect_checks(root: Path = ROOT, process_env: dict[str, str] | None = None) -> list[Check]:
+    checks = [
+        _version_check("Git", ["git", "--version"], re.compile(r"git version (\d+)(?:\.\d+)*"), {2}),
+        _python_check(),
+        _java_check(),
+        _version_check("Node.js", ["node", "--version"], SEMVER, {24}),
+        _version_check("npm", ["npm", "--version"], SEMVER, {11}),
+        _version_check("Docker Engine", ["docker", "version", "--format", "{{.Server.Version}}"], SEMVER, {29}),
+        _version_check("Docker Compose", ["docker", "compose", "version", "--short"], SEMVER, {5}),
+    ]
+
+    try:
+        values = load_config(root / ".env.local", process_env)
+    except ConfigError as error:
+        checks.append(Check("Configuration", False, str(error)))
+        return checks
+
+    missing = missing_required(values)
+    if missing:
+        detail = "missing " + ", ".join(missing)
+        if not (root / ".env.local").exists():
+            detail += "; run init to create .env.local from the template"
+        checks.append(Check("Configuration", False, detail))
+    else:
+        checks.append(Check("Configuration", True, "required values are present"))
+
+    ports, invalid_variables = _configured_ports(values)
+    if invalid_variables:
+        checks.append(Check("Configuration", False, "invalid " + ", ".join(sorted(set(invalid_variables)))))
+    for port in ports:
+        available = port_available(port)
+        checks.append(Check(f"Port {port}", available, "available" if available else "already in use"))
+    return checks
+
+
+def doctor(root: Path = ROOT, process_env: dict[str, str] | None = None) -> int:
+    checks = collect_checks(root, process_env)
+    for check in checks:
+        print(f"[{'OK' if check.ok else 'FAIL'}] {check.name}: {check.detail}")
+    return 0 if all(check.ok for check in checks) else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Check or initialize the ScholarFlow local environment.")
+    parser.add_argument("command", choices=("doctor", "init"))
+    arguments = parser.parse_args(argv)
+
+    try:
+        if arguments.command == "init":
+            created, added = init_environment()
+            if created:
+                print("Created .env.local from .env.example.")
+            elif added:
+                print("Added missing configuration names to .env.local.")
+            else:
+                print("Kept existing .env.local unchanged.")
+            print(f"Prepared {len(LOCAL_DIRECTORIES)} local data and log directories.")
+            missing = missing_required(load_config(LOCAL_ENV_PATH))
+            if missing:
+                print("Configure required variables: " + ", ".join(missing))
+            return 0
+        return doctor()
+    except (ConfigError, OSError) as error:
+        print(f"[FAIL] Initialization: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
