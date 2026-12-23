@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:15432/scholarflow_test?currentSchema=scholar
+    username: sf_web_test
+    password: web-test-only
+
+scholarflow:
+  storage:
+    type: local
+    root: ./.local/test-storage/web
