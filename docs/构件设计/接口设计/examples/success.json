@@ -1,0 +1,1091 @@
+[
+  {
+    "operationId": "search",
+    "method": "GET",
+    "path": "/api/v1/search",
+    "path_params": {},
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0"
+    },
+    "query": {
+      "q": "学术成果",
+      "type": [
+        "paper"
+      ],
+      "year_from": 2025,
+      "year_to": 2025,
+      "page": 1,
+      "page_size": 20
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "total": 1,
+        "page": 1,
+        "page_size": 20,
+        "has_next": false,
+        "items": [
+          {
+            "entity_type": "achievement",
+            "achievement_id": "00000000-0000-4000-8000-000000000001",
+            "type": "paper",
+            "title": "学术成果的跨库检索",
+            "year": 2025,
+            "authors": [
+              {
+                "raw_name": "李青",
+                "position_no": 1,
+                "roles": [
+                  "写作"
+                ],
+                "scholar_id": "00000000-0000-4000-8000-000000000002",
+                "portal_id": "00000000-0000-4000-8000-000000000003",
+                "institutions": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000004",
+                    "name": "示例大学"
+                  }
+                ]
+              }
+            ],
+            "institutions": [
+              {
+                "id": "00000000-0000-4000-8000-000000000004",
+                "name": "示例大学"
+              }
+            ],
+            "domains": [
+              {
+                "id": "00000000-0000-4000-8000-000000000005",
+                "name": "计算机与信息科学"
+              }
+            ],
+            "identifiers": [
+              "10.1000/example"
+            ],
+            "record_version": 7,
+            "quality_flags": [],
+            "review_status": "reviewed",
+            "visibility": "public",
+            "updated_at": "2026-11-15T09:30:00+08:00",
+            "sources": [
+              {
+                "source_name": "模拟书目",
+                "source_url": "https://example.org/works/1",
+                "collected_at": "2026-11-15T09:30:00+08:00"
+              }
+            ]
+          }
+        ],
+        "entity_type": "achievement",
+        "snapshot_token": "00000000-0000-4000-8000-000000000010",
+        "index_version": "works-7",
+        "updated_at": "2026-11-15T09:30:00+08:00",
+        "visibility_changed": false,
+        "facets": {
+          "type": [
+            {
+              "key": "paper",
+              "label": "论文",
+              "count": 1
+            }
+          ],
+          "year": [
+            {
+              "key": "2025",
+              "label": "2025 年",
+              "count": 1
+            }
+          ],
+          "institution_id": [
+            {
+              "key": "00000000-0000-4000-8000-000000000004",
+              "label": "示例大学",
+              "count": 1
+            }
+          ],
+          "domain_id": [
+            {
+              "key": "00000000-0000-4000-8000-000000000005",
+              "label": "计算机与信息科学",
+              "count": 1
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "operationId": "getWorkDetail",
+    "method": "GET",
+    "path": "/api/v1/achievements/00000000-0000-4000-8000-000000000001",
+    "path_params": {
+      "achievement_id": "00000000-0000-4000-8000-000000000001"
+    },
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0"
+    },
+    "query": {},
+    "response": {
+      "status": 200,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "work": {
+          "entity_type": "achievement",
+          "achievement_id": "00000000-0000-4000-8000-000000000001",
+          "type": "paper",
+          "title": "学术成果的跨库检索",
+          "year": 2025,
+          "authors": [
+            {
+              "raw_name": "李青",
+              "position_no": 1,
+              "roles": [
+                "写作"
+              ],
+              "scholar_id": "00000000-0000-4000-8000-000000000002",
+              "portal_id": "00000000-0000-4000-8000-000000000003",
+              "institutions": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000004",
+                  "name": "示例大学"
+                }
+              ]
+            }
+          ],
+          "institutions": [
+            {
+              "id": "00000000-0000-4000-8000-000000000004",
+              "name": "示例大学"
+            }
+          ],
+          "domains": [
+            {
+              "id": "00000000-0000-4000-8000-000000000005",
+              "name": "计算机与信息科学"
+            }
+          ],
+          "identifiers": [
+            "10.1000/example"
+          ],
+          "record_version": 7,
+          "quality_flags": [],
+          "review_status": "reviewed",
+          "visibility": "public",
+          "updated_at": "2026-11-15T09:30:00+08:00",
+          "sources": [
+            {
+              "source_name": "模拟书目",
+              "source_url": "https://example.org/works/1",
+              "collected_at": "2026-11-15T09:30:00+08:00"
+            }
+          ]
+        },
+        "detail": {
+          "type": "paper",
+          "doi": "10.1000/example"
+        }
+      }
+    }
+  },
+  {
+    "operationId": "getPortal",
+    "method": "GET",
+    "path": "/api/v1/portals/00000000-0000-4000-8000-000000000003",
+    "path_params": {
+      "portal_id": "00000000-0000-4000-8000-000000000003"
+    },
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0"
+    },
+    "query": {},
+    "response": {
+      "status": 200,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "portal_id": "00000000-0000-4000-8000-000000000003",
+        "scholar": {
+          "entity_type": "scholar",
+          "scholar_id": "00000000-0000-4000-8000-000000000002",
+          "name": "李青",
+          "portal_id": "00000000-0000-4000-8000-000000000003",
+          "institutions": [
+            {
+              "id": "00000000-0000-4000-8000-000000000004",
+              "name": "示例大学"
+            }
+          ],
+          "sources": [
+            {
+              "source_name": "模拟书目",
+              "source_url": "https://example.org/works/1",
+              "collected_at": "2026-11-15T09:30:00+08:00"
+            }
+          ],
+          "record_version": 7,
+          "updated_at": "2026-11-15T09:30:00+08:00",
+          "review_status": "reviewed",
+          "visibility": "public",
+          "quality_flags": []
+        },
+        "claimed": false,
+        "version": 1,
+        "visible_count": 1,
+        "updated_at": "2026-11-15T09:30:00+08:00"
+      }
+    }
+  },
+  {
+    "operationId": "getPortalWorks",
+    "method": "GET",
+    "path": "/api/v1/portals/00000000-0000-4000-8000-000000000003/achievements",
+    "path_params": {
+      "portal_id": "00000000-0000-4000-8000-000000000003"
+    },
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0"
+    },
+    "query": {},
+    "response": {
+      "status": 200,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "portal_id": "00000000-0000-4000-8000-000000000003",
+        "items": [
+          {
+            "entity_type": "achievement",
+            "achievement_id": "00000000-0000-4000-8000-000000000001",
+            "type": "paper",
+            "title": "学术成果的跨库检索",
+            "year": 2025,
+            "authors": [
+              {
+                "raw_name": "李青",
+                "position_no": 1,
+                "roles": [
+                  "写作"
+                ],
+                "scholar_id": "00000000-0000-4000-8000-000000000002",
+                "portal_id": "00000000-0000-4000-8000-000000000003",
+                "institutions": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000004",
+                    "name": "示例大学"
+                  }
+                ]
+              }
+            ],
+            "institutions": [
+              {
+                "id": "00000000-0000-4000-8000-000000000004",
+                "name": "示例大学"
+              }
+            ],
+            "domains": [
+              {
+                "id": "00000000-0000-4000-8000-000000000005",
+                "name": "计算机与信息科学"
+              }
+            ],
+            "identifiers": [
+              "10.1000/example"
+            ],
+            "record_version": 7,
+            "quality_flags": [],
+            "review_status": "reviewed",
+            "visibility": "public",
+            "updated_at": "2026-11-15T09:30:00+08:00",
+            "sources": [
+              {
+                "source_name": "模拟书目",
+                "source_url": "https://example.org/works/1",
+                "collected_at": "2026-11-15T09:30:00+08:00"
+              }
+            ]
+          }
+        ],
+        "total": 1,
+        "page": 1,
+        "page_size": 20,
+        "has_next": false
+      }
+    }
+  },
+  {
+    "operationId": "saveItem",
+    "method": "PUT",
+    "path": "/api/v1/portals/00000000-0000-4000-8000-000000000003/items/00000000-0000-4000-8000-000000000001",
+    "path_params": {
+      "portal_id": "00000000-0000-4000-8000-000000000003",
+      "achievement_id": "00000000-0000-4000-8000-000000000001"
+    },
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0",
+      "Idempotency-Key": "00000000-0000-4000-8000-000000000204",
+      "X-CSRF-Token": "example-only-csrf-value-for-fixtures-1234"
+    },
+    "query": {},
+    "body": {
+      "expected_version": 1,
+      "visibility": "private",
+      "display_text": ""
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "item": {
+          "achievement_id": "00000000-0000-4000-8000-000000000001",
+          "version": 2,
+          "visibility": "private",
+          "display_text": ""
+        }
+      }
+    }
+  },
+  {
+    "operationId": "newClaim",
+    "method": "POST",
+    "path": "/api/v1/claims",
+    "path_params": {},
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0",
+      "Idempotency-Key": "00000000-0000-4000-8000-000000000205",
+      "X-CSRF-Token": "example-only-csrf-value-for-fixtures-1234"
+    },
+    "query": {},
+    "body": {
+      "portal_id": "00000000-0000-4000-8000-000000000003"
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store",
+        "Location": "/api/v1/claims/00000000-0000-4000-8000-000000000006"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "application_id": "00000000-0000-4000-8000-000000000006",
+        "portal_id": "00000000-0000-4000-8000-000000000003",
+        "state": "draft",
+        "version": 1,
+        "material_version": 1,
+        "updated_at": "2026-11-15T09:30:00+08:00",
+        "draft_version": 0
+      }
+    }
+  },
+  {
+    "operationId": "getClaim",
+    "method": "GET",
+    "path": "/api/v1/claims/00000000-0000-4000-8000-000000000006",
+    "path_params": {
+      "application_id": "00000000-0000-4000-8000-000000000006"
+    },
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0"
+    },
+    "query": {},
+    "response": {
+      "status": 200,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "claim": {
+          "application_id": "00000000-0000-4000-8000-000000000006",
+          "portal_id": "00000000-0000-4000-8000-000000000003",
+          "state": "reviewing",
+          "version": 4,
+          "material_version": 1,
+          "updated_at": "2026-11-15T09:30:00+08:00",
+          "applicant_id": "00000000-0000-4000-8000-000000000012",
+          "scholar_name": "李青",
+          "submitted_at": "2026-11-15T09:30:00+08:00"
+        },
+        "statement": "本人任职于示例大学，机构主页列出了我的代表作。",
+        "evidence": {
+          "institution_url": "https://example.org/people/li"
+        },
+        "history": [
+          {
+            "state": "draft",
+            "at": "2026-11-15T09:30:00+08:00"
+          },
+          {
+            "state": "submitted",
+            "at": "2026-11-15T09:30:00+08:00"
+          },
+          {
+            "state": "verifying",
+            "at": "2026-11-15T09:30:00+08:00"
+          },
+          {
+            "state": "reviewing",
+            "at": "2026-11-15T09:30:00+08:00"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "operationId": "submitClaim",
+    "method": "POST",
+    "path": "/api/v1/claims/00000000-0000-4000-8000-000000000006/submissions",
+    "path_params": {
+      "application_id": "00000000-0000-4000-8000-000000000006"
+    },
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0",
+      "Idempotency-Key": "00000000-0000-4000-8000-000000000207",
+      "X-CSRF-Token": "example-only-csrf-value-for-fixtures-1234"
+    },
+    "query": {},
+    "body": {
+      "expected_version": 1,
+      "expected_draft_version": 0,
+      "statement": "本人任职于示例大学，机构主页列出了我的代表作。",
+      "evidence": {
+        "institution_url": "https://example.org/people/li"
+      },
+      "consent": true
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store",
+        "Location": "/api/v1/claims/00000000-0000-4000-8000-000000000006/submissions/1"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "application_id": "00000000-0000-4000-8000-000000000006",
+        "portal_id": "00000000-0000-4000-8000-000000000003",
+        "state": "submitted",
+        "version": 2,
+        "material_version": 1,
+        "updated_at": "2026-11-15T09:30:00+08:00",
+        "draft_version": 0
+      }
+    }
+  },
+  {
+    "operationId": "withdraw",
+    "method": "POST",
+    "path": "/api/v1/claims/00000000-0000-4000-8000-000000000006/withdrawals",
+    "path_params": {
+      "application_id": "00000000-0000-4000-8000-000000000006"
+    },
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0",
+      "Idempotency-Key": "00000000-0000-4000-8000-000000000208",
+      "X-CSRF-Token": "example-only-csrf-value-for-fixtures-1234"
+    },
+    "query": {},
+    "body": {
+      "expected_version": 4
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "application_id": "00000000-0000-4000-8000-000000000006",
+        "portal_id": "00000000-0000-4000-8000-000000000003",
+        "state": "withdrawn",
+        "version": 5,
+        "material_version": 1,
+        "updated_at": "2026-11-15T09:30:00+08:00"
+      }
+    }
+  },
+  {
+    "operationId": "decideClaim",
+    "method": "POST",
+    "path": "/api/v1/claims/00000000-0000-4000-8000-000000000006/decisions",
+    "path_params": {
+      "application_id": "00000000-0000-4000-8000-000000000006"
+    },
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0",
+      "Idempotency-Key": "00000000-0000-4000-8000-000000000209",
+      "X-CSRF-Token": "example-only-csrf-value-for-fixtures-1234"
+    },
+    "query": {},
+    "body": {
+      "expected_version": 4,
+      "decision": "approved",
+      "evidence_checked": true
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "application_id": "00000000-0000-4000-8000-000000000006",
+        "portal_id": "00000000-0000-4000-8000-000000000003",
+        "state": "approved",
+        "version": 5,
+        "material_version": 1,
+        "updated_at": "2026-11-15T09:30:00+08:00"
+      }
+    }
+  },
+  {
+    "operationId": "startTask",
+    "method": "POST",
+    "path": "/api/v1/collection-tasks",
+    "path_params": {},
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0",
+      "Idempotency-Key": "00000000-0000-4000-8000-000000000210",
+      "X-CSRF-Token": "example-only-csrf-value-for-fixtures-1234"
+    },
+    "query": {},
+    "body": {
+      "source_id": "00000000-0000-4000-8000-000000000007",
+      "config_version": "v3",
+      "mode": "full",
+      "name": "示例大学 2025 年论文",
+      "scope": {
+        "year_from": 2025,
+        "year_to": 2025,
+        "institution_ids": [
+          "00000000-0000-4000-8000-000000000004"
+        ]
+      }
+    },
+    "response": {
+      "status": 202,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store",
+        "Location": "/api/v1/collection-tasks/00000000-0000-4000-8000-000000000008",
+        "Retry-After": 3
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "task_id": "00000000-0000-4000-8000-000000000008",
+        "state": "queued",
+        "version": 1,
+        "retry_count": 0,
+        "stop_requested": false,
+        "updated_at": "2026-11-15T09:30:00+08:00"
+      }
+    }
+  },
+  {
+    "operationId": "getTask",
+    "method": "GET",
+    "path": "/api/v1/collection-tasks/00000000-0000-4000-8000-000000000008",
+    "path_params": {
+      "task_id": "00000000-0000-4000-8000-000000000008"
+    },
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0"
+    },
+    "query": {},
+    "response": {
+      "status": 200,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store",
+        "Retry-After": 3
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "task_id": "00000000-0000-4000-8000-000000000008",
+        "state": "running",
+        "version": 2,
+        "retry_count": 0,
+        "stop_requested": false,
+        "updated_at": "2026-11-15T09:30:00+08:00",
+        "source_id": "00000000-0000-4000-8000-000000000007",
+        "config_version": "v3",
+        "mode": "full",
+        "name": "示例大学 2025 年论文",
+        "scope": {
+          "year_from": 2025,
+          "year_to": 2025,
+          "institution_ids": [
+            "00000000-0000-4000-8000-000000000004"
+          ]
+        },
+        "counts": {
+          "processed_count": 180,
+          "accepted_count": 164,
+          "rejected_count": 4,
+          "duplicate_count": 10,
+          "held_count": 2,
+          "warning_count": 8,
+          "error_count": 4,
+          "review_pending": 3,
+          "sync_pending": 5
+        },
+        "created_at": "2026-11-15T09:30:00+08:00",
+        "scheduled_at": "2026-11-15T09:30:00+08:00",
+        "started_at": "2026-11-15T09:30:00+08:00",
+        "last_batch_id": "00000000-0000-4000-8000-000000000009",
+        "checkpoint_label": "已提交第 2 批，共 180 条"
+      }
+    }
+  },
+  {
+    "operationId": "stopTask",
+    "method": "POST",
+    "path": "/api/v1/collection-tasks/00000000-0000-4000-8000-000000000008/stop-requests",
+    "path_params": {
+      "task_id": "00000000-0000-4000-8000-000000000008"
+    },
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0",
+      "Idempotency-Key": "00000000-0000-4000-8000-000000000212",
+      "X-CSRF-Token": "example-only-csrf-value-for-fixtures-1234"
+    },
+    "query": {},
+    "body": {
+      "expected_version": 2
+    },
+    "response": {
+      "status": 202,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store",
+        "Location": "/api/v1/collection-tasks/00000000-0000-4000-8000-000000000008",
+        "Retry-After": 3
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "task_id": "00000000-0000-4000-8000-000000000008",
+        "state": "running",
+        "version": 3,
+        "retry_count": 0,
+        "stop_requested": true,
+        "updated_at": "2026-11-15T09:30:00+08:00"
+      }
+    }
+  },
+  {
+    "operationId": "retryTask",
+    "method": "POST",
+    "path": "/api/v1/collection-tasks/00000000-0000-4000-8000-000000000008/retry-requests",
+    "path_params": {
+      "task_id": "00000000-0000-4000-8000-000000000008"
+    },
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0",
+      "Idempotency-Key": "00000000-0000-4000-8000-000000000213",
+      "X-CSRF-Token": "example-only-csrf-value-for-fixtures-1234"
+    },
+    "query": {},
+    "body": {
+      "expected_version": 3
+    },
+    "response": {
+      "status": 202,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store",
+        "Location": "/api/v1/collection-tasks/00000000-0000-4000-8000-000000000008",
+        "Retry-After": 3
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "task_id": "00000000-0000-4000-8000-000000000008",
+        "state": "retry",
+        "version": 4,
+        "retry_count": 1,
+        "stop_requested": false,
+        "updated_at": "2026-11-15T09:30:00+08:00"
+      }
+    }
+  },
+  {
+    "operationId": "statistics",
+    "method": "GET",
+    "path": "/api/v1/statistics",
+    "path_params": {},
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0"
+    },
+    "query": {
+      "type": [
+        "paper"
+      ],
+      "dimensions": [
+        "year"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "sample_count": 1,
+        "data_version": 41,
+        "updated_at": "2026-11-15T09:30:00+08:00",
+        "calculated_at": "2026-11-15T09:30:00+08:00",
+        "method": "按审核通过且公开的正式论文编号去重",
+        "total": 1,
+        "unassigned_count": 0,
+        "query": {
+          "metric": "achievement_count",
+          "dimensions": [
+            "year"
+          ],
+          "type": [
+            "paper"
+          ],
+          "domain_mode": "primary"
+        },
+        "groups": [
+          {
+            "values": [
+              {
+                "dimension": "year",
+                "key": "2025",
+                "label": "2025 年"
+              }
+            ],
+            "count": 1,
+            "coverage": "known",
+            "low_sample": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "operationId": "ranking",
+    "method": "GET",
+    "path": "/api/v1/statistics/institutions",
+    "path_params": {},
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0"
+    },
+    "query": {
+      "type": [
+        "paper"
+      ]
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "sample_count": 1,
+        "data_version": 41,
+        "updated_at": "2026-11-15T09:30:00+08:00",
+        "calculated_at": "2026-11-15T09:30:00+08:00",
+        "method": "按审核通过且公开的正式论文编号去重",
+        "items": [
+          {
+            "institution_id": "00000000-0000-4000-8000-000000000004",
+            "name": "示例大学",
+            "count": 1,
+            "place": 1
+          }
+        ],
+        "filters": {
+          "type": [
+            "paper"
+          ]
+        },
+        "unassigned_count": 0,
+        "truncated": false
+      }
+    }
+  },
+  {
+    "operationId": "network",
+    "method": "GET",
+    "path": "/api/v1/statistics/collaborations",
+    "path_params": {},
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0"
+    },
+    "query": {},
+    "response": {
+      "status": 200,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "sample_count": 1,
+        "data_version": 41,
+        "updated_at": "2026-11-15T09:30:00+08:00",
+        "calculated_at": "2026-11-15T09:30:00+08:00",
+        "method": "按审核通过且公开的正式论文编号去重",
+        "nodes": [],
+        "edges": [],
+        "truncated": false,
+        "low_sample": true,
+        "min_weight": 1,
+        "node_limit": 100,
+        "filters": {}
+      }
+    }
+  },
+  {
+    "operationId": "reportIssue",
+    "method": "POST",
+    "path": "/api/v1/corrections",
+    "path_params": {},
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0",
+      "Idempotency-Key": "00000000-0000-4000-8000-000000000217",
+      "X-CSRF-Token": "example-only-csrf-value-for-fixtures-1234"
+    },
+    "query": {},
+    "body": {
+      "target_type": "achievement",
+      "target_id": "00000000-0000-4000-8000-000000000001",
+      "expected_version": 7,
+      "issue_type": "metadata",
+      "reason": "请核对论文出版年份。",
+      "evidence_url": "https://example.org/works/1"
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store",
+        "Location": "/api/v1/receipts/00000000-0000-4000-8000-000000000014",
+        "Receipt-Token": "example-only-receipt-token"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "receipt_no": "00000000-0000-4000-8000-000000000014",
+        "state": "submitted"
+      }
+    }
+  },
+  {
+    "operationId": "csrfToken",
+    "method": "GET",
+    "path": "/api/v1/sessions/csrf",
+    "path_params": {},
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0"
+    },
+    "query": {},
+    "response": {
+      "status": 200,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "csrf_token": "example-only-csrf-value-for-fixtures-1234"
+      }
+    }
+  },
+  {
+    "operationId": "register",
+    "method": "POST",
+    "path": "/api/v1/registrations",
+    "path_params": {},
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0",
+      "Idempotency-Key": "00000000-0000-4000-8000-000000000045",
+      "X-CSRF-Token": "example-only-csrf-value-for-fixtures-1234"
+    },
+    "query": {},
+    "response": {
+      "status": 201,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store",
+        "Location": "/api/v1/sessions/current",
+        "Set-Cookie": "__Host-sf_session=EXAMPLE_ONLY; Max-Age=604800; Path=/; Secure; HttpOnly; SameSite=Lax"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "account": {
+          "account_id": "00000000-0000-4000-8000-000000000044",
+          "login_name": "sample_01",
+          "roles": [
+            "researcher"
+          ]
+        },
+        "expires_at": "2026-12-08T12:00:00+08:00"
+      }
+    },
+    "body": {
+      "login_name": "sample_01",
+      "password": "<example-only>",
+      "remember_me": false
+    }
+  },
+  {
+    "operationId": "login",
+    "method": "POST",
+    "path": "/api/v1/sessions",
+    "path_params": {},
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0",
+      "X-CSRF-Token": "example-only-csrf-value-for-fixtures-1234"
+    },
+    "query": {},
+    "response": {
+      "status": 201,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store",
+        "Location": "/api/v1/sessions/current",
+        "Set-Cookie": "__Host-sf_session=EXAMPLE_ONLY; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Lax"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "account": {
+          "account_id": "00000000-0000-4000-8000-000000000044",
+          "login_name": "sample_01",
+          "roles": [
+            "researcher"
+          ]
+        },
+        "expires_at": "2026-12-31T12:00:00+08:00"
+      }
+    },
+    "body": {
+      "login_name": "sample_01",
+      "password": "<example-only>",
+      "remember_me": true
+    }
+  },
+  {
+    "operationId": "getProfile",
+    "method": "GET",
+    "path": "/api/v1/accounts/me",
+    "path_params": {},
+    "headers": {
+      "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+      "X-Schema-Version": "1.0"
+    },
+    "query": {},
+    "response": {
+      "status": 200,
+      "headers": {
+        "X-Request-Id": "00000000-0000-4000-8000-000000000099",
+        "X-Schema-Version": "1.0",
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "request_id": "00000000-0000-4000-8000-000000000099",
+        "schema_version": "1.0",
+        "account": {
+          "account_id": "00000000-0000-4000-8000-000000000044",
+          "login_name": "sample_01",
+          "roles": [
+            "researcher"
+          ],
+          "display_name": "sample_01",
+          "enabled": true,
+          "version": 1
+        }
+      }
+    }
+  }
+]

@@ -1,0 +1,473 @@
+\makeatletter
+\def\input@path{{LaTeX模板/}}
+\makeatother
+\documentclass{scholarflow-report}
+
+\ReportSetup{
+  project=ScholarFlow,
+  title=系统架构设计说明书,
+  cover-title={系统架构\\设计说明书},
+  subtitle={学术成果分享平台　华为云部署方案}
+}
+
+\begin{document}
+\MakeReportCover
+\raggedbottom
+\setlength{\tabcolsep}{5pt}
+\setlength{\parskip}{6pt}
+\sloppy
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{系统范围与运行方式}
+
+一篇论文被管理员撤回公开后，访客用刚才的关键词继续翻页，即使检索目录里还留着这篇论文，页面也应当立即将它排除。这个例子说明了平台为什么需要区分两份数据。检索目录帮助用户快速找到可能相关的成果，哪些内容现在可以展示，则由保存审核决定的正式数据库判断。
+
+\subsection{第一期的部署选择}
+
+平台采用模块化分层架构，先把在线应用和后台进程分别部署在两台华为云弹性云服务器（ECS）上。两台主机使用同一个发布包，启动时选择不同的运行方式。这样，即使后台因来源限流而等待，访客依然可以浏览已公开的记录，管理员也能处理学者提交的申请。
+
+\begin{ReportDecision}云数据库 RDS for PostgreSQL 保存正式资料、审核决定、任务进度和待处理事项。云搜索服务（CSS）选用 Elasticsearch 引擎，负责公开检索。对象存储服务（OBS）保存来源原件和受限的认领材料。\end{ReportDecision}
+
+\subsection{业务范围与数据责任}
+
+平台接收论文、专利、科研项目和获奖资料，可以按来源许可定期读取，也可以由管理员导入获得授权的文件。系统保留资料的出处和修订经过。只有经过审核且仍在公开范围内的内容，才能进入公开列表、统计和合作关系图。
+
+同一篇论文可以有多位作者。学者申请管理自己的门户时，可以用这篇论文举证。即使审批通过，其他作者的门户、署名和机构归属也保持原状。更正正式署名需要另行核对原始资料。
+
+\begin{ReportIncident}本说明书给出华为云上的目标配置。区域、资源规格、账号权限和实际响应时间需要在选定环境中核实。\end{ReportIncident}
+
+\clearpage
+\linespread{1.07}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{逻辑架构}
+
+\begin{ReportFigure}\includegraphics[width=130mm]{图件/逻辑架构图.pdf}\caption{资料处理与用户访问对存储层的依赖}\end{ReportFigure}
+
+左侧从来源读入资料，右侧处理用户请求。管理员在页面创建采集任务时，在线应用先把任务交给存储层。后台取得执行权后才读取外部来源。
+
+\subsection{采集层}
+
+采集层按照登记的许可、接入方式和频率读取外部接口或导入文件。每批资料都保留来源编号、原始标识、接收时间和批次号。后台把原件交给处理层后，须等本批保存成功，才能确认下一次的读取位置。
+
+\subsection{处理层}
+
+处理层把来自不同来源的内容整理为统一格式，检查成果类型、标识、日期和作者机构关系。它先依靠有效标识识别重复，再为缺少可靠标识的记录生成匹配候选。未知类型留在暂存区，疑似同一成果、作者或机构的候选交给管理员核对。合并保留原始来源、采用值和修改前版本，便于后续纠错或撤回。
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{存储层}
+
+RDS for PostgreSQL（下文简称 RDS）保存正式成果、来源与版本、学者任职、申请、权限及任务进度。每份原件在 OBS 中都有独立的对象名，RDS 记录所属桶、对象名、摘要和原件所属的业务记录。管理员核对时能找回当时使用的那份材料。
+
+CSS 的 Elasticsearch 集群保存公开检索所需的内容。系统可以根据 RDS 中允许公开的记录重新建立索引。资料尚未审核时，后台只登记处理结果，检索服务不能将其作为公开候选返回。
+
+\subsection{服务层}
+
+服务层向页面提供登录、检索、主页、认领、统计和管理等业务操作。以认领审核为例，服务先检查管理员是否有权处理该申请，再把审核决定、主页权限和相应记录一起保存，使页面读到的申请状态和管理权限来自同一次提交。需要稍后执行的操作先登记为任务或待办。应用提交业务数据后可以直接向用户返回结果，后台随后处理索引和通知。
+
+\subsection{展现层}
+
+展现层由公开页面、科研人员工作区和管理员工作区组成。公开页面呈现检索结果、学者主页和公开统计。科研人员工作区用于提交申请、查看进度和管理获授权的主页。管理员工作区提供来源登记、采集任务、复核和审核。三类页面都通过应用取得数据，业务服务负责从登录状态判断访问范围。
+
+\begin{ReportFigure}\includegraphics[width=152mm]{图件/采集与公开流程图.pdf}\caption{从导入资料到公开查阅的两条处理路径}\end{ReportFigure}
+
+\begin{ReportDecision}图中“正式库”指 RDS。一次提交中保存的业务决定、操作记录和待办可以共同撤销。OBS 对象上传与 CSS 索引更新各有自己的完成状态，失败后的处理方法见第 4 节。\end{ReportDecision}
+
+\clearpage
+\linespread{1.07}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{服务划分与通信}
+
+\begin{ReportFigure}\includegraphics[width=142mm]{图件/服务协作图.pdf}\caption{七项业务职责在在线应用与后台进程中的分工}\end{ReportFigure}
+
+图中 PostgreSQL 由华为云 RDS 提供。页面中的管理后台运行在在线 ECS 上，面向管理员提供操作入口。独立后台进程运行在另一台 ECS 上，负责定时或按任务执行工作。管理员关闭页面后，已经受理的批次仍会继续处理。
+
+\subsection{数据采集服务}
+
+管理后台登记来源、读取范围和计划后，采集服务按任务编号领取工作。读取网络资料前，它核对许可、调用频率和上次确认的位置。单个来源默认每秒至多请求一次，同时只发起一个请求，若来源规定更严格，就采用更长的等待时间。
+
+采集服务将原件写入 OBS，再将对象名、来源编号、批次号和建议的下次读取位置交给处理服务。管理员能在工作区按任务编号看到接收量、失败原因和重试次数。
+
+\subsection{数据处理服务（ETL）}
+
+数据处理服务承担提取、转换和保存。输入是带来源信息的原始批次，输出包括规范记录、重复输入、待复核候选、拒绝原因和处理摘要。成功整理的记录仍需按规则审核。可靠标识支持确定地查找已有对象，存在冲突的匹配候选由管理员判断。资料保留来源与历次决定，便于追查误合并并恢复关联。
+
+遇到同名作者时，处理服务保存候选和依据。管理员复核后，在线应用将决定与更新索引的事项一起写入 RDS，后台按正式版本更新 CSS。
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{检索服务}
+
+用户可以查成果、学者或机构。检索服务向 CSS 提交关键词和筛选条件，先处理 DOI、ORCID 或机构编号等精确命中，再根据相关性、年份、规范名称和稳定编号排序。切换到按年份优先时，精确编号仍排在前面。
+
+在线应用按候选编号从 RDS 核对可见性，再生成本页内容、总数和各筛选项数量。检索账号只有指定索引的读取权限，后台使用单独的更新账号。若无法核实当前权限，页面显示请求编号，方便管理员追查。
+
+\begin{ReportFigure}\includegraphics[width=151mm]{图件/公开检索与撤回.pdf}\caption{访客继续翻页时，先按当前的公开范围更新页面}\end{ReportFigure}
+
+\subsection{门户与认领服务}
+
+门户与认领服务负责学者主页读取、展示设置、认领申请和申诉。提交申请时从会话获取申请人，核对主页、已有申请及证明材料。已有管理者时进入申诉流程。管理员通过管理后台提交审核决定，由门户服务核对审核权限和申请版本。并发提交时第一项成功保存的决定生效，另一位审核人收到冲突提示。
+
+平台将一篇论文中的一个署名位置保存为一条参与记录。相同姓名可以匹配到多位候选学者，核实之后，每条记录最多对应一位学者。作者只想从个人主页隐藏某篇论文时，系统修改该门户的展示项，其他作者仍然可以展示。
+
+\begin{ReportFigure}\includegraphics[width=150mm]{图件/人工复核与后台更新.pdf}\caption{在线应用保存人工决定，后台随后更新公开检索目录}\end{ReportFigure}
+
+\begin{ReportDecision}如果管理员纠正了正式署名，下一次统计要使用新的归属。公开检索也会核对最新版本，等待更新的旧索引不能恢复已撤销的归属。\end{ReportDecision}
+
+\clearpage
+\linespread{1.12}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{统计服务}
+
+统计服务从正式数据库读取已审核、允许公开的数据，按年份、领域、机构或成果类型汇总。输入含时间范围和筛选条件，返回指标、统计范围、样本量和数据更新时间。成果总量按合并后的成果编号去重。一项成果涉及两家机构时，可以分别计入两家机构，平台成果总量仍计一次。缺少覆盖证据的年份与确认无成果的年份分别展示。
+
+例如，张三与李四共同发表了一篇论文，两人分别在不同机构任职。全站成果数增加一篇，学者人数按两位已核实的作者分别计算。两家机构各有一篇，按此条件排名时并列。若还有一位同名作者待核实，暂时只保留他的原始署名。
+
+合作分析对已确认的参与者两两配对，同一篇论文对每对作者最多增加一次合作。分析时使用论文发表时记载的署名单位，避免学者调动后，过去的成果随当前单位一起变化。
+
+\subsection{认证服务}
+
+认证服务处理登录、会话和角色识别，为在线业务提供当前操作者。检索、门户、统计和管理后台按功能要求使用这个身份。业务模块仍需验证目标对象，例如该科研人员是否可以管理指定主页，或者该管理员是否有权查看指定材料。登录状态、岗位角色与对象权限分别核对。
+
+平台登录与云资源访问使用不同的身份。学者能否查看某份证明，由平台根据账号与申请的关系判断。在线 ECS 能否读取承载证明的 OBS 对象，则取决于统一身份认证服务（IAM）授予它的云资源权限。只有这两项检查都通过，页面才会显示材料。
+
+\subsection{管理后台}
+
+管理后台在同一工作区提供来源登记、任务启动与停止、数据复核、认领审核、纠错和操作记录查询。它通过本地接口调用认证、数据复核和门户模块。来源可用状态由来源管理操作保存，任务进展从数据库读取，认领和合并的最终决定由各自业务模块提交。管理员可以查看任务是否受理、已处理数量、待复核项和失败原因，并按权限触发重试。
+
+\begin{ReportIncident}审核人打开申请后，如果学者已经撤回或另一位管理员已经处理，系统会要求刷新。即使原页面还留着“通过”按钮，旧版本的决定也无法保存。\end{ReportIncident}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{服务间通信与任务交接}
+
+\begin{ReportFigure}\includegraphics[width=148mm]{图件/服务间通信与任务交接图.pdf}\caption{即时请求、批次处理和跨进程任务分别采用的通信方式}\end{ReportFigure}
+
+浏览器通过 HTTPS 进入弹性负载均衡（ELB），再由 ELB 转到在线 ECS。管理员提交认领决定时，认证服务、管理后台和门户模块在同一进程内调用。申请版本有效且权限允许时，RDS 一次保存决定、权限、操作记录、站内消息和通知待办，网页随后显示办理结果。
+
+批次处理发生在后台 ECS 内部。采集模块将原件的位置和来源交给 ETL，ETL 在保存本批处理结果的同时更新任务进度。整份原件留在 OBS 中，进度表只保存重新读取它所需的信息。
+
+跨进程任务使用 RDS 交接。在线应用提交任务后立即返回编号，后台领取任务并写回结果。一个任务由哪次执行负责、执行权何时到期、还有哪些事项等待同步，都能从数据库查到。
+
+\begin{ReportDecision}申请人查看办理进度时直接读取已保存的决定。外部通知即使延迟，也不会改变页面上的审批状态。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{关键业务流程}
+
+\subsection{采集进度与故障恢复}
+
+管理后台创建任务后，RDS 为本次任务保存来源、范围和配置版本。后台领取任务时取得一个有使用期限的执行编号，并在工作期间定期续期。每批提交前，系统再次核对编号和期限。这样，即使先前失去响应的进程突然恢复，它也无法覆盖接手进程保存的新结果。
+
+以连续两批论文为例。第一批有 100 条，第二批有 80 条。管理员最关心的是故障发生以后，页面上显示的进度是否仍然可信，以及重新执行会不会再增加一批相同的论文。
+
+{\fontsize{10.6}{14.4}\selectfont\renewcommand{\arraystretch}{1.35}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.21\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.49\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 中断位置 & \bfseries 已保存条数 & \bfseries 恢复时的处理\\\endhead
+\rowcolor{faint}第一批提交完成 & 100 & 从第二批开始读取，沿用上次保存的位置。\\
+第二批原件上传失败 & 100 & 检查 OBS 写入权限与网络，成功保存原件后再处理。\\
+\rowcolor{faint}第二批操作记录写入失败 & 100 & RDS 撤销本批变更。已上传的原件通过摘要核对后可以复用。\\
+第二批已提交，CSS 暂时不可用 & 180 & 按对象编号和当前版本更新索引，保留原有成果和进度。\\
+\end{longtable}}
+
+单条资料缺少题名时，系统记录具体原因，继续检查同批其余资料。遇到整个来源格式改变或访问许可被拒绝时，任务先记录失败再停止。管理员主动停止时，允许正在保存的批次结束，随后停止读取。
+
+\begin{ReportIncident}临时网络故障和来源限流允许再试三次，依次等待 30、60、120 秒。若来源要求更久，后台就按较长的时间等待。四轮执行都失败后，任务进入已停止状态。数据已经提交但索引尚未更新时，待办仍可单独恢复。\end{ReportIncident}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{认领申请与证明材料}
+
+学者选择本人的门户，填写说明并提交 ORCID 或可核验的机构个人主页等证明。在线应用根据登录会话确认申请人，将附件写入 OBS 证明桶，在 RDS 中保存申请编号、材料版本和办理状态。相同请求再次到达时，系统沿用原回执。
+
+申请材料不全时保留草稿。完整申请依次进入已提交、验证中、审核中，申请人在这三个阶段都可撤回。证据校验失败或管理员驳回时，系统保留理由。申请人补充材料后沿用原申请编号，以新版本重新提交。已通过或已撤回的申请结束办理。
+
+管理员提交决定时，应用重新核对会话、权限、申请状态、版本和门户归属。系统同时限制一个账号最多管理一个本人门户，一个门户最多有一位管理者。只有第一份满足条件的决定才能生效。通知按事件、收件人和渠道去重，投递失败后最多重试三次，再由管理员处理。
+
+\subsection{检索翻页与当前公开范围}
+
+第一次查询时，在线应用将条件、对象类型、每页数量及候选顺序保存为五分钟有效的查询记录。浏览器只持有对应的查询凭据。下一次翻页时，应用用 RDS 中同一次一致读取的结果检查全部候选，按最新允许展示的内容重新核对条件和统计数量。
+
+\begin{ReportDecision}假设五项结果按 A、B、C、D、E 排列，每页两项。管理员撤回 B 和 E 后，第一页只显示 A，第二页仍显示 C 和 D。结果总数为三，第二页已是末页。刚发布的新成果在重新查询后进入结果。\end{ReportDecision}
+
+查询条件变化时重新开始。原凭据过期或与条件不符时，应用返回冲突提示。若 RDS 无法确认当前公开范围，服务停止返回该页，避免旧缓存继续展示受限资料。
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{华为云部署架构}
+
+\begin{ReportFigure}\includegraphics[width=151mm]{图件/华为云部署拓扑图.pdf}\caption{业务运行拓扑与网络访问方向}\end{ReportFigure}
+
+一期将用户入口、采集出口和数据服务设在华为云同一区域。图中浅蓝色范围表示项目的虚拟私有云（VPC），其中两台业务 ECS 通过内网访问 RDS 和 CSS。OBS 是区域级对象存储服务，图中单独画在 VPC 外，主机通过内网域名解析访问。箭头由请求发起方指向接收方。
+
+\begin{ReportDecision}ELB 与公网 NAT 网关各使用一个弹性公网 IP（EIP），分别接收网站请求和发起外部访问。两台业务 ECS 不绑定公网地址。部署软件使用的运维 ECS 位于单独的管理子网，图 8 展示发布过程。\end{ReportDecision}
+
+\clearpage
+\linespread{1.1}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{访问入口与网络规则}
+
+访客打开平台域名时，域名解析到独享型 ELB 绑定的入口 EIP。ELB 的 HTTPS 监听器使用与该域名匹配的证书，再将请求转给后端服务器组中的在线 ECS。后台 ECS 只主动领取任务，无需加入这个服务器组。
+
+入口监听端口定为 443，后端应用使用 HTTPS 8443。健康检查访问专用的就绪检查地址，只返回应用能否接收请求。CSS 短时中断时，仍可工作的门户和审核接口应继续提供服务。后台进程是否正常则根据它最近一次报告的执行时间判断。
+
+{\fontsize{10.6}{14.4}\selectfont\renewcommand{\arraystretch}{1.35}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.24\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.46\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 发起方与目的地 & \bfseries 协议及端口 & \bfseries 项目访问规则\\\endhead
+\rowcolor{faint}ELB 到在线 ECS & HTTPS 8443 & 仅放行 ELB 后端子网的转发及健康检查流量，核对实际检查端口。\\
+业务 ECS 到 RDS & TCP 5432，启用 SSL & 连接实例内网地址，校验服务端证书。在线与后台使用各自的数据库账号。\\
+\rowcolor{faint}业务 ECS 到 CSS & HTTPS 9200 & 使用安全模式，按集群内网地址及端口配置客户端，信任集群证书。\\
+业务 ECS 到 OBS & HTTPS 443 & 通过内网 DNS 解析同区域的 OBS 服务域名，按桶和对象路径授权。\\
+\rowcolor{faint}运维 ECS 到业务 ECS & SSH 22 & 仅允许部署执行机从管理子网的指定私网地址连接目标主机。\\
+\end{longtable}}
+
+以上端口用于本方案，RDS 与 CSS 的连接配置以所建实例实际返回的地址和端口为准。网络规则按访问来源分别设置，在数据库和集群中再分别配置读写权限。
+
+后台访问许可范围内的学术接口时，由路由表将外部请求送到公网 NAT 网关，通过源地址转换（SNAT）使用出口 EIP。来源如需登记访问地址，登记这个出口地址。数据服务不开放公网访问。
+
+\begin{ReportDecision}以后台查询论文为例，请求从后台 ECS 经公网 NAT 网关发出，回复沿原连接返回。这个过程无需网站的 ELB 接收请求，也无需把后台主机开放给外部访问。\end{ReportDecision}
+
+\clearpage
+\linespread{1.12}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{数据库、检索集群与对象存储}
+
+一份修改申请有时涉及三处数据。假如学者上传了新的署名证明，OBS 保存原件，RDS 保存申请归属和最终决定。只有获准公开的成果内容发生变化时，后台才需要同步 CSS。证明文件及私人联系方式都留在受保护的访问范围内。
+
+\subsection{RDS 中的业务记录与更新顺序}
+
+在线账号负责审核与授权，后台账号按任务范围保存处理结果并领取待办。查询公开状态、版本和授权决定时使用 RDS 主实例的当前数据。业务变更、操作记录和待办在一个数据库事务中提交，某一项失败时同时取消。数据库结构变更使用独立的发布权限。
+
+\subsection{CSS 中可重建的公开索引}
+
+CSS 选择 Elasticsearch 类型的安全集群并启用 HTTPS。成果、学者和机构分别建立索引，使用稳定编号作为文档标识。在线账号只读取指定公开索引，后台账号负责新增、更新和移除。建索引和修改权限使用独立的管理账号。
+
+每个对象的更新按顺序处理，后台写入前重查公开范围和当前版本。撤回公开后，RDS 继续保留已处理的版本号，即使 CSS 中的文档已删除，旧任务也不能将其重新写回。索引重建期间保留新增待办，切换前重放变更并抽查已撤回的样本。
+
+\subsection{OBS 原件和证明的隔离}
+
+来源原件和认领证明分别放入私有桶。在线 ECS 可以按权限接收导入文件、读写证明，后台 ECS 只处理指定的来源原件。两台主机使用不同的 IAM 委托获取临时访问凭证。桶策略和访问控制列表均限制公开读取，所在区域支持时再开启阻止公共访问功能。
+
+\begin{ReportIncident}原件上传成功而申请保存失败时，系统按上传编号查找已有引用。确认没有任何有效记录使用该文件后，才将它列入待清理清单。\end{ReportIncident}
+
+\clearpage
+\linespread{1.12}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{资源规模和可用性选择}
+
+一期按单区域设计。对使用者来说，后台停止几分钟意味着新资料稍晚出现，而数据库失去连接可能使检索无法确认权限、申请也无法保存。因此，不同的资源需要分别判断可接受的中断时间。
+
+{\fontsize{10.6}{14.4}\selectfont\renewcommand{\arraystretch}{1.35}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.34\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.4\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 资源 & \bfseries 一期配置建议 & \bfseries 中断影响与扩容条件\\\endhead
+\rowcolor{faint}在线和后台 ECS & 各一台，使用同一软件包，分别限制并发与数据库连接数。 & 在线主机中断会影响网站。增加在线实例前先共享会话和查询记录，再逐台加入 ELB 后端组。\\
+部署执行机 & 一台运维 ECS，加入 CodeArts 自定义资源池。 & 故障会阻止新版本发布，已经运行的应用仍可继续处理业务。\\
+\rowcolor{faint}RDS for PostgreSQL & 正式运行建议选主备实例，区域支持时分布在不同可用区。 & 切换期间客户端需要重连。若提交结果暂时未知，先按申请或任务编号核实，再决定是否重试。\\
+CSS 搜索集群 & 先在测试环境验证所选引擎版本与客户端。正式运行按可用区与副本要求选择节点。 & 如需容忍可用区故障，优先评估跨三个可用区的配置，按实际集群规格核对节点和副本分布。\\
+\rowcolor{faint}OBS 私有桶 & 同区域分设原件桶与证明桶。对象名包含不可重复的版本标识。 & 读取证明失败时保留原申请，提示稍后核验。采集原件写入失败时保留原进度。\\
+\end{longtable}}
+
+\subsection{计算方式的取舍}
+
+在线与后台目前只有两种启动方式，团队可以直接在 ECS 上管理进程和版本。云容器引擎（CCE）适合统一调度容器化工作负载。若将来需要频繁按来源扩展多个采集实例，再比较容器调度带来的便利与集群维护成本。
+
+\begin{ReportIncident}表中列出的是设计建议。实际区域、机型、节点数量和预算由可用资源决定。测试环境若采用单机或较少节点，应如实记录，不能据此推断正式环境具备跨可用区容灾能力。\end{ReportIncident}
+
+\clearpage
+\linespread{1.08}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{华为云 CodeArts 开发与发布}
+
+\begin{ReportFigure}\includegraphics[width=149mm]{图件/CodeArts发布流程图.pdf}\caption{从需求和代码到私网主机的发布过程}\end{ReportFigure}
+
+在华为云码道（CodeArts）中，需求管理 CodeArts Req 记录用例和缺陷，代码托管 CodeArts Repo 保存源代码、数据库变更脚本和测试。一次代码提交关联对应的工作项，便于从发布版本查到改动原因。
+
+流水线 CodeArts Pipeline 先调度代码检查 CodeArts Check，再由编译构建 CodeArts Build 执行自动化测试和打包。检查或测试失败时停止发布。通过后，软件包、提交编号和构建编号一同登记在制品仓库 CodeArts Artifact 的软件发布库中。
+
+部署服务 CodeArts Deploy 选取已核对版本的软件包，分别启动在线与后台进程。测试计划 CodeArts TestPlan 管理接口和业务场景的验证结果。图中箭头表示工作的先后顺序，执行机和主机的实际网络连接见下一节。
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{私网主机的发布路径}
+
+两台业务主机没有公网地址。项目在管理子网另设一台运维 ECS，按 CodeArts Deploy 的自定义资源池方式安装执行代理，使用私网地址把在线和后台主机分别登记到主机集群。执行机通过内网 SSH 访问目标机，业务主机只允许这台执行机连接部署端口。
+
+运维主机通过出站网络连接 CodeArts。目标主机从软件发布库取包时，所需的公网访问通过相应子网的 SNAT 规则完成。开通环境时先核实所在区域与套餐支持自定义资源池，再验证执行代理在线、目标主机连通、软件包可下载及版本可核对。部署凭据与应用数据库账号分开保管。
+
+\subsection{版本切换与回退}
+
+{\fontsize{10.6}{14.4}\selectfont\renewcommand{\arraystretch}{1.35}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.24\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.76\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 发布步骤 & \bfseries 执行条件与结果\\\endhead
+\rowcolor{faint}准备环境 & 在隔离的测试环境验证数据库变更、索引映射和应用配置，记录上一个可用包的版本与校验值。测试账号、桶和数据与正式环境分开。\\
+更新数据库 & 优先增加兼容旧程序的列或表。若变更会破坏旧版读取，暂停发布，安排迁移窗口并验证恢复方案。\\
+\rowcolor{faint}更新应用 & 后台停止领取新任务，等待当前批次结束。更新在线应用并检查版本和就绪状态，再启动同版本的后台进程，确认它能继续领取任务。\\
+验证服务 & 检查首页和公开检索，验证门户权限、导入任务及索引同步。完整的异常演练只在测试环境执行。\\
+\rowcolor{faint}出现异常 & 停止后续步骤，恢复上一版软件包和匹配的配置。保留已提交的数据与待办，核对版本兼容性后再恢复后台处理。\\
+\end{longtable}}
+
+\begin{ReportDecision}一期只有一台在线 ECS。更新时可能短暂停服，ELB 的健康检查无法代替备用主机。若需在发布期间持续提供服务，应先增加在线实例，再分批切换流量。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{架构决策记录}
+
+\subsection*{ADR\mbox{-}01　在线应用与后台分开部署}
+
+在线检索需要很快返回，采集却可能因外部限流而长时间等待。若它们运行在同一台主机上，集中清洗和索引更新还会与用户请求争用内存和计算资源。
+
+一期分别使用在线 ECS 和后台 ECS，两个进程共享一套代码与 RDS。相比把每项业务独立部署为微服务，这种安排减少了接口维护和跨服务协调工作。除两台业务主机外，还要为私网发布安排一台运维主机。团队需要维护各自的访问权限，并限制后台的数据库连接数。
+
+\subsection*{ADR\mbox{-}02　用 RDS 保存后台任务}
+
+管理员需要凭编号查到每批的进度和失败原因，后台重启后也要能继续工作。若任务只留在应用内存里，进程退出后就难以确认哪些资料已经处理过。
+
+系统用 PostgreSQL 任务表保存状态、下次执行时间、领取编号和有效期限。领取和续期采用带条件的更新，防止多个进程提交同一批次。任务量增长时，频繁查询会增加数据库负担，需要观察待处理数量、等待时间和慢查询。
+
+\subsection*{ADR\mbox{-}03　用 CSS 检索候选，在 RDS 复核权限}
+
+用户既会输入完整的 DOI，又会按主题、年份和机构搜索。只使用 PostgreSQL 可以减少一项云资源，但还需另行实现并验证文本相关性、组合筛选及稳定翻页。
+
+一期采用 CSS 托管的 Elasticsearch 集群。它提供候选编号与排序，RDS 决定哪些内容目前可见。五分钟的候选顺序由应用管理，避免依赖某一引擎版本特有的翻页接口。查询范围越广，需要复核的候选越多，因此必须同时测量 CSS 查询和 RDS 核对的耗时。
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection*{ADR\mbox{-}04　正式数据与索引更新事项一同保存}
+
+数据库和搜索服务分别接收写入。若成果已经撤回公开，但发给搜索服务的请求恰好失败，只看搜索目录就可能误以为该成果仍可公开。
+
+系统在 RDS 的同一次事务中保存正式变更和待同步事项。后台按对象和版本处理更新，写入 CSS 后再标记完成。这样可以从待办记录中恢复未完成的更新，也需要额外保存版本、尝试次数和错误原因，并定期检查积压。
+
+\subsection*{ADR\mbox{-}05　基础统计按正式记录计算}
+
+提前汇总可以缩短查询时间，但在成果合并、署名纠正或撤回公开时，所有相关分组都要及时调整。当前阶段首先保证用户看到的总数能够由公开记录解释。
+
+统计服务从 RDS 读取当前可见的正式记录，按成果编号和已确认的学者编号分别去重。范围较大的统计会占用数据库资源。引入预先汇总之前，需要先测量查询耗时，并验证权限收紧时所有受影响的分组都能及时更新。
+
+\subsection*{ADR\mbox{-}06　原件与证明按用途分桶保存}
+
+采集后台需要持续读取来源文件，认领证明只向申请人和有权审核的人开放。若所有附件都放在同一个共享目录里，很难避免批量整理程序读到身份材料。
+
+一期使用两个 OBS 私有桶，分别保存来源原件和认领证明。RDS 记录引用与材料版本，两台业务 ECS 按职责申请不同的 IAM 委托。各桶可分别管理访问权限和保留期限，但数据库恢复后还要核实引用指向的对象是否仍在，仅检查记录数量很难发现丢失的原件。
+
+\clearpage
+\linespread{1.12}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{运行监测与恢复验证}
+
+\subsection{从用户请求查到出错的步骤}
+
+在线应用把请求编号写入响应与运行日志，后台把任务编号、批次号和对象版本写入处理日志。两台业务主机通过 ICAgent 将指定的应用日志接入云日志服务（LTS）。管理员可以先用任务编号找到失败批次，再用对象版本检查同步记录。敏感附件、访问凭证和完整查询内容都不写入日志。
+
+云监控服务（CES）观察已接入的资源指标。任务积压、待同步事项最长等待时间和失败比例由应用主动上报为自定义指标。达到配置条件时，通过消息通知服务（SMN）告知管理员和运维人员。认领结果仍由平台站内消息和业务通知机制处理。
+
+运维视图同时保留任务成功率、记录处理量、错误率、重复率、低置信度率、索引延迟、查询耗时和通知失败数。以下三项阈值用于告警，检索服务中断时另按服务可用性处理。
+
+{\fontsize{10.6}{14.4}\selectfont\renewcommand{\arraystretch}{1.35}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.27\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.73\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 观察到的现象 & \bfseries 判断依据与处理方式\\\endhead
+\rowcolor{faint}任务错误率超过 10\% & 按任务检查错误明细，区分来源格式变化、限流响应和 OBS 写入失败。\\
+索引延迟超过 15 分钟 & 检查最早待办的登记时间及 CSS 返回结果。修复后按当前版本重放，核实已撤回的记录仍然不可见。\\
+\rowcolor{faint}连续 3 次任务失败 & 提醒管理员检查来源和运行环境。单个任务的重试另行计数，初次执行和三次重试都失败才用尽次数。\\
+CSS 无法访问 & 检索返回暂不可用和请求编号。只依赖 RDS 的审核与统计仍可继续，恢复后核对同步进度。\\
+\end{longtable}}
+
+\subsection{数据库恢复与重新开放}
+
+启用 RDS 自动备份，在可恢复的时间范围内将数据恢复至隔离的新实例。先暂停写入，核对恢复点之后的撤回决定和权限变化，再检查 OBS 引用、未完成任务及操作记录。若无法确认最新权限，相关内容保持隐藏。最后按核实后的公开记录重建 CSS 索引，通过抽查再切换应用连接。
+
+\clearpage
+\linespread{1.1}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{上线前的验证场景}
+
+验证时需要同时观察用户页面和云端记录。以检索为例，即使结果列表已经隐藏某篇论文，筛选项数量仍可能保留旧值。为此，同一场景要记录请求编号、响应结果和对应的正式版本，便于核对每一步。
+
+{\fontsize{10.6}{14.4}\selectfont\renewcommand{\arraystretch}{1.35}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.28\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.33\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 场景 & \bfseries 测试环境中的操作 & \bfseries 通过条件\\\endhead
+\rowcolor{faint}网络访问 & 从公网访问平台域名，从两台业务主机检查 RDS、CSS 和 OBS 的访问路径。 & 网站证书有效，数据服务只经指定内网访问，业务主机无需公网地址。\\
+材料权限 & 申请人上传证明，另一位学者尝试查看。使用后台身份请求同一证明。 & 申请人和有权审核的人可查，其他学者及采集后台均无权读取。\\
+\rowcolor{faint}采集恢复 & 令第二批操作记录写入失败，再模拟已保存后 CSS 写入失败。 & 前者保留第一批进度，后者只重试同步，两次均无重复成果。\\
+过期决定 & 审核人打开申请后，学者先撤回，审核人仍按原版本提交批准。 & 只保留撤回决定，无新增管理权，旧请求收到冲突提示。\\
+\rowcolor{faint}旧索引与翻页 & 暂停索引更新，撤回公开后用原查询凭据翻页，再投递旧版本。 & 列表、总数和筛选数量同步变化，旧版本不能恢复该记录。\\
+回退演练 & 在测试环境部署候选版本，让健康检查失败，恢复上一版本。 & 两个进程的版本可核对，已提交的数据和待办可继续使用。\\
+\end{longtable}}
+
+\subsection{性能目标与记录方式}
+
+准备至少 1 万条来源明确的公开或模拟成果，应用测试基线为至少 4 核 CPU 和 8 GB 内存。记录两台主机规格、RDS 配置、CSS 节点数与索引版本。预热后模拟 10 位用户并发访问，分别执行 200 次带筛选的检索和 200 次基础统计。各组耗时升序排列，第 190 项的目标分别为 2 秒和 3 秒以内。以上均为验收目标，尚无云上实测结果。
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{与需求分析的衔接}
+
+\subsection{业务对象与存储位置}
+
+需求分析中的业务对象说明需要保存哪些事实。部署设计还要说明哪项服务可以改变这些事实，以及其他服务如何知道它们已经发生了变化。例如，学者给门户增加一篇论文，和管理员确认这篇论文的正式署名，涉及的权限与记录都不同。
+
+{\fontsize{10.6}{14.4}\selectfont\renewcommand{\arraystretch}{1.35}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.32\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.68\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 业务对象 & \bfseries 写入职责与查询方式\\\endhead
+\rowcolor{faint}成果与参与记录 & 论文、专利、科研项目和获奖沿用统一成果编号。处理层在 RDS 登记每个署名位置的原名和职责，核实后才关联学者。\\
+学者、机构与任职 & 每条任职记录连接一位学者和一家机构。检索按当前可展示的档案返回结果，统计保留成果发表时的署名单位。\\
+\rowcolor{faint}领域与领域归属 & 管理后台维护分类层级。成果完成分类后恰有一个主领域，其他标签进入筛选条件，基础统计默认采用主领域。\\
+门户、展示项与申请 & 门户服务管理本人的展示设置，申请编号指向目标门户。申请材料保存在 OBS，授权决定和材料引用随申请版本保存在 RDS。\\
+\rowcolor{faint}采集任务、批次与明细 & 采集层登记来源原件，处理层记录各批接收、拒绝、暂存和重复的数量。再次读取同一原件时保留新的批次明细。\\
+复核候选与更新记录 & 管理员的复核修改产生新版本。撤销合并也产生新版本，操作记录说明谁在何时依据哪些资料作出决定。\\
+\rowcolor{faint}通知事件与同步事项 & 后台分别记录消息投递结果和索引同步进度。CSS 写入失败只影响索引待办，通知失败也不改变已生效的决定。\\
+\end{longtable}}
+
+\begin{ReportDecision}一项成果可以同时出现在多位作者的门户中。对单个门户设置隐藏时，只修改这个门户的展示项。若撤回整项成果的公开许可，所有公开入口都必须执行新的决定。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{用例与服务的对应关系}
+
+{\fontsize{10.6}{14.4}\selectfont\renewcommand{\arraystretch}{1.35}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.27\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.47\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 用例 & \bfseries 负责处理的服务 & \bfseries 业务操作及其结果\\\endhead
+\rowcolor{faint}UC\mbox{-}01 数据采集管理 & 管理后台、数据采集、ETL & 展现层提交任务，采集层与处理层取数和整理，存储层保存批次、进度和记录。\\
+UC\mbox{-}02 门户认领 & 门户与认领、认证 & 科研人员从工作区提交申请，服务层核对身份、目标主页和材料，存储层保存申请。\\
+\rowcolor{faint}UC\mbox{-}03 认领审核 & 管理后台、门户与认领、认证 & 管理后台提交决定后，服务层核对权限和申请版本，存储层一起保存决定、授权和操作记录。\\
+UC\mbox{-}04 检索查看 & 检索 & 公开页面提交关键词和筛选条件。服务层查找索引候选并核对当前权限，页面展示结果及计数。\\
+\rowcolor{faint}UC\mbox{-}05 统计分析 & 统计 & 展现层提交维度与范围，服务层使用存储层中的正式公开数据计算，并返回统计范围、样本量和更新时间。\\
+UC\mbox{-}06 成果管理 & 门户与认领、管理后台、认证 & 工作区提交展示调整，服务层检查主页权限。正式成果的归属争议进入管理后台复核。\\
+\rowcolor{faint}UC\mbox{-}07 身份认证 & 认证及受保护操作所属服务 & 展现层提交凭据后，服务层建立会话并识别角色，各业务模块继续核对具体对象的操作权限。\\
+UC\mbox{-}08 通知反馈 & 业务服务、后台通知处理 & 服务层登记业务事件，存储层保留站内通知与投递待办，后台异步发送并记录结果。\\
+\rowcolor{faint}UC\mbox{-}09 纠错与申诉 & 管理后台、门户与认领、认证 & 公开页面接收匿名纠错，科研人员工作区接收认证申诉。管理员按权限处理并保存决定。\\
+\end{longtable}}
+
+\subsection{从用例追查实际结果}
+
+以认领审核为例，验收时可将同一篇论文分别用于两位共同作者的申请，检查是否各自产生独立的申请编号。批准其中一份后，只有对应门户的管理权发生改变。再核对申请版本、操作记录和站内消息，就能确认页面显示的决定与数据库记录一致。
+
+\clearpage
+\linespread{1.02}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{华为云官方参考资料}
+
+链接按使用场景分组，点击条目可打开华为云帮助中心。图中的端口、主机分工、告警阈值和验收目标属于本项目的设计选择。
+
+\subsection{计算与网络}
+
+{\fontsize{10.4}{12.5}\selectfont \href{https://support.huaweicloud.com/productdesc-ecs/zh-cn_topic_0013771112.html}{弹性云服务器 ECS 的运行环境}\\[1pt]\href{https://support.huaweicloud.com/productdesc-cce/cce_productdesc_0001.html}{云容器引擎 CCE 的适用场景}\\[1pt]\href{https://support.huaweicloud.com/usermanual-vpc/zh-cn_topic_0052003963.html}{虚拟私有云 VPC 的访问控制}\\[1pt]\href{https://support.huaweicloud.com/usermanual-elb/elb_ug_jt_0009.html}{独享型 ELB 的 HTTPS 监听器}\\[1pt]\href{https://support.huaweicloud.com/usermanual-elb/elb_ug_hd_0007.html}{ELB 后端服务器的安全组}\\[1pt]\href{https://support.huaweicloud.com/ecs_faq/zh-cn_topic_0030013188.html}{私网 ECS 通过公网 NAT 网关访问互联网}\par}
+
+\subsection{数据库、检索与对象存储}
+
+{\fontsize{10.4}{12.5}\selectfont \href{https://support.huaweicloud.com/usermanual-rds-pg/rds_pg_connect_05.html}{RDS for PostgreSQL 的内网连接与 SSL}\\[1pt]\href{https://support.huaweicloud.com/usermanual-rds-pg/rds_pg_switch_ha.html}{RDS for PostgreSQL 的主备切换}\\[1pt]\href{https://support.huaweicloud.com/usermanual-rds-pg/rds_09_0029.html}{RDS for PostgreSQL 的指定时间点恢复}\\[1pt]\href{https://support.huaweicloud.com/usermanual-css/css_01_0063.html}{CSS 中 Elasticsearch 集群的内网访问}\\[1pt]\href{https://support.huaweicloud.com/usermanual-css/css_01_0109.html}{CSS 集群用户与索引授权}\\[1pt]\href{https://support.huaweicloud.com/usermanual-css/css_01_0001.html}{CSS 集群的可用区规划与副本配置}\\[1pt]\href{https://support.huaweicloud.com/bestpractice-obs/obs_05_0410.html}{ECS 通过华为云内网访问 OBS}\\[1pt]\href{https://support.huaweicloud.com/bestpractice-obs/obs_05_2401.html}{使用 ECS 委托的临时安全凭证访问 OBS}\\[1pt]\href{https://support.huaweicloud.com/usermanual-obs/obs_03_0739.html}{OBS 阻止桶公共访问的适用区域与配置}\par}
+
+\subsection{开发、部署与测试}
+
+{\fontsize{10.4}{12.5}\selectfont \href{https://support.huaweicloud.com/productdesc-devcloud/devcloud_pdtd_00001.html}{华为云码道 CodeArts 服务构成}\\[1pt]\href{https://support.huaweicloud.com/qs-devcloud/devcloud_qs_1000.html}{CodeArts 各服务快速入门}\\[1pt]\href{https://support.huaweicloud.com/qs-pipeline/pipeline_qs_0000.html}{CodeArts Pipeline 构建软件包与主机部署}\\[1pt]\href{https://support.huaweicloud.com/productdesc-cloudartifact/cloudartifact_07_0001.html}{CodeArts Artifact 制品仓库}\\[1pt]\href{https://support.huaweicloud.com/usermanual-deployman/deployman_hlp_00025.html}{CodeArts Deploy 主机集群与连接方式}\\[1pt]\href{https://support.huaweicloud.com/usermanual-deployman/deployman_hlp_1082.html}{CodeArts Deploy 自定义资源池}\\[1pt]\href{https://support.huaweicloud.com/productdesc-testman/devcloud_pdtd_50001.html}{CodeArts TestPlan 测试计划}\par}
+
+\subsection{日志与监控}
+
+{\fontsize{10.4}{12.5}\selectfont \href{https://support.huaweicloud.com/usermanual-lts/lts_04_1111.html}{云日志服务 LTS 的日志接入}\\[1pt]\href{https://support.huaweicloud.com/usermanual-ces/ces_01_0491.html}{云监控服务 CES 自定义监控}\\[1pt]\href{https://support.huaweicloud.com/usermanual-ces/zh-cn_topic_0084572213.html}{CES 告警规则与消息通知}\par}
+
+\end{document}

@@ -1,0 +1,51 @@
+@startuml
+skinparam dpi 180
+skinparam defaultFontName Microsoft YaHei
+skinparam DefaultFontSize 15
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam BackgroundColor White
+skinparam ArrowColor #28546D
+skinparam ArrowFontColor #17374B
+skinparam DefaultFontColor #17374B
+skinparam ClassAttributeIconSize 0
+skinparam ClassBackgroundColor #F3F8FA
+skinparam ClassHeaderBackgroundColor #DAEAEF
+skinparam ClassBorderColor #6495A7
+skinparam ParticipantBackgroundColor #DFEFF3
+skinparam ParticipantBorderColor #477888
+skinparam LifeLineBorderColor #70919C
+skinparam SequenceGroupBackgroundColor #DCF0E9
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceGroupBorderColor #83A7AD
+skinparam SequenceMessageAlign center
+skinparam SequenceArrowThickness 1.4
+skinparam SequenceArrowFontSize 15
+skinparam NoteBackgroundColor #FDF5E2
+skinparam NoteBorderColor #C3AB73
+skinparam NoteFontSize 14
+skinparam UsecaseBackgroundColor #EAF5F4
+skinparam UsecaseBorderColor #548B94
+skinparam StateBackgroundColor #E2F3EE
+skinparam StateBorderColor #558F91
+skinparam ActivityBackgroundColor #E6F2F5
+skinparam ActivityBorderColor #548799
+skinparam ActivityDiamondBackgroundColor #F5EFDA
+skinparam ActivityDiamondBorderColor #A5874C
+[*] --> 待执行
+待执行 --> 运行中 : 后台取得执行权
+待执行 --> 已停止 : 取消
+运行中 --> 成功 : 全部批次及所需索引更新完成
+运行中 --> 失败 : 记录错误和失败阶段
+运行中 --> 已停止 : 在本批结束时停止
+失败 --> 重试 : 可恢复且已重试少于 3 次
+失败 --> 已停止 : 人工停止、无法恢复或次数用尽
+重试 --> 运行中 : 等待结束，重新取得执行权
+重试 --> 已停止 : 取消重试
+成功 --> [*]
+已停止 --> [*]
+note right of 失败
+数据尚未保存，重读该批。
+已经入库，只补做待办。
+end note
+@enduml

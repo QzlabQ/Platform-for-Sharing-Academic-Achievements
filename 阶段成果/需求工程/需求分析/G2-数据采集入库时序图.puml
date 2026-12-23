@@ -1,0 +1,90 @@
+@startuml
+skinparam dpi 180
+skinparam defaultFontName Microsoft YaHei
+skinparam DefaultFontSize 15
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam BackgroundColor White
+skinparam ArrowColor #28546D
+skinparam ArrowFontColor #17374B
+skinparam DefaultFontColor #17374B
+skinparam ClassAttributeIconSize 0
+skinparam ClassBackgroundColor #F3F8FA
+skinparam ClassHeaderBackgroundColor #DAEAEF
+skinparam ClassBorderColor #6495A7
+skinparam ParticipantBackgroundColor #DFEFF3
+skinparam ParticipantBorderColor #477888
+skinparam LifeLineBorderColor #70919C
+skinparam SequenceGroupBackgroundColor #DCF0E9
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceGroupBorderColor #83A7AD
+skinparam SequenceMessageAlign center
+skinparam SequenceArrowThickness 1.4
+skinparam SequenceArrowFontSize 15
+skinparam NoteBackgroundColor #FDF5E2
+skinparam NoteBorderColor #C3AB73
+skinparam NoteFontSize 14
+skinparam UsecaseBackgroundColor #EAF5F4
+skinparam UsecaseBorderColor #548B94
+skinparam StateBackgroundColor #E2F3EE
+skinparam StateBorderColor #558F91
+skinparam ActivityBackgroundColor #E6F2F5
+skinparam ActivityBorderColor #548799
+skinparam ActivityDiamondBackgroundColor #F5EFDA
+skinparam ActivityDiamondBorderColor #A5874C
+hide footbox
+autonumber
+
+actor 管理员 as A
+participant 管理后台 as M
+participant 采集服务 as C
+participant 数据来源 as S
+participant 数据处理 as E
+database 正式库 as D
+participant 索引同步 as I
+database 搜索索引 as ES
+A -> M : 选择来源、范围和执行方式
+M -> M : 核对登录、权限、许可与配置
+break 来源未授权或参数错误
+M --> A : 拒绝创建，返回原因和请求编号
+end
+M -> D : 一起登记任务、配置版本和操作记录
+M --> A : 返回任务编号
+loop 每次执行先取得新的执行权
+C -> D : 领取任务和有效编号，读取已确认位置
+loop 有待采集批次、未失败且未请求停止
+C -> S : 按频率限制读取
+alt 请求失败
+S --> C : 限流、网络或许可错误
+C -> D : 记录失败阶段，结束本轮取数
+else 成功读取
+S --> C : 原始记录及下一次读取位置
+C -> E : 提交原件引用及批次号
+E -> E : 按来源和版本识别重复\n清洗、查重并记录分类结果
+E -> D : 复核执行权，保存结果、日志、\n明细、进度和索引待办
+alt 事务内写入失败
+D --> E : 取消本批写入
+E --> C : 返回失败，退出本轮
+else 保存成功
+D --> E : 确认本批进度
+E --> C : 返回摘要，检查停止请求\n以及是否还有下一批
+end
+end
+end
+opt 存在已提交的索引待办
+I -> D : 领取待办，读取当前公开状态和版本
+I -> ES : 按版本更新或移除条目
+I -> D : 成功标记完成\n失败保留待办与进度
+end
+alt 可恢复错误且尚有重试次数
+C -> D : 登记重试，等待后恢复失败步骤
+else 错误不可恢复、次数用尽或用户停止
+C -> D : 记下停止原因并退出
+else 全部批次与所需同步均完成
+C -> D : 保存计数，标记成功并退出
+end
+end
+A -> M : 查询任务进度
+M -> D : 读取任务摘要、批次和失败阶段
+M --> A : 返回状态、数量、来源及操作记录
+@enduml

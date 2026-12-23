@@ -1,0 +1,55 @@
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{\string~/AppData/Local/Microsoft/Windows/Fonts/SourceHanSerifSC-Regular.otf}{
+  \setCJKmainfont[Path={\string~/AppData/Local/Microsoft/Windows/Fonts/}]{SourceHanSerifSC-Regular.otf}
+}{
+  \IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont{Source Han Serif SC}}{
+    \setCJKmainfont{FandolSong-Regular.otf}}
+}
+\usetikzlibrary{arrows.meta}
+\definecolor{sfblue}{HTML}{194869}
+\definecolor{sfteal}{HTML}{28695F}
+\definecolor{sfline}{HTML}{AFC4D3}
+\definecolor{sflight}{HTML}{EDF4F9}
+\definecolor{sfmint}{HTML}{EAF5EF}
+\definecolor{sfgold}{HTML}{F9F1DF}
+\begin{document}
+\begin{tikzpicture}[
+  x=1cm,y=1cm,
+  strip/.style={draw=sfline,rounded corners=2pt},
+  card/.style={rounded corners=2pt,draw=sfline,fill=white,align=center,
+    text width=34mm,minimum height=10mm,inner xsep=1mm,
+    font=\fontsize{9.8}{13}\selectfont},
+  call/.style={-{Stealth[length=1.8mm]},draw=sfblue,line width=.85pt,shorten <=.4mm,shorten >=.4mm},
+  async/.style={call,densely dashed,draw=sfteal},
+  heading/.style={anchor=west,text=sfblue,font=\fontsize{10.5}{13}\selectfont},
+  note/.style={font=\fontsize{8.8}{11}\selectfont,align=center},
+]
+\path[strip,fill=sflight] (0,4.74) rectangle (15.2,6.93);
+\node[heading] at (.24,6.64) {认领审核 · 同步调用};
+\node[card] (web) at (2.1,5.72) {管理员页面};
+\node[card] (admin) at (7.6,5.72) {管理后台};
+\node[card] (claim) at (13.1,5.72) {门户与认领模块};
+\draw[call] (web.east) -- node[note,above]{HTTPS} (admin.west);
+\draw[call] (admin.east) -- node[note,above]{进程内调用} (claim.west);
+\node[note] at (7.6,4.92) {核对权限与版本，保存决定后向页面返回结果};
+
+\path[strip,fill=sfmint] (0,2.37) rectangle (15.2,4.56);
+\node[heading] at (.24,4.27) {采集批次 · 后台进程内交接};
+\node[card] (collect) at (2.1,3.35) {采集模块};
+\node[card] (etl) at (7.6,3.35) {数据处理模块\\ETL};
+\node[card] (commit) at (13.1,3.35) {保存批次结果\\并确认进度};
+\draw[call] (collect.east) -- node[note,above]{交付批次} (etl.west);
+\draw[call] (etl.east) -- node[note,above]{提交结果} (commit.west);
+\node[note] at (7.6,2.55) {交接内容包括来源信息、原件引用和本批读取位置};
+
+\path[strip,fill=sfgold] (0,0) rectangle (15.2,2.19);
+\node[heading] at (.24,1.90) {采集任务、索引更新和通知 · 跨进程异步交接};
+\node[card] (online) at (2.1,.98) {在线应用};
+\node[card] (db) at (7.6,.98) {PostgreSQL\\任务与待办};
+\node[card] (worker) at (13.1,.98) {独立后台进程};
+\draw[async] (online.east) -- node[note,above]{登记} (db.west);
+\draw[async] (worker.west) -- node[note,above]{领取并回写} (db.east);
+\node[note] at (7.6,.18) {页面凭任务编号查询进度，后台更新失败时保留待办并重试};
+\end{tikzpicture}
+\end{document}

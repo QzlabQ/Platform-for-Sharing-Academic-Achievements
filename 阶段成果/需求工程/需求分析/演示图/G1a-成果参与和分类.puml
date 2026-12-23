@@ -1,0 +1,50 @@
+@startuml
+skinparam dpi 180
+skinparam defaultFontName Microsoft YaHei
+skinparam DefaultFontSize 15
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam BackgroundColor White
+skinparam ArrowColor #28546D
+skinparam ArrowFontColor #17374B
+skinparam DefaultFontColor #17374B
+skinparam ClassAttributeIconSize 0
+skinparam ClassBackgroundColor #F3F8FA
+skinparam ClassHeaderBackgroundColor #DAEAEF
+skinparam ClassBorderColor #6495A7
+skinparam ParticipantBackgroundColor #DFEFF3
+skinparam ParticipantBorderColor #477888
+skinparam LifeLineBorderColor #70919C
+skinparam SequenceGroupBackgroundColor #DCF0E9
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceGroupBorderColor #83A7AD
+skinparam SequenceMessageAlign center
+skinparam SequenceArrowThickness 1.4
+skinparam SequenceArrowFontSize 15
+skinparam NoteBackgroundColor #FDF5E2
+skinparam NoteBorderColor #C3AB73
+skinparam NoteFontSize 14
+skinparam UsecaseBackgroundColor #EAF5F4
+skinparam UsecaseBorderColor #548B94
+skinparam StateBackgroundColor #E2F3EE
+skinparam StateBorderColor #558F91
+skinparam ActivityBackgroundColor #E6F2F5
+skinparam ActivityBorderColor #548799
+skinparam ActivityDiamondBackgroundColor #F5EFDA
+skinparam DefaultFontSize 18
+skinparam SequenceArrowFontSize 18
+class 成果 {
+　成果编号
+　题名与年份
+}
+class 参与记录 {
+　原署名与次序
+　承担的职责
+}
+class 学者 {
+　学者编号
+　姓名
+}
+成果 "1" *-- "0..*" 参与记录
+参与记录 "0..*" -right- "0..1" 学者 : 确认身份
+@enduml

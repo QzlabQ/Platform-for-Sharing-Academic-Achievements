@@ -1,0 +1,50 @@
+@startuml
+skinparam dpi 180
+skinparam defaultFontName Microsoft YaHei
+skinparam DefaultFontSize 15
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam BackgroundColor White
+skinparam ArrowColor #28546D
+skinparam ArrowFontColor #17374B
+skinparam DefaultFontColor #17374B
+skinparam ClassAttributeIconSize 0
+skinparam ClassBackgroundColor #F3F8FA
+skinparam ClassHeaderBackgroundColor #DAEAEF
+skinparam ClassBorderColor #6495A7
+skinparam ParticipantBackgroundColor #DFEFF3
+skinparam ParticipantBorderColor #477888
+skinparam LifeLineBorderColor #70919C
+skinparam SequenceGroupBackgroundColor #DCF0E9
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceGroupBorderColor #83A7AD
+skinparam SequenceMessageAlign center
+skinparam SequenceArrowThickness 1.4
+skinparam SequenceArrowFontSize 15
+skinparam NoteBackgroundColor #FDF5E2
+skinparam NoteBorderColor #C3AB73
+skinparam NoteFontSize 14
+skinparam UsecaseBackgroundColor #EAF5F4
+skinparam UsecaseBorderColor #548B94
+skinparam StateBackgroundColor #E2F3EE
+skinparam StateBorderColor #558F91
+skinparam ActivityBackgroundColor #E6F2F5
+skinparam ActivityBorderColor #548799
+skinparam ActivityDiamondBackgroundColor #F5EFDA
+skinparam ActivityDiamondBorderColor #A5874C
+[*] --> 草稿
+草稿 --> 已提交 : 登录有效、证据齐全且门户可申请
+草稿 --> 已撤回 : 放弃
+已提交 --> 草稿 : 发现缺项
+已提交 --> 验证中 : 开始校验
+验证中 --> 审核中 : 通过校验
+验证中 --> 已驳回 : 证据无效，说明原因
+审核中 --> 已通过 : 管理员确认并授权
+审核中 --> 已驳回 : 管理员驳回并说明原因
+已驳回 --> 已提交 : 补充材料并重新检查版本、身份和归属
+已提交 --> 已撤回 : 撤回
+验证中 --> 已撤回 : 撤回
+审核中 --> 已撤回 : 撤回
+已通过 --> [*]
+已撤回 --> [*]
+@enduml

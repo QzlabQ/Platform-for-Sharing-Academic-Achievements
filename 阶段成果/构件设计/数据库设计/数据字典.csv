@@ -1,0 +1,359 @@
+﻿表名,用途,列名,数据类型,允许为空,默认值或生成规则,参与主键,外键引用,含义
+user_account,平台账号,id,uuid,否,gen_random_uuid(),是,,账号编号
+user_account,平台账号,login_name,text,否,,,,登录名
+user_account,平台账号,credential_ref,text,否,,,,认证凭据的受限引用
+user_account,平台账号,roles,text[],否,'{researcher}'::text[],,,业务角色
+user_account,平台账号,enabled,boolean,否,true,,,账号是否生效
+user_account,平台账号,created_at,timestamp with time zone,否,now(),,,注册时间
+institution,机构,id,uuid,否,gen_random_uuid(),是,,平台机构编号
+institution,机构,name,text,否,,,,经核对的名称
+institution,机构,country_code,text,是,,,,国家或地区
+institution,机构,parent_id,uuid,是,,,institution.id,上级机构
+institution,机构,authority_key,text,是,,,,来源名称与官方编号组成的标识
+institution,机构,version,bigint,否,1,,,公开资料版本
+institution,机构,is_public,boolean,否,false,,,已审核且允许公开
+institution_alias,机构别名,institution_id,uuid,否,,是,institution.id,归属机构
+institution_alias,机构别名,alias,text,否,,是,,原名或历史名称
+institution_alias,机构别名,source_url,text,否,,,,核验依据
+institution_alias,机构别名,approved_by,uuid,是,,,user_account.id,核实人员，未核实留空
+scholar,学者,id,uuid,否,gen_random_uuid(),是,,学者编号
+scholar,学者,name,text,否,,,,公开姓名，同名允许
+scholar,学者,orcid,text,是,,,,已核实的规范 ORCID
+scholar,学者,research_area,text,是,,,,研究方向
+scholar,学者,version,bigint,否,1,,,资料版本
+scholar,学者,is_public,boolean,否,false,,,已审核且允许公开
+affiliation,任职经历,id,uuid,否,gen_random_uuid(),是,,任职经历编号
+affiliation,任职经历,scholar_id,uuid,否,,,scholar.id,学者
+affiliation,任职经历,institution_id,uuid,否,,,institution.id,任职单位
+affiliation,任职经历,start_on,date,是,,,,起始日期
+affiliation,任职经历,end_on,date,是,,,,结束日期
+affiliation,任职经历,evidence_ref,text,否,,,,任职依据
+domain,学科领域,id,uuid,否,gen_random_uuid(),是,,领域编号
+domain,学科领域,code,text,否,,,,稳定分类代码
+domain,学科领域,name,text,否,,,,展示名称
+domain,学科领域,parent_id,uuid,是,,,domain.id,上一级领域
+domain,学科领域,enabled,boolean,否,true,,,停用后保留历史记录
+data_source,数据来源,id,uuid,否,gen_random_uuid(),是,,来源编号
+data_source,数据来源,source_name,text,否,,,,来源名称
+data_source,数据来源,endpoint,text,否,,,,接口或导入说明
+data_source,数据来源,license_note,text,否,,,,当前使用条件
+data_source,数据来源,verified_at,timestamp with time zone,是,,,,许可核验时间
+data_source,数据来源,enabled,boolean,否,false,,,是否允许采集
+data_source,数据来源,min_interval_ms,integer,否,1000,,,请求最短间隔，毫秒
+data_source,数据来源,config_version,text,否,'1'::text,,,当前来源配置版本
+collection_task,采集任务,id,uuid,否,gen_random_uuid(),是,processing_batch.task_id,任务编号
+collection_task,采集任务,source_id,uuid,否,,,data_source.id、source_config.source_id、source_import.source_id、collection_task.source_id,登记来源
+collection_task,采集任务,created_by,uuid,是,,,user_account.id,管理员，调度任务留空
+collection_task,采集任务,scope,jsonb,否,'{}'::jsonb,,,本次范围、频率与许可快照
+collection_task,采集任务,config_version,text,否,,,source_config.config_version,配置版本
+collection_task,采集任务,request_key,text,否,,,,防止重复创建的请求标识
+collection_task,采集任务,state,text,否,'queued'::text,,,当前任务状态
+collection_task,采集任务,retry_count,smallint,否,0,,,已重试次数
+collection_task,采集任务,checkpoint,text,是,,,,上一次成功保存的读取位置
+collection_task,采集任务,lease_id,uuid,是,,,,当前执行权编号
+collection_task,采集任务,lease_until,timestamp with time zone,是,,,,执行权到期时间
+collection_task,采集任务,next_run_at,timestamp with time zone,否,now(),,,下次可领取时间
+collection_task,采集任务,stop_requested,boolean,否,false,,,是否请求停止
+collection_task,采集任务,last_error,text,是,,,,最近的失败原因
+collection_task,采集任务,created_at,timestamp with time zone,否,now(),,,创建时间
+collection_task,采集任务,started_at,timestamp with time zone,是,,,,首次开始时间
+collection_task,采集任务,finished_at,timestamp with time zone,是,,,,结束时间
+collection_task,采集任务,name,text,否,,,,任务显示名称
+collection_task,采集任务,mode,text,否,,,,全量、增量或文件导入
+collection_task,采集任务,version,bigint,否,1,,,控制请求的并发版本
+collection_task,采集任务,updated_at,timestamp with time zone,否,clock_timestamp(),,,最近一次任务变更
+collection_task,采集任务,scheduled_at,timestamp with time zone,否,now(),,,首次计划时间
+collection_task,采集任务,previous_task_id,uuid,是,,,collection_task.id,被重新运行的已结束任务
+collection_task,采集任务,import_id,uuid,是,,,source_import.id,所属来源的导入文件
+collection_task,采集任务,failure_stage,text,是,,,,最近错误所在步骤
+collection_task,采集任务,error_code,text,是,,,,最近业务错误码
+collection_task,采集任务,failed_at,timestamp with time zone,是,,,,最近错误时间
+collection_task,采集任务,retryable,boolean,否,false,,,最近错误是否允许重试
+collection_task,采集任务,failed_batch_id,uuid,是,,,processing_batch.id,已保存但同步失败的批次
+processing_batch,处理批次,id,uuid,否,gen_random_uuid(),是,,批次编号
+processing_batch,处理批次,task_id,uuid,否,,,collection_task.id,所属采集任务
+processing_batch,处理批次,source_id,uuid,否,,,collection_task.source_id,由任务限定的来源
+processing_batch,处理批次,batch_no,integer,否,,,,同一任务的顺序号
+processing_batch,处理批次,start_position,text,是,,,,本批起始位置
+processing_batch,处理批次,next_position,text,是,,,,保存成功后的读取位置
+processing_batch,处理批次,committed_at,timestamp with time zone,否,now(),,,本批保存时间
+source_record,来源原件版本,id,uuid,否,gen_random_uuid(),是,,一份原件版本的编号
+source_record,来源原件版本,source_id,uuid,否,,,data_source.id,登记来源
+source_record,来源原件版本,source_record_id,text,是,,,,来源侧的稳定编号
+source_record,来源原件版本,source_url,text,否,,,,原始出处
+source_record,来源原件版本,collected_at,timestamp with time zone,否,,,,首次读取时间
+source_record,来源原件版本,last_seen_at,timestamp with time zone,否,,,,最近读取时间
+source_record,来源原件版本,license_note,text,否,,,,当时的许可依据
+source_record,来源原件版本,raw_ref,text,否,,,,OBS 原件桶中的版本对象名
+source_record,来源原件版本,digest,text,否,,,,规范化载荷的 SHA-256
+source_record,来源原件版本,published_on,date,是,,,,来源公布日期
+source_record,来源原件版本,verified_at,timestamp with time zone,是,,,,最近人工核实时间
+processing_entry,批次处理明细,batch_id,uuid,否,,是,processing_batch.id,处理批次
+processing_entry,批次处理明细,row_no,integer,否,,是,,批内顺序
+processing_entry,批次处理明细,source_id,uuid,否,,,processing_batch.source_id、source_record.source_id,任务登记来源
+processing_entry,批次处理明细,record_id,uuid,是,,,source_record.id,可识别的原件版本
+processing_entry,批次处理明细,raw_ref,text,否,,,,即使拒绝也保留原始输入位置
+processing_entry,批次处理明细,result,text,否,,,,接收、拒绝、重复或暂存
+processing_entry,批次处理明细,rule_version,text,否,,,,清洗规则版本
+processing_entry,批次处理明细,warnings,text[],否,'{}'::text[],,,质量提醒
+processing_entry,批次处理明细,errors,text[],否,'{}'::text[],,,错误原因
+achievement,正式成果,id,uuid,否,gen_random_uuid(),是,achievement_source.achievement_id,统一成果编号
+achievement,正式成果,type,text,否,,,,论文、专利、项目或获奖
+achievement,正式成果,title,character varying(500),否,,,,展示题名
+achievement,正式成果,title_normalized,text,否,,,,供比较的题名
+achievement,正式成果,year,smallint,是,,,,成果年份，缺失时留空
+achievement,正式成果,primary_source_id,uuid,否,,,source_record.id、achievement_source.record_id,采用的主要原件
+achievement,正式成果,review_status,text,否,'pending'::text,,,审核结论
+achievement,正式成果,visibility,text,否,'private'::text,,,公开范围
+achievement,正式成果,record_version,bigint,否,1,,,正式资料版本
+achievement,正式成果,quality_flags,text[],否,'{}'::text[],,,质量提醒
+achievement,正式成果,classified,boolean,否,false,,,是否已完成领域分类
+achievement,正式成果,updated_at,timestamp with time zone,否,now(),,,最近变更时间
+achievement,正式成果,abstract,text,是,,,,允许使用的摘要
+achievement,正式成果,keywords,text[],否,'{}'::text[],,,原件中的关键词
+achievement_source,成果与原件的对应,record_id,uuid,否,,是,source_record.id,原件只能归入一项正式成果
+achievement_source,成果与原件的对应,achievement_id,uuid,否,,,achievement.id,所属正式成果
+paper,论文详情,achievement_id,uuid,否,,是,achievement.id,继承的成果编号
+paper,论文详情,type,text,否,'paper'::text,,achievement.type,固定为论文
+paper,论文详情,doi,text,是,,,,规范 DOI
+paper,论文详情,venue,text,是,,,,会议或期刊
+patent,专利申请,achievement_id,uuid,否,,是,achievement.id,继承的成果编号
+patent,专利申请,type,text,否,'patent'::text,,achievement.type,固定为专利
+patent,专利申请,country_code,text,否,,,,国家或地区
+patent,专利申请,application_no,text,是,,,,申请号
+patent_document,专利文献,patent_id,uuid,否,,是,patent.achievement_id、achievement_source.achievement_id,所属专利
+patent_document,专利文献,kind_code,text,否,,是,,文献种类代码
+patent_document,专利文献,publication_no,text,否,,是,,公布或公告号
+patent_document,专利文献,published_on,date,是,,,,公布或公告日
+patent_document,专利文献,record_id,uuid,否,,,source_record.id、achievement_source.record_id,原始公开文献
+research_project,科研项目详情,achievement_id,uuid,否,,是,achievement.id,继承的成果编号
+research_project,科研项目详情,type,text,否,'project'::text,,achievement.type,固定为科研项目
+research_project,科研项目详情,funder,text,否,,,,资助机构规范名称
+research_project,科研项目详情,approval_no,text,是,,,,项目批准号
+research_project,科研项目详情,start_on,date,是,,,,立项日期
+research_project,科研项目详情,end_on,date,是,,,,结题日期
+research_project,科研项目详情,start_year,smallint,是,,,,仅提供年度时的立项年
+research_project,科研项目详情,end_year,smallint,是,,,,仅提供年度时的结题年
+award,奖励详情,achievement_id,uuid,否,,是,achievement.id,继承的成果编号
+award,奖励详情,type,text,否,'award'::text,,achievement.type,固定为获奖
+award,奖励详情,issuer,text,否,,,,颁奖机构
+award,奖励详情,award_year,smallint,是,,,,颁奖年度
+award,奖励详情,award_no,text,是,,,,奖项编号
+award,奖励详情,grade,text,是,,,,等级
+contribution,成果与学者的参与记录,id,uuid,否,gen_random_uuid(),是,,一处署名的稳定编号
+contribution,成果与学者的参与记录,achievement_id,uuid,否,,,achievement.id,所属成果
+contribution,成果与学者的参与记录,raw_name,text,否,,,,原始署名
+contribution,成果与学者的参与记录,position_no,integer,是,,,,原始次序，未知可空
+contribution,成果与学者的参与记录,roles,text[],否,'{}'::text[],,,该署名承担的职责
+contribution,成果与学者的参与记录,scholar_id,uuid,是,,,scholar.id,已核实的学者
+contribution,成果与学者的参与记录,confirmed,boolean,否,false,,,是否已确认身份
+contribution_institution,署名单位,contribution_id,uuid,否,,是,contribution.id,署名记录
+contribution_institution,署名单位,institution_id,uuid,否,,是,institution.id,原件记载的单位
+achievement_institution,正式成果所属单位,achievement_id,uuid,否,,是,achievement.id,正式成果
+achievement_institution,正式成果所属单位,institution_id,uuid,否,,是,institution.id,已确认的所属单位
+domain_assignment,成果的领域归属,achievement_id,uuid,否,,是,achievement.id,正式成果
+domain_assignment,成果的领域归属,domain_id,uuid,否,,是,domain.id,领域
+domain_assignment,成果的领域归属,is_primary,boolean,否,false,,,是否作为主领域统计
+domain_assignment,成果的领域归属,confidence,"numeric(5,4)",是,,,,推荐结果的可信程度
+domain_assignment,成果的领域归属,reviewer_id,uuid,是,,,user_account.id,复核人
+domain_assignment,成果的领域归属,evidence,text,否,,,,分类依据
+scholar_portal,学者门户,id,uuid,否,gen_random_uuid(),是,,门户编号
+scholar_portal,学者门户,scholar_id,uuid,否,,,scholar.id,一名学者最多一个门户
+scholar_portal,学者门户,owner_id,uuid,是,,,user_account.id,经批准的管理账号
+scholar_portal,学者门户,field_policy,jsonb,否,'{}'::jsonb,,,个人信息展示设置，默认隐藏
+scholar_portal,学者门户,version,bigint,否,1,,,门户版本
+scholar_portal,学者门户,display_text,text,否,''::text,,,主页说明
+scholar_portal,学者门户,updated_at,timestamp with time zone,否,clock_timestamp(),,,主页最近变更时间
+portal_item,门户展示项,portal_id,uuid,否,,是,scholar_portal.id,门户
+portal_item,门户展示项,achievement_id,uuid,否,,是,achievement.id,正式成果
+portal_item,门户展示项,visibility,text,否,'private'::text,,,仅限当前门户
+portal_item,门户展示项,display_fields,jsonb,否,'{}'::jsonb,,,用户选择的展示内容
+portal_item,门户展示项,version,bigint,否,1,,,展示设置版本
+portal_item,门户展示项,display_text,character varying(500),否,''::character varying,,,本项在当前门户的说明
+claim_application,认领申请,id,uuid,否,gen_random_uuid(),是,,申请编号
+claim_application,认领申请,portal_id,uuid,否,,,scholar_portal.id,申请管理的门户
+claim_application,认领申请,applicant_id,uuid,否,,,user_account.id,提交申请的账号
+claim_application,认领申请,state,text,否,'draft'::text,,,申请状态
+claim_application,认领申请,version,bigint,否,1,,,并发控制版本
+claim_application,认领申请,material_version,integer,否,1,,,当前证明版本
+claim_application,认领申请,statement,text,否,''::text,,,申请说明
+claim_application,认领申请,reviewer_id,uuid,是,,,user_account.id,审核人
+claim_application,认领申请,decision_reason,text,是,,,,处理理由
+claim_application,认领申请,created_at,timestamp with time zone,否,now(),,,创建时间
+claim_application,认领申请,updated_at,timestamp with time zone,否,now(),,,最近变更
+claim_submission,申请与补充材料的提交历史,application_id,uuid,否,,是,claim_application.id,申请编号
+claim_submission,申请与补充材料的提交历史,applicant_id,uuid,否,,,claim_application.applicant_id,申请人
+claim_submission,申请与补充材料的提交历史,material_version,integer,否,,是,,证明版本
+claim_submission,申请与补充材料的提交历史,request_key,text,否,,,,本次提交的去重标识
+claim_submission,申请与补充材料的提交历史,statement,text,否,,,,当时的申请说明
+claim_submission,申请与补充材料的提交历史,evidence_refs,text[],否,,,,受限证明引用
+claim_submission,申请与补充材料的提交历史,submitted_at,timestamp with time zone,否,now(),,,提交时间
+claim_submission,申请与补充材料的提交历史,orcid,text,是,,,,申请人提交的规范编号
+claim_submission,申请与补充材料的提交历史,institution_url,text,是,,,,可核实的机构个人主页
+claim_submission,申请与补充材料的提交历史,doi,text,是,,,,辅助举证的代表作编号
+claim_submission,申请与补充材料的提交历史,consent,boolean,否,,,,本次提交的真实性确认
+correction_request,纠错与申诉,id,uuid,否,gen_random_uuid(),是,correction_revision.correction_id,请求编号
+correction_request,纠错与申诉,receipt_no,uuid,否,gen_random_uuid(),,,对外回执编号
+correction_request,纠错与申诉,request_key,text,否,,,,绑定提交主体的去重标识
+correction_request,纠错与申诉,target_type,text,否,,,,目标类型
+correction_request,纠错与申诉,target_id,uuid,否,,,,目标编号
+correction_request,纠错与申诉,expected_version,bigint,否,,,correction_revision.expected_version,提交时看到的版本
+correction_request,纠错与申诉,reporter_id,uuid,是,,,user_account.id,匿名举报时留空
+correction_request,纠错与申诉,issue_type,text,否,,,,问题类别
+correction_request,纠错与申诉,reason,text,否,,,,问题描述
+correction_request,纠错与申诉,evidence_ref,text,否,,,,依据
+correction_request,纠错与申诉,state,text,否,'submitted'::text,,,办理状态
+correction_request,纠错与申诉,handler_id,uuid,是,,,user_account.id,处理人
+correction_request,纠错与申诉,decision_reason,text,是,,,,采纳或驳回依据
+correction_request,纠错与申诉,created_at,timestamp with time zone,否,now(),,,受理时间
+correction_request,纠错与申诉,receipt_digest,text,否,,,,私密回执凭据的摘要
+correction_request,纠错与申诉,resolution_ref,uuid,是,,,correction_revision.id,已采纳的修订
+correction_request,纠错与申诉,updated_at,timestamp with time zone,否,clock_timestamp(),,,最近办理时间
+match_candidate,匹配候选,id,uuid,否,gen_random_uuid(),是,,候选编号
+match_candidate,匹配候选,entity_type,text,否,,,,成果、人员、机构或待核实署名
+match_candidate,匹配候选,left_id,uuid,否,,,,署名匹配时为参与记录
+match_candidate,匹配候选,right_id,uuid,否,,,,署名匹配时为候选学者
+match_candidate,匹配候选,feature_scores,jsonb,否,'{}'::jsonb,,,逐项得分
+match_candidate,匹配候选,score,"numeric(6,5)",是,,,,总分
+match_candidate,匹配候选,evidence_level,text,否,,,,证据强度
+match_candidate,匹配候选,evidence_ref,text,否,,,,证据位置
+match_candidate,匹配候选,algorithm_version,text,否,,,,算法版本
+match_candidate,匹配候选,decision,text,否,'pending'::text,,,人工判断
+match_candidate,匹配候选,reviewer_id,uuid,是,,,user_account.id,复核人
+match_candidate,匹配候选,batch_id,uuid,是,,,processing_batch.id,所属批次
+audit_log,审计日志与业务操作记录,id,uuid,否,gen_random_uuid(),是,,独立事件编号
+audit_log,审计日志与业务操作记录,request_id,uuid,否,,,,请求编号
+audit_log,审计日志与业务操作记录,batch_id,uuid,是,,,processing_batch.id,涉及的批次
+audit_log,审计日志与业务操作记录,object_type,text,否,,,,业务对象类型
+audit_log,审计日志与业务操作记录,object_id,uuid,否,,,,对象编号
+audit_log,审计日志与业务操作记录,operator_id,uuid,是,,,user_account.id,人工操作者
+audit_log,审计日志与业务操作记录,system_actor,text,是,,,,后台任务或自动处理身份
+audit_log,审计日志与业务操作记录,action,text,否,,,,本次操作
+audit_log,审计日志与业务操作记录,before_ref,jsonb,是,,,,变更前版本或受限引用
+audit_log,审计日志与业务操作记录,after_ref,jsonb,是,,,,变更后版本或受限引用
+audit_log,审计日志与业务操作记录,reason,text,否,,,,处理依据
+audit_log,审计日志与业务操作记录,algorithm_version,text,是,,,,采用的算法版本
+audit_log,审计日志与业务操作记录,created_at,timestamp with time zone,否,now(),,,记录时间
+update_record,业务对象更新记录,id,uuid,否,gen_random_uuid(),是,,更新编号
+update_record,业务对象更新记录,entity_type,text,否,,,,对象类型
+update_record,业务对象更新记录,entity_id,uuid,否,,,,对象编号
+update_record,业务对象更新记录,from_version,bigint,是,,,,原版本，创建时为空
+update_record,业务对象更新记录,to_version,bigint,否,,,,新版本
+update_record,业务对象更新记录,audit_id,uuid,否,,,audit_log.id,本次操作记录
+update_record,业务对象更新记录,batch_id,uuid,是,,,processing_batch.id,自动导入时关联批次
+update_record,业务对象更新记录,reason,text,否,,,,更新依据
+update_record,业务对象更新记录,changed_at,timestamp with time zone,否,now(),,,更新时间
+update_source,修订所依据的原件,update_id,uuid,否,,是,update_record.id,业务更新
+update_source,修订所依据的原件,record_id,uuid,否,,是,source_record.id,原件版本
+merge_event,合并与撤销记录,id,uuid,否,gen_random_uuid(),是,,合并事件
+merge_event,合并与撤销记录,candidate_id,uuid,否,,,match_candidate.id,人工采纳的候选
+merge_event,合并与撤销记录,master_id,uuid,否,,,,保留对象
+merge_event,合并与撤销记录,absorbed_id,uuid,否,,,,被合并对象
+merge_event,合并与撤销记录,decision_log_id,uuid,否,,,audit_log.id,合并依据
+merge_event,合并与撤销记录,before_ref,text,否,,,,合并前资料和关联的受限快照
+merge_event,合并与撤销记录,provenance,jsonb,否,,,,每项采用值的来源
+merge_event,合并与撤销记录,algorithm_version,text,否,,,,算法版本
+merge_event,合并与撤销记录,rollback_log_id,uuid,是,,,audit_log.id,撤销合并的操作记录
+index_task,检索同步事项,update_id,uuid,否,,是,update_record.id,业务版本唯一对应一项索引操作
+index_task,检索同步事项,action,text,否,,,,更新或移除公开文档
+index_task,检索同步事项,state,text,否,'pending'::text,,,同步状态
+index_task,检索同步事项,attempts,integer,否,0,,,已尝试次数
+index_task,检索同步事项,ready_at,timestamp with time zone,否,now(),,,下次尝试时间
+index_task,检索同步事项,lease_until,timestamp with time zone,是,,,,本次占用期限
+index_task,检索同步事项,lease_id,uuid,是,,,,领取编号
+index_task,检索同步事项,last_error,text,是,,,,最近错误
+notification_event,站内通知事件,id,uuid,否,gen_random_uuid(),是,,事件编号
+notification_event,站内通知事件,audit_id,uuid,否,,,audit_log.id,引发通知的操作
+notification_event,站内通知事件,recipient_id,uuid,否,,,user_account.id,接收账号
+notification_event,站内通知事件,target_id,uuid,否,,,,业务编号
+notification_event,站内通知事件,status,text,否,,,,通知中的业务状态
+notification_event,站内通知事件,created_at,timestamp with time zone,否,now(),,,通知时间
+notification_event,站内通知事件,read_at,timestamp with time zone,是,,,,站内阅读时间
+delivery_attempt,外部通知投递尝试,event_id,uuid,否,,是,notification_event.id,站内事件
+delivery_attempt,外部通知投递尝试,channel,text,否,,是,,外部发送渠道
+delivery_attempt,外部通知投递尝试,attempt_no,smallint,否,,是,,第 1 次为首次，2 至 4 为自动重试，此后只允许人工重发
+delivery_attempt,外部通知投递尝试,state,text,否,,,,尝试结果
+delivery_attempt,外部通知投递尝试,scheduled_at,timestamp with time zone,否,now(),,,计划发送时间
+delivery_attempt,外部通知投递尝试,attempted_at,timestamp with time zone,是,,,,实际尝试时间
+delivery_attempt,外部通知投递尝试,error_code,text,是,,,,失败原因
+delivery_attempt,外部通知投递尝试,requested_by,uuid,是,,,user_account.id,发起人工重发的管理员
+delivery_attempt,外部通知投递尝试,resend_reason,text,是,,,,申请再次投递的理由
+search_snapshot,有效期五分钟的检索记录,id,uuid,否,gen_random_uuid(),是,,查询凭据
+search_snapshot,有效期五分钟的检索记录,entity_type,text,否,,,,查询对象
+search_snapshot,有效期五分钟的检索记录,query_hash,text,否,,,,规范查询、筛选、排序及访问范围的摘要
+search_snapshot,有效期五分钟的检索记录,page_size,smallint,否,,,,每页上限
+search_snapshot,有效期五分钟的检索记录,index_version,text,否,,,,检索目录版本
+search_snapshot,有效期五分钟的检索记录,candidate_ids,uuid[],否,,,,按原位置保存的候选编号
+search_snapshot,有效期五分钟的检索记录,visible_ids,uuid[],否,,,,初次查询时允许展示的编号
+search_snapshot,有效期五分钟的检索记录,created_at,timestamp with time zone,否,now(),,,创建时间
+search_snapshot,有效期五分钟的检索记录,expires_at,timestamp with time zone,是,(((created_at AT TIME ZONE 'UTC'::text) + '00:05:00'::interval) AT TIME ZONE 'UTC'::text),,,失效时间
+cache_epoch,公开结果的缓存版本,namespace,text,否,,是,,分类或公开资料
+cache_epoch,公开结果的缓存版本,version,bigint,否,1,,,对应范围的当前版本
+access_session,登录会话,id,uuid,否,gen_random_uuid(),是,,内部会话编号
+access_session,登录会话,account_id,uuid,否,,,user_account.id,登录账号
+access_session,登录会话,token_digest,text,否,,,,不透明令牌的摘要
+access_session,登录会话,issued_at,timestamp with time zone,否,clock_timestamp(),,,签发时间
+access_session,登录会话,expires_at,timestamp with time zone,否,,,,会话失效时间
+access_session,登录会话,revoked_at,timestamp with time zone,是,,,,主动退出或停用时间
+request_receipt,写入请求与业务回执,principal,text,否,,是,,账号编号或受保护匿名会话的标识
+request_receipt,写入请求与业务回执,operation,text,否,,是,,接口的 operationId
+request_receipt,写入请求与业务回执,request_key,uuid,否,,是,,本次业务意图的幂等键
+request_receipt,写入请求与业务回执,request_digest,text,否,,,,规范请求路径和内容的摘要
+request_receipt,写入请求与业务回执,request_id,uuid,否,,,,首次受理的请求编号
+request_receipt,写入请求与业务回执,result_code,smallint,是,,,,已提交的 HTTP 成功状态
+request_receipt,写入请求与业务回执,result_ref,text,是,,,,已脱敏的业务结果或受限回执引用
+request_receipt,写入请求与业务回执,created_at,timestamp with time zone,否,clock_timestamp(),,,登记时间
+request_receipt,写入请求与业务回执,completed_at,timestamp with time zone,是,,,,结果确认时间
+source_config,不可覆盖的来源配置版本,source_id,uuid,否,,是,data_source.id,来源编号
+source_config,不可覆盖的来源配置版本,config_version,text,否,,是,,创建任务时选择的版本
+source_config,不可覆盖的来源配置版本,settings,jsonb,否,,,,当时的入口、许可、启用状态与频率
+source_config,不可覆盖的来源配置版本,saved_at,timestamp with time zone,否,clock_timestamp(),,,配置保存时间
+source_import,获准导入的来源文件,id,uuid,否,gen_random_uuid(),是,,导入编号
+source_import,获准导入的来源文件,source_id,uuid,否,,,data_source.id,所属来源
+source_import,获准导入的来源文件,uploader_id,uuid,否,,,user_account.id,上传账号
+source_import,获准导入的来源文件,raw_ref,text,否,,,,来源桶的私有对象名
+source_import,获准导入的来源文件,size_bytes,bigint,否,,,,文件字节数
+source_import,获准导入的来源文件,file_kind,text,否,,,,读取格式
+source_import,获准导入的来源文件,uploaded_at,timestamp with time zone,否,clock_timestamp(),,,上传时间
+task_attempt,采集执行与失败历史,task_id,uuid,否,,是,collection_task.id,所属任务
+task_attempt,采集执行与失败历史,retry_count,smallint,否,,,,首次为零，重试依次增加
+task_attempt,采集执行与失败历史,lease_id,uuid,否,,是,,本次执行编号
+task_attempt,采集执行与失败历史,started_at,timestamp with time zone,否,,,,本次领取时间
+task_attempt,采集执行与失败历史,ended_at,timestamp with time zone,是,,,,本次结束时间
+task_attempt,采集执行与失败历史,start_position,text,是,,,,开始时的已确认位置
+task_attempt,采集执行与失败历史,stage,text,是,,,,最近失败阶段
+task_attempt,采集执行与失败历史,error_code,text,是,,,,本次执行错误码
+profile_source,学者与机构的公开出处,id,uuid,否,gen_random_uuid(),是,,关联编号
+profile_source,学者与机构的公开出处,scholar_id,uuid,是,,,scholar.id,已核实的学者
+profile_source,学者与机构的公开出处,institution_id,uuid,是,,,institution.id,已核实的机构
+profile_source,学者与机构的公开出处,record_id,uuid,否,,,source_record.id,原件版本
+profile_source,学者与机构的公开出处,display_allowed,boolean,否,false,,,是否允许公开出处
+annual_coverage,年度统计覆盖依据,scope_digest,text,否,,是,,统计范围和规则的摘要
+annual_coverage,年度统计覆盖依据,year,smallint,否,,是,,统计年度
+annual_coverage,年度统计覆盖依据,data_version,bigint,否,,是,,核实时公开资料的版本
+annual_coverage,年度统计覆盖依据,evidence_ref,text,否,,,,确认已覆盖该年度的依据
+annual_coverage,年度统计覆盖依据,verified_at,timestamp with time zone,否,,,,核实时间
+claim_attachment,申请证明文件,id,uuid,否,gen_random_uuid(),是,,私有附件编号
+claim_attachment,申请证明文件,application_id,uuid,否,,,claim_application.id,所属申请
+claim_attachment,申请证明文件,applicant_id,uuid,否,,,claim_application.applicant_id,提交人
+claim_attachment,申请证明文件,raw_ref,text,否,,,,证明桶中不可覆盖的对象名
+claim_attachment,申请证明文件,media_type,text,否,,,,校验后的媒体类型
+claim_attachment,申请证明文件,size_bytes,integer,否,,,,文件字节数
+claim_attachment,申请证明文件,uploaded_at,timestamp with time zone,否,clock_timestamp(),,,上传时间
+claim_draft,本人可见的未提交证明,application_id,uuid,否,,是,claim_application.id,所属申请
+claim_draft,本人可见的未提交证明,applicant_id,uuid,否,,,claim_application.applicant_id,草稿所有者
+claim_draft,本人可见的未提交证明,statement,text,否,''::text,,,可继续修改的申请说明
+claim_draft,本人可见的未提交证明,evidence,jsonb,否,'{}'::jsonb,,,尚未提交的证明引用与身份线索
+claim_draft,本人可见的未提交证明,version,bigint,否,1,,,独立草稿版本
+claim_draft,本人可见的未提交证明,updated_at,timestamp with time zone,否,clock_timestamp(),,,最近保存时间
+submission_attachment,正式材料使用的附件,application_id,uuid,否,,是,claim_submission.application_id、claim_attachment.application_id,所属申请
+submission_attachment,正式材料使用的附件,material_version,integer,否,,是,claim_submission.material_version,已提交的材料版本
+submission_attachment,正式材料使用的附件,position_no,smallint,否,,是,,此版内的附件次序
+submission_attachment,正式材料使用的附件,attachment_id,uuid,否,,,claim_attachment.id,仅可引用本申请的附件
+correction_revision,纠错拟采用的修订,id,uuid,否,gen_random_uuid(),是,,修订编号
+correction_revision,纠错拟采用的修订,correction_id,uuid,否,,,correction_request.id,所属纠错申请
+correction_revision,纠错拟采用的修订,expected_version,bigint,否,,,,被修订对象的预期版本
+correction_revision,纠错拟采用的修订,handler_id,uuid,否,,,user_account.id,拟定修订的管理人员
+correction_revision,纠错拟采用的修订,changes,jsonb,否,,,,待核实的改动及证据
+correction_revision,纠错拟采用的修订,reason,text,否,,,,拟采用这些改动的依据
+correction_revision,纠错拟采用的修订,created_at,timestamp with time zone,否,clock_timestamp(),,,创建时间

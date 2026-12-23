@@ -1,1 +1,11 @@
-# Platform-for-Sharing-Academic-Achievements
+# ScholarFlow 学术成果分享平台
+
+平台汇集论文、专利、科研项目与奖励资料，支持公开检索、门户认领、成果核实和统计分析。仓库目前提供设计资料、可离线打开的桌面原型和验证脚本，业务服务尚未实现。
+
+前端采用 React 和 TypeScript，网站和采集程序共享 Java 21 与 Spring Boot 工程。工具版本见[技术栈与开发环境](docs/开发约定/技术栈与开发环境.md)。配置端口、账号和样本时，参阅[本地开发环境与配置管理](docs/开发约定/本地开发环境与配置管理.md)和根目录的 `.env.example`。代码目录、模块依赖和测试位置见[工程结构与编码规范](docs/开发约定/工程结构与编码规范.md)。
+
+团队使用 GitHub 管理代码、任务和评审。[协作约定](docs/README.md#github-协作)说明任务分配与提交方式，[发布设计](docs/架构设计/华为云部署架构.md#github-构建与发布)说明 GitHub Actions 的构建流程和华为云部署安排。
+
+开发时只查阅 `docs/` 中的项目文档。原外部文档已归入仓库根目录的 `阶段成果/`，其中的报告、图件、模板和提交材料仅供人工查阅。Agent 的工作约定见根目录的 `AGENTS.md`。
+
+从[开发文档](docs/README.md)按任务查找资料。准备开发一个模块时，先看[模块规范](docs/specs/README.md)，再按[测试与验证指南](docs/测试与验证指南.md)核对改动。查看界面时，在本地浏览器打开[原型首页](docs/构件设计/UI设计/prototype/index.html)，保留同目录下的 `assets`。

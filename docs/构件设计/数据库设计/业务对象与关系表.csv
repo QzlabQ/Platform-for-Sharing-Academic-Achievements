@@ -1,0 +1,30 @@
+﻿对象编号,名称,业务类,主要关系表,配套关系表,设计说明
+BO-01,成果,Achievement,achievement,achievement_source,每项正式成果至少有一条来源。对外展示前同时核对审核结论和公开范围，修改时版本递增。
+BO-02,论文,Paper,paper,,沿用成果编号。DOI 规范化后比较，有效 DOI 不同的论文不得仅凭题名合并。
+BO-03,专利,Patent,patent,patent_document,沿用成果编号。按地区及申请号核实同一申请，公开与授权文献保留各自编号。
+BO-04,科研项目,ResearchProject,research_project,,沿用成果编号。批准号只在同一资助机构内比较，起止日期按原件记录。
+BO-05,获奖,Award,award,,沿用成果编号。编号与颁奖机构、年度一起核实，缺号时由管理员核对原名单。
+BO-06,成果参与记录,AchievementContribution,contribution,contribution_institution、achievement_institution,每条归属一项成果，确认学者为零或一人。原署名可关联多个单位，可同时承担多项职责。
+BO-07,学者,Scholar,scholar,profile_source,允许同名，已核实的 ORCID 冲突时暂停合并。一个学者最多有一个个人门户。
+BO-08,机构,Institution,institution,institution_alias、profile_source,保留历史名称及来源。上级单位与院系分开识别，同名须复核。
+BO-09,学者门户,ScholarPortal,scholar_portal,,只属于一名学者。一期至多有一位管理者，同一时间仅允许一份办理中的申请。
+BO-10,门户展示项,PortalItem,portal_item,,同一门户与同一正式成果只保留一项展示设置。门户不得扩大正式数据的公开范围。
+BO-11,领域,Domain,domain,,分类代码在全表唯一，至多一个上级，不能循环引用。停用后保留历史。
+BO-12,领域归属,DomainAssignment,domain_assignment,,一条记录指向一个领域与一项成果。同一成果在完成分类时恰有一个主领域。
+BO-13,用户账号,UserAccount,user_account,account_credential、access_session、request_receipt,登录名唯一，角色可多选。个人管理权仅对批准的本人门户有效。
+BO-14,认领申请,ClaimApplication,claim_application,claim_submission、claim_draft、claim_attachment、submission_attachment,一份申请关联一名申请人和一个门户。驳回须有理由，更新前核对版本和权限。
+BO-15,采集任务,CollectionTask,collection_task,data_source、source_config、source_import、task_attempt,首次执行不计入重试。重试计数为 0 至 3。失效执行权不得继续写入。
+BO-16,纠错申请,CorrectionRequest,correction_request,correction_revision,回执编号唯一，匿名者不能凭回执查阅他人材料。正式变更另记前后版本。
+BO-17,操作日志,AuditLog,audit_log,,人工操作采用已登录身份，自动操作记录任务来源。正式变更与必要操作记录共同保存。
+BO-18,来源记录,SourceMetadata,source_record,,按来源和来源编号查找，同编号内容变化保留版本。缺少编号时内容摘要只识别完全相同的输入。
+BO-19,更新记录,UpdateRecord,update_record,update_source,同一对象和新版本只记录一次变更。撤销修改也产生新版本，前一版本仅初次写入时可空。
+BO-20,任职记录,Affiliation,affiliation,,仅连接一位学者与一家机构。起止均已知时开始不晚于结束，允许同时任职。
+BO-21,处理批次,ProcessingBatch,processing_batch,,每批只归属一个任务。提交成功才推进进度，批次明细能够复核各类计数。
+BO-22,匹配候选,MatchCandidate,match_candidate,merge_event,合并候选比较同类对象，署名候选连接一处参与记录与一位学者。人工确认前保留原有归属。
+BO-23,通知事件,NotificationEvent,notification_event,,业务决定提交后才发送。收件人、事件及渠道共同确定一项投递，正文仅含业务编号和状态。
+BO-24,投递记录,DeliveryAttempt,delivery_attempt,,事件、渠道及尝试序号唯一。首次之外最多自动重试三次，随后仅管理员可凭失败记录和理由申请重发。
+BO-25,同步事项,IndexTask,index_task,,按对象、版本和操作去重，较旧请求不可覆盖已完成的新版本，撤回公开时移除条目。
+BO-26,处理明细,ProcessingEntry,processing_entry,,每项属于一个批次，可解析时关联来源版本。拒绝行仍保留原始位置，重复输入另计。
+补充,检索记录,,search_snapshot,,按原有次序翻页，查询条件和公开资料需要重新核实。
+补充,缓存版本,,cache_epoch,,资料发生变化时，与业务记录一起更新缓存版本。
+补充,年度覆盖依据,,annual_coverage,,按范围、年份和版本确定能否将空结果解释为零。

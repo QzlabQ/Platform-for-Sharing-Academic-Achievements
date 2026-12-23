@@ -1,0 +1,313 @@
+﻿表名,约束类别,约束定义
+user_account,检查,CHECK ((btrim(login_name) <> ''::text))
+user_account,检查,"CHECK (((cardinality(roles) > 0) AND (roles <@ ARRAY['researcher'::text, 'admin'::text, 'reviewer'::text, 'collector'::text])))"
+user_account,主键,PRIMARY KEY (id)
+user_account,唯一,"UNIQUE (id, credential_ref)"
+user_account,检查,CHECK ((((length(btrim(display_name)) >= 1) AND (length(btrim(display_name)) <= 80)) AND (length(display_name) <= 80)))
+user_account,检查,CHECK ((((length(btrim(email)) >= 1) AND (length(btrim(email)) <= 254)) AND (length(email) <= 254)))
+user_account,检查,CHECK ((((length(btrim(institution_name)) >= 1) AND (length(btrim(institution_name)) <= 200)) AND (length(institution_name) <= 200)))
+user_account,检查,CHECK ((version > 0))
+institution,检查,CHECK ((btrim(name) <> ''::text))
+institution,检查,CHECK ((id <> parent_id))
+institution,检查,CHECK ((version > 0))
+institution,主键,PRIMARY KEY (id)
+institution,唯一,UNIQUE (authority_key)
+institution,外键,FOREIGN KEY (parent_id) REFERENCES institution(id)
+institution_alias,主键,"PRIMARY KEY (institution_id, alias)"
+institution_alias,外键,FOREIGN KEY (institution_id) REFERENCES institution(id)
+institution_alias,外键,FOREIGN KEY (approved_by) REFERENCES user_account(id)
+scholar,检查,CHECK ((btrim(name) <> ''::text))
+scholar,检查,CHECK ((orcid ~ '^[0-9]{4}(-[0-9]{4}){2}-[0-9]{3}[0-9X]$'::text))
+scholar,检查,CHECK ((version > 0))
+scholar,主键,PRIMARY KEY (id)
+scholar,唯一,UNIQUE (orcid)
+affiliation,检查,CHECK ((start_on <= end_on))
+affiliation,主键,PRIMARY KEY (id)
+affiliation,外键,FOREIGN KEY (scholar_id) REFERENCES scholar(id)
+affiliation,外键,FOREIGN KEY (institution_id) REFERENCES institution(id)
+domain,检查,CHECK ((parent_id <> id))
+domain,主键,PRIMARY KEY (id)
+domain,唯一,UNIQUE (code)
+domain,外键,FOREIGN KEY (parent_id) REFERENCES domain(id)
+data_source,检查,CHECK ((btrim(license_note) <> ''::text))
+data_source,检查,CHECK ((min_interval_ms >= 1000))
+data_source,检查,CHECK (((NOT enabled) OR (verified_at IS NOT NULL)))
+data_source,主键,PRIMARY KEY (id)
+data_source,唯一,UNIQUE (source_name)
+data_source,检查,CHECK ((btrim(config_version) <> ''::text))
+collection_task,检查,"CHECK ((state = ANY (ARRAY['queued'::text, 'running'::text, 'success'::text, 'failed'::text, 'retry'::text, 'stopped'::text])))"
+collection_task,检查,CHECK (((retry_count >= 0) AND (retry_count <= 3)))
+collection_task,检查,CHECK ((((state = 'running'::text) AND (lease_id IS NOT NULL) AND (lease_until IS NOT NULL)) OR ((state <> 'running'::text) AND (lease_id IS NULL) AND (lease_until IS NULL))))
+collection_task,检查,"CHECK (((state = ANY (ARRAY['success'::text, 'stopped'::text])) = (finished_at IS NOT NULL)))"
+collection_task,主键,PRIMARY KEY (id)
+collection_task,唯一,UNIQUE (request_key)
+collection_task,唯一,"UNIQUE (id, source_id)"
+collection_task,外键,FOREIGN KEY (source_id) REFERENCES data_source(id)
+collection_task,外键,FOREIGN KEY (created_by) REFERENCES user_account(id)
+collection_task,检查,CHECK ((btrim(name) <> ''::text))
+collection_task,检查,"CHECK ((mode = ANY (ARRAY['full'::text, 'incremental'::text, 'file'::text])))"
+collection_task,检查,CHECK ((version > 0))
+collection_task,检查,"CHECK ((failure_stage = ANY (ARRAY['fetch'::text, 'store'::text, 'normalize'::text, 'persist'::text, 'index'::text])))"
+collection_task,检查,"CHECK ((error_code = ANY (ARRAY['SOURCE_RATE_LIMITED'::text, 'SOURCE_UNAVAILABLE'::text, 'SOURCE_NOT_APPROVED'::text, 'SCHEMA_INVALID'::text, 'INDEX_SYNC_FAILED'::text, 'AUDIT_WRITE_FAILED'::text, 'SERVICE_UNAVAILABLE'::text])))"
+collection_task,外键,"FOREIGN KEY (source_id, config_version) REFERENCES source_config(source_id, config_version)"
+collection_task,外键,"FOREIGN KEY (import_id, source_id) REFERENCES source_import(id, source_id)"
+collection_task,外键,"FOREIGN KEY (previous_task_id, source_id) REFERENCES collection_task(id, source_id)"
+collection_task,检查,CHECK ((previous_task_id <> id))
+collection_task,检查,CHECK (((mode = 'file'::text) = (import_id IS NOT NULL)))
+collection_task,检查,CHECK (((jsonb_typeof(scope) = 'object'::text) AND (scope <> '{}'::jsonb)))
+collection_task,检查,"CHECK (((mode <> 'incremental'::text) OR (NULLIF((scope ->> 'updated_since'::text), ''::text) IS NOT NULL)))"
+collection_task,检查,"CHECK ((num_nonnulls(failure_stage, error_code, failed_at) = ANY (ARRAY[0, 3])))"
+collection_task,外键,"FOREIGN KEY (id, failed_batch_id) REFERENCES processing_batch(task_id, id)"
+processing_batch,检查,CHECK ((batch_no > 0))
+processing_batch,主键,PRIMARY KEY (id)
+processing_batch,唯一,"UNIQUE (task_id, batch_no)"
+processing_batch,唯一,"UNIQUE (id, source_id)"
+processing_batch,外键,"FOREIGN KEY (task_id, source_id) REFERENCES collection_task(id, source_id)"
+processing_batch,唯一,"UNIQUE (task_id, id)"
+source_record,检查,CHECK ((btrim(source_record_id) <> ''::text))
+source_record,检查,CHECK ((source_url ~ '^https?://[^/[:space:]]+'::text))
+source_record,检查,CHECK ((btrim(license_note) <> ''::text))
+source_record,检查,CHECK ((digest ~ '^[0-9a-f]{64}$'::text))
+source_record,检查,CHECK ((last_seen_at >= collected_at))
+source_record,主键,PRIMARY KEY (id)
+source_record,唯一,"UNIQUE NULLS NOT DISTINCT (source_id, source_record_id, digest)"
+source_record,唯一,"UNIQUE (id, source_id)"
+source_record,外键,FOREIGN KEY (source_id) REFERENCES data_source(id)
+processing_entry,检查,CHECK ((row_no > 0))
+processing_entry,检查,"CHECK ((result = ANY (ARRAY['accepted'::text, 'rejected'::text, 'duplicate'::text, 'held'::text])))"
+processing_entry,检查,CHECK (((result = 'rejected'::text) OR (record_id IS NOT NULL)))
+processing_entry,检查,CHECK (((result <> 'rejected'::text) OR (cardinality(errors) > 0)))
+processing_entry,主键,"PRIMARY KEY (batch_id, row_no)"
+processing_entry,外键,"FOREIGN KEY (batch_id, source_id) REFERENCES processing_batch(id, source_id)"
+processing_entry,外键,"FOREIGN KEY (record_id, source_id) REFERENCES source_record(id, source_id)"
+achievement,检查,"CHECK ((type = ANY (ARRAY['paper'::text, 'patent'::text, 'project'::text, 'award'::text])))"
+achievement,检查,CHECK ((btrim((title)::text) <> ''::text))
+achievement,检查,CHECK ((btrim(title_normalized) <> ''::text))
+achievement,检查,CHECK ((year >= 1800))
+achievement,检查,"CHECK ((review_status = ANY (ARRAY['pending'::text, 'reviewed'::text, 'rejected'::text])))"
+achievement,检查,"CHECK ((visibility = ANY (ARRAY['private'::text, 'public'::text])))"
+achievement,检查,CHECK ((record_version > 0))
+achievement,检查,CHECK (((visibility <> 'public'::text) OR (review_status = 'reviewed'::text)))
+achievement,主键,PRIMARY KEY (id)
+achievement,唯一,"UNIQUE (id, type)"
+achievement,外键,FOREIGN KEY (primary_source_id) REFERENCES source_record(id)
+achievement,外键,"FOREIGN KEY (id, primary_source_id) REFERENCES achievement_source(achievement_id, record_id) DEFERRABLE INITIALLY DEFERRED"
+achievement,延迟约束触发器,TRIGGER DEFERRABLE INITIALLY DEFERRED
+achievement_source,主键,PRIMARY KEY (record_id)
+achievement_source,唯一,"UNIQUE (achievement_id, record_id)"
+achievement_source,外键,FOREIGN KEY (record_id) REFERENCES source_record(id)
+achievement_source,外键,FOREIGN KEY (achievement_id) REFERENCES achievement(id)
+paper,检查,CHECK ((type = 'paper'::text))
+paper,检查,"CHECK (((doi = lower(doi)) AND (doi ~ '^10[.][0-9]{4,9}/[^[:space:]]+$'::text)))"
+paper,主键,PRIMARY KEY (achievement_id)
+paper,唯一,UNIQUE (doi)
+paper,外键,"FOREIGN KEY (achievement_id, type) REFERENCES achievement(id, type)"
+paper,延迟约束触发器,TRIGGER DEFERRABLE INITIALLY DEFERRED
+patent,检查,CHECK ((type = 'patent'::text))
+patent,主键,PRIMARY KEY (achievement_id)
+patent,唯一,"UNIQUE (country_code, application_no)"
+patent,外键,"FOREIGN KEY (achievement_id, type) REFERENCES achievement(id, type)"
+patent,延迟约束触发器,TRIGGER DEFERRABLE INITIALLY DEFERRED
+patent_document,主键,"PRIMARY KEY (patent_id, kind_code, publication_no)"
+patent_document,外键,FOREIGN KEY (patent_id) REFERENCES patent(achievement_id)
+patent_document,外键,FOREIGN KEY (record_id) REFERENCES source_record(id)
+patent_document,外键,"FOREIGN KEY (patent_id, record_id) REFERENCES achievement_source(achievement_id, record_id) DEFERRABLE INITIALLY DEFERRED"
+research_project,检查,CHECK ((type = 'project'::text))
+research_project,检查,CHECK ((start_on <= end_on))
+research_project,主键,PRIMARY KEY (achievement_id)
+research_project,唯一,"UNIQUE (funder, approval_no)"
+research_project,外键,"FOREIGN KEY (achievement_id, type) REFERENCES achievement(id, type)"
+research_project,延迟约束触发器,TRIGGER DEFERRABLE INITIALLY DEFERRED
+research_project,检查,CHECK ((start_year <= end_year))
+research_project,检查,CHECK (((start_year)::numeric = EXTRACT(year FROM start_on)))
+research_project,检查,CHECK (((end_year)::numeric = EXTRACT(year FROM end_on)))
+award,检查,CHECK ((type = 'award'::text))
+award,检查,CHECK ((award_year >= 1800))
+award,主键,PRIMARY KEY (achievement_id)
+award,唯一,"UNIQUE (issuer, award_year, award_no)"
+award,外键,"FOREIGN KEY (achievement_id, type) REFERENCES achievement(id, type)"
+award,延迟约束触发器,TRIGGER DEFERRABLE INITIALLY DEFERRED
+contribution,检查,CHECK ((btrim(raw_name) <> ''::text))
+contribution,检查,CHECK ((position_no > 0))
+contribution,检查,CHECK ((confirmed = (scholar_id IS NOT NULL)))
+contribution,主键,PRIMARY KEY (id)
+contribution,唯一,"UNIQUE (achievement_id, position_no)"
+contribution,外键,FOREIGN KEY (achievement_id) REFERENCES achievement(id)
+contribution,外键,FOREIGN KEY (scholar_id) REFERENCES scholar(id)
+contribution_institution,主键,"PRIMARY KEY (contribution_id, institution_id)"
+contribution_institution,外键,FOREIGN KEY (contribution_id) REFERENCES contribution(id)
+contribution_institution,外键,FOREIGN KEY (institution_id) REFERENCES institution(id)
+achievement_institution,主键,"PRIMARY KEY (achievement_id, institution_id)"
+achievement_institution,外键,FOREIGN KEY (achievement_id) REFERENCES achievement(id)
+achievement_institution,外键,FOREIGN KEY (institution_id) REFERENCES institution(id)
+domain_assignment,检查,CHECK (((confidence >= (0)::numeric) AND (confidence <= (1)::numeric)))
+domain_assignment,检查,CHECK (((NOT is_primary) OR (reviewer_id IS NOT NULL)))
+domain_assignment,主键,"PRIMARY KEY (achievement_id, domain_id)"
+domain_assignment,外键,FOREIGN KEY (achievement_id) REFERENCES achievement(id)
+domain_assignment,外键,FOREIGN KEY (domain_id) REFERENCES domain(id)
+domain_assignment,外键,FOREIGN KEY (reviewer_id) REFERENCES user_account(id)
+domain_assignment,延迟约束触发器,TRIGGER DEFERRABLE INITIALLY DEFERRED
+scholar_portal,检查,CHECK ((version > 0))
+scholar_portal,主键,PRIMARY KEY (id)
+scholar_portal,唯一,UNIQUE (scholar_id)
+scholar_portal,唯一,UNIQUE (owner_id)
+scholar_portal,外键,FOREIGN KEY (scholar_id) REFERENCES scholar(id)
+scholar_portal,外键,FOREIGN KEY (owner_id) REFERENCES user_account(id)
+scholar_portal,检查,CHECK ((char_length(display_text) <= 2000))
+portal_item,检查,"CHECK ((visibility = ANY (ARRAY['private'::text, 'public'::text])))"
+portal_item,检查,CHECK ((version > 0))
+portal_item,主键,"PRIMARY KEY (portal_id, achievement_id)"
+portal_item,外键,FOREIGN KEY (portal_id) REFERENCES scholar_portal(id)
+portal_item,外键,FOREIGN KEY (achievement_id) REFERENCES achievement(id)
+claim_application,检查,"CHECK ((state = ANY (ARRAY['draft'::text, 'submitted'::text, 'verifying'::text, 'reviewing'::text, 'approved'::text, 'rejected'::text, 'withdrawn'::text])))"
+claim_application,检查,CHECK ((version > 0))
+claim_application,检查,CHECK ((material_version > 0))
+claim_application,检查,CHECK (((state <> 'approved'::text) OR (reviewer_id IS NOT NULL)))
+claim_application,检查,CHECK ((reviewer_id IS DISTINCT FROM applicant_id))
+claim_application,检查,"CHECK (((state <> 'rejected'::text) OR (NULLIF(btrim(decision_reason), ''::text) IS NOT NULL)))"
+claim_application,检查,"CHECK (((state = ANY (ARRAY['draft'::text, 'withdrawn'::text])) OR (btrim(statement) <> ''::text)))"
+claim_application,主键,PRIMARY KEY (id)
+claim_application,唯一,"UNIQUE (id, applicant_id)"
+claim_application,外键,FOREIGN KEY (portal_id) REFERENCES scholar_portal(id)
+claim_application,外键,FOREIGN KEY (applicant_id) REFERENCES user_account(id)
+claim_application,外键,FOREIGN KEY (reviewer_id) REFERENCES user_account(id)
+claim_application,检查,"CHECK (((state <> 'rejected'::text) OR (length(regexp_replace(decision_reason, '^[[:space:]]+|[[:space:]]+$'::text, ''::text, 'g'::text)) >= 10)))"
+claim_submission,检查,CHECK ((material_version > 0))
+claim_submission,检查,CHECK ((btrim(statement) <> ''::text))
+claim_submission,检查,"CHECK (((cardinality(evidence_refs) > 0) AND (array_position(evidence_refs, NULL::text) IS NULL) AND (NOT (''::text = ANY (evidence_refs)))))"
+claim_submission,主键,"PRIMARY KEY (application_id, material_version)"
+claim_submission,唯一,"UNIQUE (applicant_id, request_key)"
+claim_submission,外键,"FOREIGN KEY (application_id, applicant_id) REFERENCES claim_application(id, applicant_id)"
+claim_submission,检查,CHECK ((orcid ~ '^[0-9]{4}(-[0-9]{4}){2}-[0-9]{3}[0-9X]$'::text))
+claim_submission,检查,CHECK ((institution_url ~ '^https?://[^/[:space:]]+'::text))
+claim_submission,检查,CHECK (consent)
+claim_submission,检查,"CHECK ((num_nonnulls(orcid, institution_url) >= 1))"
+claim_submission,延迟约束触发器,TRIGGER DEFERRABLE INITIALLY DEFERRED
+correction_request,检查,"CHECK ((target_type = ANY (ARRAY['achievement'::text, 'scholar'::text, 'institution'::text, 'portal'::text, 'contribution'::text])))"
+correction_request,检查,CHECK ((expected_version > 0))
+correction_request,检查,"CHECK ((state = ANY (ARRAY['submitted'::text, 'processing'::text, 'accepted'::text, 'rejected'::text])))"
+correction_request,检查,"CHECK (((state <> ALL (ARRAY['accepted'::text, 'rejected'::text])) OR ((handler_id IS NOT NULL) AND (NULLIF(btrim(decision_reason), ''::text) IS NOT NULL))))"
+correction_request,主键,PRIMARY KEY (id)
+correction_request,唯一,UNIQUE (receipt_no)
+correction_request,唯一,UNIQUE (request_key)
+correction_request,外键,FOREIGN KEY (reporter_id) REFERENCES user_account(id)
+correction_request,外键,FOREIGN KEY (handler_id) REFERENCES user_account(id)
+correction_request,唯一,UNIQUE (receipt_digest)
+correction_request,检查,CHECK ((receipt_digest ~ '^[0-9a-f]{64}$'::text))
+correction_request,检查,"CHECK ((issue_type = ANY (ARRAY['metadata'::text, 'authorship'::text, 'affiliation'::text, 'privacy'::text, 'ownership'::text, 'other'::text])))"
+correction_request,检查,CHECK (((issue_type <> 'ownership'::text) OR (reporter_id IS NOT NULL)))
+correction_request,检查,CHECK (((state = 'accepted'::text) = (resolution_ref IS NOT NULL)))
+correction_request,外键,"FOREIGN KEY (id, expected_version, resolution_ref) REFERENCES correction_revision(correction_id, expected_version, id)"
+match_candidate,检查,"CHECK ((entity_type = ANY (ARRAY['achievement'::text, 'scholar'::text, 'institution'::text, 'contribution_scholar'::text])))"
+match_candidate,检查,CHECK (((score >= (0)::numeric) AND (score <= (1)::numeric)))
+match_candidate,检查,"CHECK ((decision = ANY (ARRAY['pending'::text, 'accepted'::text, 'rejected'::text])))"
+match_candidate,检查,CHECK ((left_id <> right_id))
+match_candidate,检查,CHECK (((decision = 'pending'::text) OR (reviewer_id IS NOT NULL)))
+match_candidate,主键,PRIMARY KEY (id)
+match_candidate,外键,FOREIGN KEY (reviewer_id) REFERENCES user_account(id)
+match_candidate,外键,FOREIGN KEY (batch_id) REFERENCES processing_batch(id)
+audit_log,检查,CHECK ((btrim(reason) <> ''::text))
+audit_log,检查,"CHECK ((num_nonnulls(operator_id, system_actor) = 1))"
+audit_log,主键,PRIMARY KEY (id)
+audit_log,外键,FOREIGN KEY (batch_id) REFERENCES processing_batch(id)
+audit_log,外键,FOREIGN KEY (operator_id) REFERENCES user_account(id)
+update_record,检查,CHECK ((to_version > 0))
+update_record,检查,CHECK ((((from_version IS NULL) AND (to_version = 1)) OR ((from_version IS NOT NULL) AND (from_version > 0) AND (to_version = (from_version + 1)))))
+update_record,主键,PRIMARY KEY (id)
+update_record,唯一,"UNIQUE (entity_type, entity_id, to_version)"
+update_record,外键,FOREIGN KEY (audit_id) REFERENCES audit_log(id)
+update_record,外键,FOREIGN KEY (batch_id) REFERENCES processing_batch(id)
+update_source,主键,"PRIMARY KEY (update_id, record_id)"
+update_source,外键,FOREIGN KEY (update_id) REFERENCES update_record(id)
+update_source,外键,FOREIGN KEY (record_id) REFERENCES source_record(id)
+merge_event,检查,CHECK ((master_id <> absorbed_id))
+merge_event,主键,PRIMARY KEY (id)
+merge_event,唯一,UNIQUE (candidate_id)
+merge_event,外键,FOREIGN KEY (candidate_id) REFERENCES match_candidate(id)
+merge_event,外键,FOREIGN KEY (decision_log_id) REFERENCES audit_log(id)
+merge_event,外键,FOREIGN KEY (rollback_log_id) REFERENCES audit_log(id)
+index_task,检查,"CHECK ((action = ANY (ARRAY['upsert'::text, 'remove'::text])))"
+index_task,检查,"CHECK ((state = ANY (ARRAY['pending'::text, 'running'::text, 'done'::text, 'failed'::text, 'obsolete'::text])))"
+index_task,检查,CHECK ((attempts >= 0))
+index_task,检查,"CHECK ((((state = 'running'::text) AND (num_nonnulls(lease_id, lease_until) = 2)) OR ((state <> 'running'::text) AND (num_nonnulls(lease_id, lease_until) = 0))))"
+index_task,主键,PRIMARY KEY (update_id)
+index_task,外键,FOREIGN KEY (update_id) REFERENCES update_record(id)
+notification_event,主键,PRIMARY KEY (id)
+notification_event,唯一,"UNIQUE (audit_id, recipient_id, target_id)"
+notification_event,外键,FOREIGN KEY (audit_id) REFERENCES audit_log(id)
+notification_event,外键,FOREIGN KEY (recipient_id) REFERENCES user_account(id)
+delivery_attempt,检查,"CHECK ((state = ANY (ARRAY['pending'::text, 'sent'::text, 'failed'::text])))"
+delivery_attempt,主键,"PRIMARY KEY (event_id, channel, attempt_no)"
+delivery_attempt,外键,FOREIGN KEY (event_id) REFERENCES notification_event(id)
+delivery_attempt,外键,FOREIGN KEY (requested_by) REFERENCES user_account(id)
+delivery_attempt,检查,"CHECK (((((attempt_no >= 1) AND (attempt_no <= 4)) AND (requested_by IS NULL) AND (resend_reason IS NULL)) OR ((attempt_no > 4) AND (requested_by IS NOT NULL) AND (NULLIF(btrim(resend_reason), ''::text) IS NOT NULL))))"
+search_snapshot,检查,"CHECK ((entity_type = ANY (ARRAY['achievement'::text, 'scholar'::text, 'institution'::text])))"
+search_snapshot,检查,CHECK (((page_size >= 1) AND (page_size <= 100)))
+search_snapshot,主键,PRIMARY KEY (id)
+cache_epoch,检查,"CHECK ((namespace = ANY (ARRAY['tree'::text, 'public'::text])))"
+cache_epoch,检查,CHECK ((version > 0))
+cache_epoch,主键,PRIMARY KEY (namespace)
+access_session,检查,CHECK ((token_digest ~ '^[a-f0-9]{64}$'::text))
+access_session,检查,CHECK (((expires_at > issued_at) AND ((revoked_at IS NULL) OR (revoked_at >= issued_at))))
+access_session,主键,PRIMARY KEY (id)
+access_session,唯一,UNIQUE (token_digest)
+access_session,外键,FOREIGN KEY (account_id) REFERENCES user_account(id)
+request_receipt,检查,CHECK ((principal ~ '^(account|guest):[a-f0-9-]+$'::text))
+request_receipt,检查,CHECK ((btrim(operation) <> ''::text))
+request_receipt,检查,CHECK ((request_digest ~ '^[a-f0-9]{64}$'::text))
+request_receipt,检查,"CHECK ((result_code = ANY (ARRAY[200, 201, 202])))"
+request_receipt,检查,"CHECK ((num_nonnulls(result_code, result_ref, completed_at) = ANY (ARRAY[0, 3])))"
+request_receipt,主键,"PRIMARY KEY (principal, operation, request_key)"
+request_receipt,延迟约束触发器,TRIGGER DEFERRABLE INITIALLY DEFERRED
+source_config,检查,CHECK ((jsonb_typeof(settings) = 'object'::text))
+source_config,主键,"PRIMARY KEY (source_id, config_version)"
+source_config,外键,FOREIGN KEY (source_id) REFERENCES data_source(id)
+source_import,检查,CHECK (((size_bytes >= 1) AND (size_bytes <= 52428800)))
+source_import,检查,"CHECK ((file_kind = ANY (ARRAY['csv'::text, 'jsonl'::text])))"
+source_import,主键,PRIMARY KEY (id)
+source_import,唯一,UNIQUE (raw_ref)
+source_import,唯一,"UNIQUE (id, source_id)"
+source_import,外键,FOREIGN KEY (source_id) REFERENCES data_source(id)
+source_import,外键,FOREIGN KEY (uploader_id) REFERENCES user_account(id)
+task_attempt,检查,CHECK (((retry_count >= 0) AND (retry_count <= 3)))
+task_attempt,检查,CHECK ((ended_at >= started_at))
+task_attempt,主键,"PRIMARY KEY (task_id, lease_id)"
+task_attempt,外键,FOREIGN KEY (task_id) REFERENCES collection_task(id)
+profile_source,检查,"CHECK ((num_nonnulls(scholar_id, institution_id) = 1))"
+profile_source,主键,PRIMARY KEY (id)
+profile_source,唯一,"UNIQUE NULLS NOT DISTINCT (scholar_id, institution_id, record_id)"
+profile_source,外键,FOREIGN KEY (scholar_id) REFERENCES scholar(id)
+profile_source,外键,FOREIGN KEY (institution_id) REFERENCES institution(id)
+profile_source,外键,FOREIGN KEY (record_id) REFERENCES source_record(id)
+annual_coverage,检查,CHECK ((year >= 1800))
+annual_coverage,检查,CHECK ((data_version > 0))
+annual_coverage,检查,CHECK ((btrim(evidence_ref) <> ''::text))
+annual_coverage,主键,"PRIMARY KEY (scope_digest, year, data_version)"
+claim_attachment,检查,"CHECK ((media_type = ANY (ARRAY['application/pdf'::text, 'image/png'::text, 'image/jpeg'::text])))"
+claim_attachment,检查,CHECK (((size_bytes >= 1) AND (size_bytes <= 10485760)))
+claim_attachment,主键,PRIMARY KEY (id)
+claim_attachment,唯一,UNIQUE (raw_ref)
+claim_attachment,唯一,"UNIQUE (application_id, id)"
+claim_attachment,外键,"FOREIGN KEY (application_id, applicant_id) REFERENCES claim_application(id, applicant_id)"
+claim_draft,检查,CHECK ((length(statement) <= 2000))
+claim_draft,检查,CHECK ((jsonb_typeof(evidence) = 'object'::text))
+claim_draft,检查,CHECK ((version > 0))
+claim_draft,主键,PRIMARY KEY (application_id)
+claim_draft,外键,"FOREIGN KEY (application_id, applicant_id) REFERENCES claim_application(id, applicant_id)"
+submission_attachment,检查,CHECK (((position_no >= 1) AND (position_no <= 5)))
+submission_attachment,主键,"PRIMARY KEY (application_id, material_version, position_no)"
+submission_attachment,唯一,"UNIQUE (application_id, material_version, attachment_id)"
+submission_attachment,外键,"FOREIGN KEY (application_id, material_version) REFERENCES claim_submission(application_id, material_version)"
+submission_attachment,外键,"FOREIGN KEY (application_id, attachment_id) REFERENCES claim_attachment(application_id, id)"
+correction_revision,检查,CHECK ((expected_version > 0))
+correction_revision,检查,CHECK (((jsonb_typeof(changes) = 'array'::text) AND ((jsonb_array_length(changes) >= 1) AND (jsonb_array_length(changes) <= 20))))
+correction_revision,检查,CHECK ((btrim(reason) <> ''::text))
+correction_revision,主键,PRIMARY KEY (id)
+correction_revision,唯一,"UNIQUE (correction_id, expected_version, id)"
+correction_revision,外键,FOREIGN KEY (correction_id) REFERENCES correction_request(id)
+correction_revision,外键,FOREIGN KEY (handler_id) REFERENCES user_account(id)
+account_credential,检查,CHECK ((btrim(credential_ref) <> ''::text))
+account_credential,检查,CHECK ((password_hash ~~ '$argon2id$%'::text))
+account_credential,主键,PRIMARY KEY (account_id)
+account_credential,唯一,UNIQUE (credential_ref)
+account_credential,外键,"FOREIGN KEY (account_id, credential_ref) REFERENCES user_account(id, credential_ref)"

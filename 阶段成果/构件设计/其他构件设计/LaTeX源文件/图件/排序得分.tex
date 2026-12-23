@@ -1,0 +1,38 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.6}{12}\selectfont,>=Stealth]
+\definecolor{sky}{HTML}{E8F2FB}
+\definecolor{mint}{HTML}{E5F4F0}
+\definecolor{sand}{HTML}{FFF2DD}
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (17,0) {A　精确编号};
+\fill[sea] (36,-3.8) rectangle (71.80000000000001,3.8);
+\fill[cyan!50!black] (71.80000000000001,-3.8) rectangle (80.75000000000001,3.8);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (88.75000000000001,0) {0.25};
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (17,12) {B　标题相符};
+\fill[ink] (36,8.2) rectangle (107.60000000000001,15.8);
+\fill[warm] (107.60000000000001,8.2) rectangle (125.50000000000001,15.8);
+\fill[cyan!50!black] (125.50000000000001,8.2) rectangle (134.45000000000002,15.8);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (142.45000000000002,12) {0.55};
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (17,24) {C　标题相符};
+\fill[ink] (36,20.2) rectangle (80.75,27.8);
+\fill[warm] (80.75,20.2) rectangle (98.65,27.8);
+\fill[cyan!50!black] (98.65,20.2) rectangle (104.02000000000001,27.8);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (112.02000000000001,24) {0.38};
+\fill[ink] (8,35) rectangle (12,39);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (24,37) {文本得分};
+\fill[sea] (47,35) rectangle (51,39);
+\node[align=center,text=sea,font=\fontsize{9.4}{12}\selectfont] at (63,37) {精确编号};
+\fill[warm] (86,35) rectangle (90,39);
+\node[align=center,text=warm,font=\fontsize{9.4}{12}\selectfont] at (102,37) {年份};
+\fill[cyan!50!black] (125,35) rectangle (129,39);
+\node[align=center,text=cyan!50!black,font=\fontsize{9.4}{12}\selectfont] at (141,37) {资料质量};
+\end{tikzpicture}\end{document}

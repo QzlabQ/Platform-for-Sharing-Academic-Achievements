@@ -1,0 +1,166 @@
+[
+  {
+    "operationId": "withdraw",
+    "status": 200,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "application_id": "00000000-0000-4000-8000-000000000006",
+      "portal_id": "00000000-0000-4000-8000-000000000003",
+      "state": "withdrawn",
+      "version": 5,
+      "material_version": 1,
+      "updated_at": "2026-11-15T09:30:00+08:00"
+    }
+  },
+  {
+    "operationId": "decideClaim",
+    "status": 409,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "code": "CONFLICT",
+      "message": "申请已经撤回，请重新查看办理结果。",
+      "current_version": 5
+    }
+  },
+  {
+    "operationId": "getTask",
+    "status": 200,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "task_id": "00000000-0000-4000-8000-000000000008",
+      "state": "failed",
+      "version": 3,
+      "retry_count": 0,
+      "stop_requested": false,
+      "updated_at": "2026-11-15T09:30:00+08:00",
+      "source_id": "00000000-0000-4000-8000-000000000007",
+      "config_version": "v3",
+      "mode": "full",
+      "name": "示例大学 2025 年论文",
+      "scope": {
+        "year_from": 2025,
+        "year_to": 2025,
+        "institution_ids": [
+          "00000000-0000-4000-8000-000000000004"
+        ]
+      },
+      "counts": {
+        "processed_count": 180,
+        "accepted_count": 164,
+        "rejected_count": 4,
+        "duplicate_count": 10,
+        "held_count": 2,
+        "warning_count": 8,
+        "error_count": 4,
+        "review_pending": 3,
+        "sync_pending": 5
+      },
+      "created_at": "2026-11-15T09:30:00+08:00",
+      "scheduled_at": "2026-11-15T09:30:00+08:00",
+      "started_at": "2026-11-15T09:30:00+08:00",
+      "last_batch_id": "00000000-0000-4000-8000-000000000009",
+      "checkpoint_label": "已提交第 2 批，共 180 条",
+      "last_error": {
+        "stage": "index",
+        "code": "INDEX_SYNC_FAILED",
+        "message": "索引暂不可用",
+        "retryable": true,
+        "occurred_at": "2026-11-15T09:30:00+08:00",
+        "batch_id": "00000000-0000-4000-8000-000000000009"
+      }
+    }
+  },
+  {
+    "operationId": "getTask",
+    "status": 200,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "task_id": "00000000-0000-4000-8000-000000000008",
+      "state": "success",
+      "version": 6,
+      "retry_count": 1,
+      "stop_requested": false,
+      "updated_at": "2026-11-15T09:32:00+08:00",
+      "source_id": "00000000-0000-4000-8000-000000000007",
+      "config_version": "v3",
+      "mode": "full",
+      "name": "示例大学 2025 年论文",
+      "scope": {
+        "year_from": 2025,
+        "year_to": 2025,
+        "institution_ids": [
+          "00000000-0000-4000-8000-000000000004"
+        ]
+      },
+      "counts": {
+        "processed_count": 180,
+        "accepted_count": 164,
+        "rejected_count": 4,
+        "duplicate_count": 10,
+        "held_count": 2,
+        "warning_count": 8,
+        "error_count": 4,
+        "review_pending": 3,
+        "sync_pending": 0
+      },
+      "created_at": "2026-11-15T09:30:00+08:00",
+      "scheduled_at": "2026-11-15T09:30:00+08:00",
+      "started_at": "2026-11-15T09:30:00+08:00",
+      "last_batch_id": "00000000-0000-4000-8000-000000000009",
+      "checkpoint_label": "已提交第 2 批，共 180 条",
+      "finished_at": "2026-11-15T09:32:00+08:00"
+    }
+  },
+  {
+    "operationId": "search",
+    "status": 200,
+    "body": {
+      "request_id": "00000000-0000-4000-8000-000000000099",
+      "schema_version": "1.0",
+      "total": 2,
+      "page": 1,
+      "page_size": 2,
+      "has_next": true,
+      "items": [],
+      "entity_type": "achievement",
+      "snapshot_token": "00000000-0000-4000-8000-000000000021",
+      "index_version": "works-7",
+      "updated_at": "2026-11-15T09:30:00+08:00",
+      "visibility_changed": true,
+      "facets": {
+        "type": [
+          {
+            "key": "paper",
+            "label": "论文",
+            "count": 2
+          }
+        ],
+        "year": [
+          {
+            "key": "2025",
+            "label": "2025 年",
+            "count": 2
+          }
+        ],
+        "institution_id": [
+          {
+            "key": "00000000-0000-4000-8000-000000000004",
+            "label": "示例大学",
+            "count": 2
+          }
+        ],
+        "domain_id": [
+          {
+            "key": "00000000-0000-4000-8000-000000000005",
+            "label": "计算机与信息科学",
+            "count": 2
+          }
+        ]
+      }
+    }
+  }
+]

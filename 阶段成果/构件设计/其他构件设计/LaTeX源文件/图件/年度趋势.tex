@@ -1,0 +1,32 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.6}{12}\selectfont,>=Stealth]
+\definecolor{sky}{HTML}{E8F2FB}
+\definecolor{mint}{HTML}{E5F4F0}
+\definecolor{sand}{HTML}{FFF2DD}
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (0,9) {2021};
+\fill[sea!80] (-8,0) rectangle (8,-13);
+\node[align=center,text=sea,font=\fontsize{9.4}{12}\selectfont] at (0,-18) {1 篇};
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (29,9) {2022};
+\fill[sea!80] (21,0) rectangle (37,0);
+\node[align=center,text=sea,font=\fontsize{9.4}{12}\selectfont] at (29,-5) {0 篇};
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (58,9) {2023};
+\draw[warm,densely dashed,rounded corners=1mm] (48,-14) rectangle (68,-2);
+\node[align=center,text=warm,font=\fontsize{9.4}{12}\selectfont] at (58,-8) {未知};
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (87,9) {2024};
+\fill[sea!80] (79,0) rectangle (95,-26);
+\node[align=center,text=sea,font=\fontsize{9.4}{12}\selectfont] at (87,-31) {2 篇};
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (116,9) {2025};
+\fill[sea!80] (108,0) rectangle (124,-13);
+\node[align=center,text=sea,font=\fontsize{9.4}{12}\selectfont] at (116,-18) {1 篇};
+\draw[ink!60,line width=.8pt] (-14,0) -- (130,0);
+\end{tikzpicture}\end{document}

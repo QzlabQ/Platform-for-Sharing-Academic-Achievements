@@ -1,0 +1,91 @@
+@startuml
+skinparam dpi 180
+skinparam defaultFontName Microsoft YaHei
+skinparam DefaultFontSize 15
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam BackgroundColor White
+skinparam ArrowColor #28546D
+skinparam ArrowFontColor #17374B
+skinparam DefaultFontColor #17374B
+skinparam ClassAttributeIconSize 0
+skinparam ClassBackgroundColor #F3F8FA
+skinparam ClassHeaderBackgroundColor #DAEAEF
+skinparam ClassBorderColor #6495A7
+skinparam ParticipantBackgroundColor #DFEFF3
+skinparam ParticipantBorderColor #477888
+skinparam LifeLineBorderColor #70919C
+skinparam SequenceGroupBackgroundColor #DCF0E9
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceGroupBorderColor #83A7AD
+skinparam SequenceMessageAlign center
+skinparam SequenceArrowThickness 1.4
+skinparam SequenceArrowFontSize 15
+skinparam NoteBackgroundColor #FDF5E2
+skinparam NoteBorderColor #C3AB73
+skinparam NoteFontSize 14
+skinparam UsecaseBackgroundColor #EAF5F4
+skinparam UsecaseBorderColor #548B94
+skinparam StateBackgroundColor #E2F3EE
+skinparam StateBorderColor #558F91
+skinparam ActivityBackgroundColor #E6F2F5
+skinparam ActivityBorderColor #548799
+skinparam ActivityDiamondBackgroundColor #F5EFDA
+skinparam ActivityDiamondBorderColor #A5874C
+|科研人员|
+start
+:选择本人门户并填写材料;
+repeat
+  :提交或补充后重新提交;
+  |平台|
+  if (登录有效且材料齐备？) then (是)
+  else (否)
+    :保存草稿或保留原驳回决定，提示缺项;
+    stop
+  endif
+  if (版本与门户归属允许提交？) then (是)
+    :保存申请编号、材料版本和已提交状态;
+    :申请人可在已提交、验证中或审核中撤回;
+  if (已撤回？) then (是)
+    :记录撤回并终止本次办理;
+    stop
+  endif
+  :进入验证中，校验证据;
+  else (否)
+    :重复请求返回原回执，其他冲突提示进度或申诉;
+    stop
+  endif
+  if (验证通过？) then (是)
+    :进入审核中;
+    |管理员|
+    :核验身份及证明，填写决定与理由;
+    |平台|
+  else (否)
+    :记下验证未通过的原因，拟驳回;
+  endif
+  :检查权限、申请版本、撤回状态及门户归属;
+  if (决定仍有效？) then (是)
+  else (否)
+    :保留已有结果，提示刷新;
+    stop
+  endif
+  if (管理员批准？) then (是)
+    :同次保存已通过、授权、操作记录与通知待办;
+    :保存失败则全部撤销，成功后才发送通知;
+    stop
+  else (否)
+    :同次保存已驳回、理由、操作记录与通知待办;
+    if (保存成功？) then (是)
+      |通知渠道|
+      :发送结果，失败则单独重试通知;
+      |平台|
+    else (否)
+      :保留先前状态，提示重试;
+      stop
+    endif
+  endif
+  |科研人员|
+  :查看驳回原因;
+repeat while (补充材料？) is (是) not (否)
+stop
+@enduml

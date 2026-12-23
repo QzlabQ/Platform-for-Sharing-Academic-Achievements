@@ -1,0 +1,43 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.6}{12}\selectfont,>=Stealth]
+\definecolor{sky}{HTML}{E8F2FB}
+\definecolor{mint}{HTML}{E5F4F0}
+\definecolor{sand}{HTML}{FFF2DD}
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (14,0) {首次查询};
+\path[draw=ink!48,fill=sky,line width=.55pt,rounded corners=1.7mm] (36.0,-5.5) rectangle (56.0,5.5);
+\node[align=center,text=ink,font=\fontsize{9.7}{12}\selectfont] at (46,0) {\bfseries A};
+\path[draw=ink!48,fill=sky,line width=.55pt,rounded corners=1.7mm] (60.0,-5.5) rectangle (80.0,5.5);
+\node[align=center,text=ink,font=\fontsize{9.7}{12}\selectfont] at (70,0) {\bfseries B};
+\path[draw=ink!48,fill=sky,line width=.55pt,rounded corners=1.7mm] (84.0,-5.5) rectangle (104.0,5.5);
+\node[align=center,text=ink,font=\fontsize{9.7}{12}\selectfont] at (94,0) {\bfseries C};
+\path[draw=ink!48,fill=sky,line width=.55pt,rounded corners=1.7mm] (108.0,-5.5) rectangle (128.0,5.5);
+\node[align=center,text=ink,font=\fontsize{9.7}{12}\selectfont] at (118,0) {\bfseries D};
+\path[draw=ink!48,fill=sky,line width=.55pt,rounded corners=1.7mm] (132.0,-5.5) rectangle (152.0,5.5);
+\node[align=center,text=ink,font=\fontsize{9.7}{12}\selectfont] at (142,0) {\bfseries E};
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (14,20) {撤回之后};
+\path[draw=sea!48,fill=mint,line width=.55pt,rounded corners=1.7mm] (36.0,14.5) rectangle (56.0,25.5);
+\node[align=center,text=sea,font=\fontsize{9.7}{12}\selectfont] at (46,20) {\bfseries A};
+\path[draw=warm!48,fill=sand,line width=.55pt,rounded corners=1.7mm] (60.0,14.5) rectangle (80.0,25.5);
+\node[align=center,text=warm,font=\fontsize{9.7}{12}\selectfont] at (70,20) {\bfseries 空位};
+\path[draw=sea!48,fill=mint,line width=.55pt,rounded corners=1.7mm] (84.0,14.5) rectangle (104.0,25.5);
+\node[align=center,text=sea,font=\fontsize{9.7}{12}\selectfont] at (94,20) {\bfseries C};
+\path[draw=sea!48,fill=mint,line width=.55pt,rounded corners=1.7mm] (108.0,14.5) rectangle (128.0,25.5);
+\node[align=center,text=sea,font=\fontsize{9.7}{12}\selectfont] at (118,20) {\bfseries D};
+\path[draw=warm!48,fill=sand,line width=.55pt,rounded corners=1.7mm] (132.0,14.5) rectangle (152.0,25.5);
+\node[align=center,text=warm,font=\fontsize{9.7}{12}\selectfont] at (142,20) {\bfseries 空位};
+\draw[dashed,rulec,line width=.8pt] (82,-7) -- (82,27);
+\draw[dashed,rulec,line width=.8pt] (130,-7) -- (130,27);
+\node[align=center,text=sea,font=\fontsize{8.9}{12}\selectfont] at (58,33) {第一页，剩一项};
+\node[align=center,text=sea,font=\fontsize{8.9}{12}\selectfont] at (106,33) {第二页，仍有两项};
+\node[align=center,text=sea,font=\fontsize{8.9}{12}\selectfont] at (144,33) {无可见项};
+\end{tikzpicture}\end{document}

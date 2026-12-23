@@ -1,0 +1,29 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.6}{12}\selectfont,>=Stealth]
+\definecolor{sky}{HTML}{E8F2FB}
+\definecolor{mint}{HTML}{E5F4F0}
+\definecolor{sand}{HTML}{FFF2DD}
+\draw[sea!75,line width=2.2pt] (15,32) -- (67,32) node[midway,fill=white,text=ink] {2};
+\draw[sea!75,line width=1.1pt] (15,32) -- (41,0) node[midway,fill=white,text=ink] {1};
+\draw[sea!75,line width=1.1pt] (41,0) -- (67,32) node[midway,fill=white,text=ink] {1};
+\node[draw=ink,fill=sky,circle,minimum size=12mm] at (15,32) {S1};
+\node[draw=ink,fill=sky,circle,minimum size=12mm] at (67,32) {S2};
+\node[draw=ink,fill=sky,circle,minimum size=12mm] at (41,0) {S3};
+\path[draw=ink!48,fill=sky,line width=.55pt,rounded corners=1.7mm] (90.5,-5.0) rectangle (147.5,9.0);
+\node[align=center,text=ink,font=\fontsize{9.7}{12}\selectfont] at (119,-0.7999999999999998) {\bfseries 论文 A};
+\node[align=center,text=black,font=\fontsize{8.6}{12}\selectfont] at (119,4.7) {S1、S2、S3 共同署名};
+\path[draw=sea!48,fill=mint,line width=.55pt,rounded corners=1.7mm] (90.5,14.0) rectangle (147.5,28.0);
+\node[align=center,text=sea,font=\fontsize{9.7}{12}\selectfont] at (119,18.2) {\bfseries 论文 B};
+\node[align=center,text=black,font=\fontsize{8.6}{12}\selectfont] at (119,23.7) {S1、S2 再次合作};
+\node[align=center,text=warm,font=\fontsize{9.4}{12}\selectfont] at (119,36) {线上的数字为共同论文数};
+\end{tikzpicture}\end{document}

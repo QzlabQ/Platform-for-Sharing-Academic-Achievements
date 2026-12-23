@@ -1,0 +1,75 @@
+@startuml
+skinparam dpi 180
+skinparam defaultFontName Microsoft YaHei
+skinparam DefaultFontSize 15
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam BackgroundColor White
+skinparam ArrowColor #28546D
+skinparam ArrowFontColor #17374B
+skinparam DefaultFontColor #17374B
+skinparam ClassAttributeIconSize 0
+skinparam ClassBackgroundColor #F3F8FA
+skinparam ClassHeaderBackgroundColor #DAEAEF
+skinparam ClassBorderColor #6495A7
+skinparam ParticipantBackgroundColor #DFEFF3
+skinparam ParticipantBorderColor #477888
+skinparam LifeLineBorderColor #70919C
+skinparam SequenceGroupBackgroundColor #DCF0E9
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceGroupBorderColor #83A7AD
+skinparam SequenceMessageAlign center
+skinparam SequenceArrowThickness 1.4
+skinparam SequenceArrowFontSize 15
+skinparam NoteBackgroundColor #FDF5E2
+skinparam NoteBorderColor #C3AB73
+skinparam NoteFontSize 14
+skinparam UsecaseBackgroundColor #EAF5F4
+skinparam UsecaseBorderColor #548B94
+skinparam StateBackgroundColor #E2F3EE
+skinparam StateBorderColor #558F91
+skinparam ActivityBackgroundColor #E6F2F5
+skinparam ActivityBorderColor #548799
+skinparam ActivityDiamondBackgroundColor #F5EFDA
+skinparam ActivityDiamondBorderColor #A5874C
+hide footbox
+autonumber
+
+actor 访客 as V
+participant 检索页面 as P
+participant 检索服务 as Q
+database 搜索索引 as E
+database 正式库 as D
+V -> P : 选择成果、学者或机构，输入条件
+P -> Q : 提交关键词、筛选条件、排序和页码
+Q -> Q : 校验参数，同类条件取并集，异类条件取交集
+break 条件非法
+Q --> P : 提示修改并返回请求编号
+end
+alt 首次查询或条件已改变
+Q -> E : 精确标识优先，按相关性和稳定次序取候选
+E --> Q : 返回候选编号、版本和顺序
+Q -> Q : 保存有效期五分钟的查询快照
+else 沿用原条件翻页
+Q -> Q : 检查令牌、条件、每页数量与有效期
+end
+break 令牌失效、条件不符或索引故障
+Q --> P : 提示重新查询或暂时不可用
+end
+Q -> D : 在同一次一致读取中核对全部候选和允许展示的资料
+break 无法核对当前公开状态
+D --> Q : 读取失败或超时
+Q --> P : 返回错误及请求编号
+end
+D --> Q : 返回可见编号、当前资料与分组依据
+Q -> Q : 按原位置截取本页，按可见全集重算总数和筛选数量
+Q -> Q : 检查后续位置，标记公开状态变化
+Q --> P : 返回本页、总数、分组计数、翻页提示及快照
+alt 本页有可见项
+P --> V : 展示来源、更新日期和详情入口
+else 本页空且后面仍有可见项
+P --> V : 提示内容变化，允许继续翻页
+else 无匹配结果
+P --> V : 显示空结果并允许放宽条件
+end
+@enduml

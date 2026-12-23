@@ -1,0 +1,89 @@
+@startuml
+skinparam dpi 180
+skinparam defaultFontName Microsoft YaHei
+skinparam DefaultFontSize 15
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam BackgroundColor White
+skinparam ArrowColor #28546D
+skinparam ArrowFontColor #17374B
+skinparam DefaultFontColor #17374B
+skinparam ClassAttributeIconSize 0
+skinparam ClassBackgroundColor #F3F8FA
+skinparam ClassHeaderBackgroundColor #DAEAEF
+skinparam ClassBorderColor #6495A7
+skinparam ParticipantBackgroundColor #DFEFF3
+skinparam ParticipantBorderColor #477888
+skinparam LifeLineBorderColor #70919C
+skinparam SequenceGroupBackgroundColor #DCF0E9
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceGroupBorderColor #83A7AD
+skinparam SequenceMessageAlign center
+skinparam SequenceArrowThickness 1.4
+skinparam SequenceArrowFontSize 15
+skinparam NoteBackgroundColor #FDF5E2
+skinparam NoteBorderColor #C3AB73
+skinparam NoteFontSize 14
+skinparam UsecaseBackgroundColor #EAF5F4
+skinparam UsecaseBorderColor #548B94
+skinparam StateBackgroundColor #E2F3EE
+skinparam StateBorderColor #558F91
+skinparam ActivityBackgroundColor #E6F2F5
+skinparam ActivityBorderColor #548799
+skinparam ActivityDiamondBackgroundColor #F5EFDA
+skinparam ActivityDiamondBorderColor #A5874C
+hide footbox
+autonumber
+
+actor 申请人 as U
+participant 门户服务 as P
+database 正式库 as D
+actor 管理员 as A
+participant 通知服务 as N
+loop 首次提交，或驳回后补充重提
+U -> P : 提交门户编号、材料引用、说明、版本和请求标识
+P -> P : 从会话确定申请人，检查材料和版本
+break 缺项或会话失效
+P --> U : 提示补充或登录，保留草稿
+end
+P -> D : 检查门户管理者、未完成申请和重复请求
+break 重复请求、已有申请或门户已有管理者
+P --> U : 返回原回执、允许查看的进度或申诉入口
+end
+P -> D : 同次保存申请编号、材料版本、已提交状态和通知待办
+break 保存失败或同一门户已有其他申请先提交
+D --> P : 取消本次写入
+P --> U : 返回失败或申请冲突
+end
+P --> U : 返回申请编号，允许独立查询进度
+P -> D : 检查当前状态后进入验证中
+alt 证据校验通过
+P -> D : 按版本转入审核中
+A -> P : 认证后读取申请和获准查看的证明
+A -> P : 提交申请编号、决定、理由和预期版本
+P -> P : 从会话取得审核人，检查权限及理由
+else 校验失败
+P -> P : 生成驳回原因，准备按版本保存
+end
+opt 提交决定前，申请人已在允许的状态发起撤回
+U -> P : 携申请版本撤回
+P -> D : 条件更新为已撤回，保存操作记录和通知
+end
+P -> D : 在同一事务内重查状态、版本与门户归属
+alt 撤回或其他决定已生效
+D --> P : 拒绝旧决定，提示刷新
+else 当前决定有效
+P -> D : 同次保存决定、理由、日志、通知待办，通过时授予门户权限
+alt 写入失败
+D --> P : 整次取消，保留原状态
+else 保存成功
+D --> P : 返回新版本及办理结果
+N -> D : 领取已提交的通知
+N -> U : 只发送申请编号和状态
+N -> D : 记录投递结果，失败单独重试
+end
+end
+U -> P : 凭本人身份查询
+P --> U : 返回当前状态和授权范围内的理由，仅已驳回可补充
+end
+@enduml

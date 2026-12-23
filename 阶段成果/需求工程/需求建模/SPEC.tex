@@ -1,0 +1,480 @@
+\documentclass{scholarflow-report}
+\ReportSetup{project={ScholarFlow},title={核心模块开发规范（SPEC）},cover-title={核心模块开发规范（SPEC）},subtitle={学术成果分享平台\quad 修订版 2.0}}
+\begin{document}
+\MakeReportCover
+\raggedbottom
+\setlength{\tabcolsep}{4pt}
+\linespread{1.19}\selectfont
+\sloppy
+
+
+\ReportSection*{1. 范围与使用条件}
+
+一条论文记录从外部来源进入平台以后，系统先保留原始资料，再生成可用于比对的副本。后续清洗、归并、检索、统计和门户管理都能沿着这条记录查到处理依据。本文约定模块之间交换的内容、异常处理和可验证的预期结果。
+
+\begin{ReportIncident}文中的相似度权重、阈值、重试间隔和性能目标是一期的建议配置。调整配置时保留版本、依据与受影响的用例。计算样例用于检查规则，实际准确率和响应时间需要分别测量。\end{ReportIncident}
+
+\ReportSection*{2. 术语、输入与输出}
+
+{\fontsize{10.4}{14.6}\selectfont\renewcommand{\arraystretch}{1.24}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.77\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue} \bfseries 术语 & \bfseries 说明\\ \endhead
+\rowcolor{faint}原始记录 & 从公开 API、开放数据或人工导入获得、尚未标准化的 JSON/CSV 记录\\
+规范记录 & 经过数据项映射、类型校验和标准化后的内部记录\\
+\rowcolor{faint}候选匹配 & 算法认为可能属于同一成果/作者/机构、等待管理员确认的关系\\
+确定匹配 & 管理员确认并留下证据和操作记录的实体关系\\
+\rowcolor{faint}低置信度 & 证据不足时保留独立记录，达到复核条件或发生冲突时交人工判断。分数表示相似程度\\
+处理批次 & 一个采集任务产生的可追踪输入、输出、错误和统计集合\\
+\end{longtable}}
+
+\Needspace{5\baselineskip}\subsection*{2.1 统一记录元数据}
+
+来源导入的成果、作者和机构须关联以下来源信息：
+
+{\fontsize{10.4}{14.6}\selectfont\renewcommand{\arraystretch}{1.24}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.27\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.17\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.56\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue} \bfseries 数据项 & \bfseries 类型 & \bfseries 约束\\ \endhead
+\rowcolor{faint}source\_\allowbreak{}name & string & 必填。来自登记的数据源名称\\
+source\_\allowbreak{}url & string & 必填。来源记录或 API 文档地址\\
+\rowcolor{faint}source\_\allowbreak{}record\_\allowbreak{}id & string & 推荐。来源侧稳定标识符\\
+collected\_\allowbreak{}at & datetime & 必填。UTC ISO-8601\\
+\rowcolor{faint}license\_\allowbreak{}note & string & 必填。许可或条款核验摘要\\
+review\_\allowbreak{}status & enum & pending、reviewed、rejected\\
+\rowcolor{faint}visibility & enum & public、private，未公开来源及敏感信息默认为 private\\
+quality\_\allowbreak{}flags & array & 质量问题代码集合，不覆盖原始值\\
+\rowcolor{faint}batch\_\allowbreak{}id & string & 必填。关联采集任务批次\\
+\end{longtable}}
+
+原始数据项只读保存，标准化数据项另存。任何清洗、合并、人工修改都必须写入操作日志，包含对象 ID、动作、操作者、时间、前值、后值和原因。
+
+新输入的规范记录默认 pending。管理员可逐条审核或批量批准来源已核验、无冲突的规范记录，批量决定必须保留对象清单和版本。涉及合并候选或个人隐私时，管理员仍需逐项核验。拒绝记录保存为 rejected，不进入公开检索。只有审核通过且公开的数据项参与访客检索、分页计数和聚合。
+
+\ReportSection*{3. 模块与接口契约}
+
+{\fontsize{10.4}{14.6}\selectfont\renewcommand{\arraystretch}{1.24}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.21\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.24\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.32\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue} \bfseries 模块 & \bfseries 输入 & \bfseries 输出 & \bfseries 失败处理\\ \endhead
+\rowcolor{faint}Collector & 数据源配置、范围、读取位置 & 原始记录流、读取位置、批次统计 & 记录 HTTP/限频/解析错误，按策略重试\\
+Normalizer & 原始记录 & 规范记录、质量标记 & 单条失败进入错误记录集合，不阻断同批有效记录\\
+\rowcolor{faint}Matcher & 规范成果/作者/机构 & 候选、分数、决策、解释 & 达到复核条件的候选进入人工队列\\
+Indexer & 已审核规范记录 & 索引文档、索引版本 & 写入失败保留待同步状态并可重放\\
+\rowcolor{faint}SearchService & 查询词、过滤器、分页、排序 & 结果、聚合、来源和更新时间 & 参数错误指出具体的错误参数。超时返回请求编号\\
+Aggregator & 时间范围、维度、过滤器 & 统计结果、计算规则、样本量、更新时间 & 空数据返回空集和原因，不生成零值结论\\
+\rowcolor{faint}AuditService & 对象、动作、前后值、原因 & 操作日志 ID & 操作记录失败视为任务失败，不静默忽略\\
+\end{longtable}}
+
+\Needspace{5\baselineskip}\subsection*{3.1 通用接口约定}
+
+所有接口携带 request\_\allowbreak{}id 和 schema\_\allowbreak{}version。数据处理接口另外携带 task\_\allowbreak{}id、batch\_\allowbreak{}id，交互式搜索无需附加批次编号。
+
+来源记录幂等键为 source\_\allowbreak{}name + source\_\allowbreak{}record\_\allowbreak{}id，跨批次不产生新实体。收到同一内容时沿用已有版本，有真实变化才产生新版本。缺少来源 ID 时使用规范后的原始载荷 SHA-256 作为输入重放键，不能据此判断不同载荷是同一成果。
+
+管道摘要包含 status、processed\_\allowbreak{}count、warning\_\allowbreak{}count、error\_\allowbreak{}count。各模块使用自己的输出类型，失败响应包含 code、message、request\_\allowbreak{}id。
+
+时间统一使用 UTC 存储和 ISO-8601 传输。前端按用户时区展示。
+
+结构化错误码至少包括：INVALID\_\allowbreak{}INPUT、SOURCE\_\allowbreak{}RATE\_\allowbreak{}LIMITED、SOURCE\_\allowbreak{}UNAVAILABLE、SOURCE\_\allowbreak{}NOT\_\allowbreak{}APPROVED、SCHEMA\_\allowbreak{}INVALID、INDEX\_\allowbreak{}SYNC\_\allowbreak{}FAILED、AUDIT\_\allowbreak{}WRITE\_\allowbreak{}FAILED、SERVICE\_\allowbreak{}UNAVAILABLE、CONFLICT、FORBIDDEN。LOW\_\allowbreak{}CONFIDENCE 是候选质量标记，不将待复核记录计入技术失败。
+
+\Needspace{5\baselineskip}\subsection*{3.2 最小内部数据类型}
+
+NormalizedRecord：record\_\allowbreak{}id、type、title、可空 year、identifiers[]、authors[]、institutions[]、domains[]、上述来源元数据、record\_\allowbreak{}version。
+
+ProcessingResult：status=accepted/rejected/duplicate/held、可空 normalized\_\allowbreak{}record、warnings[]、errors[]、raw\_\allowbreak{}record\_\allowbreak{}ref、rule\_\allowbreak{}version。
+
+MatchCandidate：candidate\_\allowbreak{}id、左右对象 ID、entity\_\allowbreak{}type、feature\_\allowbreak{}scores、score、evidence\_\allowbreak{}level、decision=pending/accepted/rejected、algorithm\_\allowbreak{}version、证据引用。
+
+SearchRequest：q、entity\_\allowbreak{}type=achievement/scholar/institution（默认 achievement）、filters、sort（默认 relevance）、page（默认 1）、page\_\allowbreak{}size（默认 20）、可空 snapshot\_\allowbreak{}token。
+
+SearchResponse：request\_\allowbreak{}id、items[]、total、page、page\_\allowbreak{}size、has\_\allowbreak{}next、facets、snapshot\_\allowbreak{}token、index\_\allowbreak{}version、visibility\_\allowbreak{}changed（布尔值）、updated\_\allowbreak{}at。
+
+TaskSummary：task\_\allowbreak{}id、六态 state、retry\_\allowbreak{}count、计数摘要、可空 last\_\allowbreak{}error、持久化读取位置、创建/开始/结束时间和配置版本。
+
+数据处理结果中，held 表示类型待核实，单独计入暂存数量。批次总量等于接收、拒绝、重复和暂存之和，质量警告另计。
+
+\ReportSection*{4. 数据清洗规范（MOD-01）}
+
+\Needspace{5\baselineskip}\subsection*{4.1 处理顺序}
+
+对每条原始记录按以下顺序处理，步骤编号写入 processing\_\allowbreak{}log：
+
+1. 解析 JSON/CSV，并检查编码、必填数据项和来源元数据。
+
+2. 映射来源数据项到统一数据项，保留原始数据项快照。
+
+3. 显示数据项采用 Unicode NFC、去首尾空白。比较数据项单独采用 NFKC、空白压缩和 casefold，保留重音，姓名与技术名词保留原始拼写供复核。
+
+4. 标准化 DOI、URL、作者姓名、机构名称、日期和成果类型。
+
+5. 校验数据项长度、枚举值、日期范围和标识符格式。
+
+6. 生成 quality\_\allowbreak{}flags，不因非关键数据项缺失丢弃整条记录。
+
+7. 进入成果/作者/机构匹配和索引准备队列。
+
+\Needspace{5\baselineskip}\subsection*{4.2 数据项规则}
+
+{\fontsize{10.4}{14.6}\selectfont\renewcommand{\arraystretch}{1.24}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.19\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.48\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.33\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue} \bfseries 数据项 & \bfseries 规则 & \bfseries 失败结果\\ \endhead
+\rowcolor{faint}标题 & 去首尾空白，保留原文。比较副本保留技术符号。长度 1至500，不静默截断 & 缺失或超长记录级拒绝，保留原始值\\
+DOI & 去首尾空白。去前缀 doi:、http(s)://doi.org/ 或 http(s)://dx.doi.org/。casefold。正则校验 \textasciicircum{}10\textbackslash{}.[0-9]\{4,9\}/\textbackslash{}S+\$ & 缺失允许。格式错误设规范 DOI 为 null，标记 INVALID\_\allowbreak{}DOI，保留原值\\
+\rowcolor{faint}URL & HTTP/HTTPS 且具备主机名，保留 query 和原始 URL，比较副本可去片段 & 来源 URL 不合法则拒绝。辅助 URL 不合法则标记 INVALID\_\allowbreak{}URL\\
+作者姓名 & 保留显示名、顺序、重音、连字符。比较副本统一空白和大小写 & 缺失标记 MISSING\_\allowbreak{}AUTHOR，不推断匿名作者身份\\
+\rowcolor{faint}机构名称 & 应用机构别名表，保留原名和规范名 & 规范名也无法匹配时标记 UNMAPPED\_\allowbreak{}INSTITUTION\\
+年份 & 四位数字，范围 1800至采集时 UTC 年份+1 & 缺失/越界置 null，并标记 MISSING\_\allowbreak{}YEAR/INVALID\_\allowbreak{}YEAR\\
+\rowcolor{faint}成果类型 & 仅允许 paper、patent、project、award & 未知值进入人工复核\\
+领域 & 一级领域 + 零个或多个二级标签。保存来源和置信度 & 冲突标记 DOMAIN\_\allowbreak{}CONFLICT\\
+\end{longtable}}
+
+\Needspace{5\baselineskip}\subsection*{4.3 质量决策}
+
+缺少标题、来源或批次 ID：记录级拒绝，错误码 SCHEMA\_\allowbreak{}INVALID。
+
+未知成果类型：以 held 保留在暂存复核区，未纠正前禁止进入正式成果集合及公开统计。
+
+DOI、年份、机构等非关键数据项异常：记录保留，写入质量标记。无效值不参与候选计算。
+
+原始记录重复出现：不重复入库，批次统计增加 duplicate\_\allowbreak{}input\_\allowbreak{}count。
+
+任何清洗规则不得静默覆盖原始值。规范值变化必须可由日志重建。
+
+\Needspace{5\baselineskip}\subsection*{4.4 验收标准}
+
+同一 DOI 的大小写、前缀和 URL 写法生成相同规范 DOI。
+
+同一来源记录重放两次只产生一条正式记录。
+
+缺失非关键数据项的记录可入库但带质量标记，缺失标题或来源的记录可定位到错误集合。
+
+每条正式记录可反查原始记录、处理批次、处理步骤和错误/警告。
+
+\ReportSection*{5. 去重与消歧规范（MOD-02）}
+
+\Needspace{5\baselineskip}\subsection*{5.1 成果去重优先级}
+
+先按来源记录幂等键排除重复输入，再按以下顺序产生实体去重候选。相同来源记录重放不属于跨实体合并：
+
+1. 相同有效规范 DOI：生成同一论文的强标识符候选。
+
+2. 同一数据源的稳定实体编号：生成强标识符候选，不跨来源比较裸 ID。
+
+3. 专利按国家或地区与申请号判断同一申请，再按文献种类码和公告号区分公开与授权文本。项目的资助机构与批准号相同，或奖项的颁奖机构、年度与编号均相同，均可列为强标识符候选。奖项没有编号时使用名称、年度、等级和获奖者计算候选，禁止仅凭奖项名合并。
+
+4. 无稳定标识符时计算复合匹配分，进入候选匹配流程。
+
+标识符键采用 \{type\}:\{namespace\}:\{normalized\_\allowbreak{}identifier\}，不同类型或命名空间不碰撞。同类型中存在不同有效 DOI/ORCID 等互斥标识符时，不允许高相似度覆盖冲突，转交管理员核实。强标识符候选和高分候选均需人工确认后才能合并正式实体，遵守 SRS NFR-02。
+
+候选召回只在同成果类型内运行，优先查有效标识符。无标识符时按比较标题的字符二元组倒排召回，再以年份差不超过 1（缺失年份不过滤）筛选。标题相似度取前 50 个候选，ID 升序破同分。作者候选按规范名召回，机构候选按审核过的别名表及国家/地区召回。复核不确定时保留独立记录。
+
+\Needspace{5\baselineskip}\subsection*{5.2 无标识符成果匹配分}
+
+对规范后的候选记录计算：
+
+\begin{ReportContext}\sffamily score = 0.45 * title\_\allowbreak{}sim + 0.20 * year\_\allowbreak{}sim + 0.20 * author\_\allowbreak{}sim + 0.10 * venue\_\allowbreak{}or\_\allowbreak{}org\_\allowbreak{}sim + 0.05 * source\_\allowbreak{}agreement\end{ReportContext}
+
+其中：
+
+title\_\allowbreak{}sim：规范标题字符二元组 Jaccard 与 1 - Levenshtein(a,b)/max(len(a),len(b)) 的平均值，适用于中英文。单字符按单字符集合处理，C++、C\# 的符号保留。
+
+year\_\allowbreak{}sim：同年为 1，相差 1 年为 0.5，相差超过 1 年为 0。
+
+author\_\allowbreak{}sim：作者规范名集合的 Jaccard 值。
+
+venue\_\allowbreak{}or\_\allowbreak{}org\_\allowbreak{}sim：审核后的期刊/会议或机构 ID 相同为 1，否则使用规范文本的归一化编辑相似度。
+
+source\_\allowbreak{}agreement：来源名称不同且标题、年份、作者集合均一致时为 1，否则为 0。它只作启发式证据，不表示来源确实独立。
+
+任一特征缺失时该项为 0，不对剩余权重重新归一化。两个空集合不计为相同。所有分数范围为 [0,1]，阈值判断使用未舍入分数，界面显示四位小数。
+
+决策阈值：
+
+{\fontsize{10.4}{14.6}\selectfont\renewcommand{\arraystretch}{1.24}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.38\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue} \bfseries 分数 & \bfseries 决策 & \bfseries 处理\\ \endhead
+\rowcolor{faint}score >= 0.90 且无冲突标识符 & 高置信度候选 & 推荐合并，管理员确认后合并，保留来源集合\\
+0.75 <= score < 0.90 & 待人工复核 & 生成候选关系、分数和特征解释\\
+\rowcolor{faint}score < 0.75 & 保持独立 & 不合并。可在后续批次重新计算\\
+\end{longtable}}
+
+\Needspace{5\baselineskip}\subsection*{5.3 作者消歧}
+
+作者候选分数为：
+
+\begin{ReportContext}\sffamily author\_\allowbreak{}score = 0.35 * name\_\allowbreak{}sim + 0.25 * institution\_\allowbreak{}sim + 0.20 * orcid\_\allowbreak{}match + 0.10 * coauthor\_\allowbreak{}overlap + 0.10 * topic\_\allowbreak{}overlap\end{ReportContext}
+
+ORCID 格式和校验位均有效时参与比较。一致为强证据候选，冲突禁止合并并转人工核实。ORCID 公开记录不能自动通过门户认领。
+
+author\_\allowbreak{}score >= 0.92 且无冲突标识符：高置信度候选，仍须人工确认。
+
+0.70 <= author\_\allowbreak{}score < 0.92：人工复核。
+
+低于 0.70：保持独立。
+
+同名不同机构不得仅凭姓名合并。机构别名须先经过机构规范化。
+
+name\_\allowbreak{}sim 使用归一化编辑相似度。institution\_\allowbreak{}sim 使用审核机构 ID 集合 Jaccard。orcid\_\allowbreak{}match 为双方有效 ORCID 相同的 0/1 指示。共同作者和主题使用已审核 ID 集合 Jaccard，缺失特征为 0，冲突规则优先于加权分数。同名不同机构可以是作者迁移等情形，系统保持候选而不武断判定不同人。
+
+\Needspace{5\baselineskip}\subsection*{5.4 机构消歧}
+
+优先使用来源稳定 ID，其次使用机构规范名和国家/地区上下文。已审核别名表可生成规范数据项，未审核映射、名称相似或层级/地区冲突进入人工队列。合并时保留原名、别名和来源。院系与学校用上下级关系表示，不合并成同一机构。
+
+\Needspace{5\baselineskip}\subsection*{5.5 合并与回滚}
+
+合并产生 merge\_\allowbreak{}event\_\allowbreak{}id，记录主记录、从记录、数据项来源和算法版本。
+
+同源新版本只生成更新候选。同一内容在多个来源之间存在差异时，系统按登记的优先顺序推荐采用值。人工已确认数据项优先保留。机构归属优先机构官方页，论文书目优先原出版登记，专利状态优先主管机关。优先级只产生建议，冲突值和来源全部保存，由管理员决定。
+
+人工驳回候选后，将候选标记为 rejected，在同一算法版本和输入不变时不重复提示。
+
+任何合并可由管理员回滚。回滚恢复合并前快照并写入操作日志。
+
+\Needspace{5\baselineskip}\subsection*{5.6 验收标准}
+
+同一来源重放不产生重复记录。跨来源强标识符匹配在人工确认后只保留一个公开成果 ID。
+
+作者 ORCID 冲突不会自动合并。
+
+达到候选阈值的成果及作者进入人工队列，高分也不自动覆盖正式实体。展示分数、缺失数据项、冲突、特征和来源。
+
+合并、驳回和回滚均可追踪，原始记录不丢失。
+
+\ReportSection*{6. 检索与排序规范（MOD-03）}
+
+\Needspace{5\baselineskip}\subsection*{6.1 索引数据项}
+
+索引文档至少包含：achievement\_\allowbreak{}id、type、title、title\_\allowbreak{}normalized、authors、institutions、domains、year、identifiers、source\_\allowbreak{}name、source\_\allowbreak{}url、collected\_\allowbreak{}at、updated\_\allowbreak{}at、review\_\allowbreak{}status、quality\_\allowbreak{}flags、visibility。
+
+只将 review\_\allowbreak{}status=reviewed 且 visibility=public 的允许数据项放入访客公开索引。待复核和隐藏记录不参与公开总数、分面统计、自动补全或关系网络。管理员查询它们时仍须校验治理权限。学者、机构对象使用独立文档类型，保留其允许公开的 ID、名称、领域、已审核关联成果和来源，分页总数按当前 entity\_\allowbreak{}type 计。
+
+\Needspace{5\baselineskip}\subsection*{6.2 查询处理}
+
+1. 校验分页参数：page >= 1，1 <= page\_\allowbreak{}size <= 100。非法参数返回 INVALID\_\allowbreak{}INPUT。
+
+2. 对关键词做 Unicode NFC、空白压缩和大小写无关处理。空关键词允许仅按过滤器查询。
+
+3. 过滤器支持 type、year\_\allowbreak{}from、year\_\allowbreak{}to、domain\_\allowbreak{}id、institution\_\allowbreak{}id、author\_\allowbreak{}id，多个过滤器采用 AND，同一数据项多值采用 OR。
+
+4. 校验成果类型白名单、年份范围和 year\_\allowbreak{}from <= year\_\allowbreak{}to，不认识的数据项拒绝，不能静默忽略。组合过滤无法满足时返回空集合。
+
+5. 结果默认按“标识符精确命中优先、相关性降序、年份降序（null 最后）、比较标题/名称升序、对象 ID 升序”排序。
+
+6. 返回结果必须包含来源、更新时间、当前对象类型和质量或审核摘要。
+
+\Needspace{5\baselineskip}\subsection*{6.3 排序公式}
+
+\begin{ReportContext}\sffamily rank = 0.50 * text\_\allowbreak{}score + 0.20 * identifier\_\allowbreak{}score + 0.15 * entity\_\allowbreak{}score + 0.10 * recency\_\allowbreak{}score + 0.05 * quality\_\allowbreak{}score\end{ReportContext}
+
+text\_\allowbreak{}score：成果标题 3.0、作者 2.0、机构 1.5、领域 1.0 的数据项加权 BM25 分数 b，经 b/(1+b) 归一化。空关键词时为 0。学者/机构的名称权重 3.0，领域 1.0，其余缺失项为 0。
+
+identifier\_\allowbreak{}score：对应类型的标识精确匹配为 1，否则为 0。
+
+entity\_\allowbreak{}score：至少提供作者/机构 ID 过滤器且命中为 1，未提供为 0，不做未定义的部分 ID 匹配。
+
+recency\_\allowbreak{}score：有效年份使用 max(0, 1 - 0.1 * max(0, current\_\allowbreak{}year-year-1))，缺失年份为 0，允许的下一年度成果为 1。学者/机构取允许公开的最新成果年份。
+
+quality\_\allowbreak{}score：已审核且无关键质量标记为 1。有警告为 0.6。待复核记录排除在公开排序之外。
+
+查询成果时以 DOI、专利号、项目批准号或获奖编号判断标识命中。精确标识符匹配作为独立的第一排序键，不依赖加权公式保证优先。学者使用 ORCID、机构使用官方来源 ID 作为精确键。排序权重、索引版本和配置版本需记录。查询日志遵循最小化原则，不记录认证材料。
+
+\Needspace{5\baselineskip}\subsection*{6.4 分页、聚合与异常}
+
+默认 page\_\allowbreak{}size=20，最大 100。返回 total、page、page\_\allowbreak{}size、has\_\allowbreak{}next。
+
+第一次查询建立 5 分钟有效的索引快照并返回 snapshot\_\allowbreak{}token。继续翻页携带同一 token 和查询条件，在同一快照上读取。条件变化须建立新快照，过期或篡改返回 CONFLICT 并要求重启查询，仅靠稳定排序不能保证跨索引更新的分页一致性。
+
+聚合支持成果类型、机构、领域和年度。聚合结果附 sample\_\allowbreak{}count、时间范围、过滤条件和 updated\_\allowbreak{}at。
+
+无结果返回空数组和建议调整条件，不返回虚构推荐。
+
+索引写入失败属于 INDEX\_\allowbreak{}SYNC\_\allowbreak{}FAILED。检索服务不可用返回 SERVICE\_\allowbreak{}UNAVAILABLE。记录修改公开范围或撤销审核时，查询返回前按当前正式数据重新校验权限，立即排除旧快照中的已隐藏对象。此时允许页面少于 page\_\allowbreak{}size，返回 visibility\_\allowbreak{}changed=true 并重新计算公开总数/分面。公开范围不确定时关闭该页响应，禁止靠最终索引同步保护隐私。
+
+\Needspace{5\baselineskip}\subsection*{6.5 可见范围与页码}
+
+查询快照绑定对象类型、条件、排序、每页数量及候选顺序。排序支持 relevance 与 year\_\allowbreak{}desc，后者把年份提前到相关性之前，两者均保留精确标识优先和编号末位排序。每次查询采用同一次数据库一致读取，核实全部候选的当前公开状态和可展示版本，按最新允许展示的内容核对筛选条件，按候选原位截取本页，移除已隐藏项后保留空位。总数与分组基于全部仍可见的匹配项，has\_\allowbreak{}next 取决于原页末尾之后是否还有可见项。visibility\_\allowbreak{}changed 表示相对于初始可见集合发生了公开范围变化。新发布内容通过新查询进入结果。
+
+\begin{ReportDecision}例如原顺序为 A、B、C、D、E，每页两条。撤回 B、E 后，第一页只返回 A，总数为 3，下一页仍有 C、D。第二页结束后 has\_\allowbreak{}next 为假。若核对失败，返回 SERVICE\_\allowbreak{}UNAVAILABLE 和请求编号。\end{ReportDecision}
+
+\Needspace{5\baselineskip}\subsection*{6.6 验收标准}
+
+关键词 + 类型 + 年份 + 领域 + 机构组合过滤结果满足 AND/OR 规则。
+
+DOI 精确查询排在普通标题模糊匹配之前。
+
+同一快照内且权限未改变时，按页浏览的结果顺序稳定，每个候选只出现一次。
+
+每条公开结果显示来源和更新时间。待复核记录不会混入访客公开结果。
+
+\ReportSection*{7. 统计与 P1 分析规范（MOD-04）}
+
+\Needspace{5\baselineskip}\subsection*{7.1 基础统计}
+
+统计查询必须声明 metric、dimensions、time\_\allowbreak{}range、过滤条件、本次读取的数据版本和数据更新时间。只统计已审核公开记录。成果数按合并后的 achievement\_\allowbreak{}id 去重。同一成果同一作者或机构只计一次，多个机构各自可计 1，分组之和可能大于成果总数，界面必须注明。
+
+领域统计默认使用主领域，辅助标签只有用户明确选择标签计算规则时才计入，缺失年份放入“未知年份”，年份过滤时排除。无数据返回 sample\_\allowbreak{}count=0 和空序列，图表说明资料缺失情况。已明确覆盖的年度无成果可以标 0，缺少年度覆盖证据的年份使用 null。
+
+统计科研人员时，只计算在筛选结果中至少有一项公开成果、且署名已经核实的可公开学者，按学者编号去重。机构分类排名先限定时间和成果类型，再按各机构的不同成果数从多到少排列。同数并列，名称和编号只决定显示次序。例如三家机构分别有 5、5、3 篇论文，名次为 1、1、3。机构待核实的成果只计入全站总数，另列待核实数量。
+
+\Needspace{5\baselineskip}\subsection*{7.2 合作网络与备选方案}
+
+一期优先演示合作网络，热点分析保留为备选。
+
+合作关系网络：节点为人工已确认的学者 ID，边为公开论文中的共同署名关系。每篇论文中不同作者的无向两两组合各加 1，跨来源论文不得重复，禁止自环。同名未消歧记录不合并节点，边权为共同论文数。节点默认最多 100、边最小权重 1，过滤及截断须显示 truncated 和计算规则。同权重按作者 ID 排序。
+
+领域热点时序：按年度和领域统计去重成果数，至少提供近 5 年趋势。样本少于 5 条的领域标记为低样本，不进行排名结论。
+
+输出必须包括数据范围、过滤条件、节点/趋势计算规则、样本量和更新时间。分析服务不得使用联系方式、内部评价或敏感情绪内容。
+
+\ReportSection*{8. 采集任务、重试与幂等（MOD-05）}
+
+\Needspace{5\baselineskip}\subsection*{8.1 状态和转移}
+
+合法状态为：待执行、运行中、成功、失败、重试、已停止。只有管理员或调度器能触发状态转移。终态“成功”和“已停止”不可直接回到运行中，需要重新运行时创建新任务，并保留原任务编号以供追查。
+
+状态转移表与现有采集状态图一致：
+
+{\fontsize{10.4}{14.6}\selectfont\renewcommand{\arraystretch}{1.24}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.24\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.53\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue} \bfseries 原状态 & \bfseries 事件/守卫 & \bfseries 新状态\\ \endhead
+\rowcolor{faint}待执行 & 调度器获得唯一执行租约 & 运行中\\
+运行中 & 数据与来源日志完成持久化、索引同步完成 & 成功\\
+\rowcolor{faint}运行中 & 批次异常或关键操作记录失败 & 失败\\
+失败 & 可重试且 retry\_\allowbreak{}count < 3 & 重试\\
+\rowcolor{faint}重试 & 等待结束且获得执行租约 & 运行中\\
+待执行/运行中/失败/重试 & 管理员停止，或失败后无法恢复、重试次数用尽 & 已停止\\
+\end{longtable}}
+
+成功表示技术处理完成，不表示每条输入已审核或采集数据没有问题。摘要必须分别列出接收、拒绝、输入重放、暂存、待复核和索引同步数量。单条校验错误写入错误集合后继续批次。若来源整体格式发生变化，任务应当停止并记录受影响的批次。
+
+\Needspace{5\baselineskip}\subsection*{8.2 重试策略}
+
+首次执行不计重试，retry\_\allowbreak{}count=0。网络错误、HTTP 429/5xx、临时索引不可用：退避 30s, 60s, 120s，最多 3 次重试，总执行次数最多 4 次。429 有合法 Retry-After 时取其等待值与退避值的较大者。单一来源默认并发 1、最多每秒 1 请求，来源规定更严格时按更严格值。
+
+认证失败、许可拒绝、数据项结构不兼容：不自动重试，登记失败后转为已停止，保留原因供管理员处理。
+
+每次重试记录开始/结束时间、错误码、批次读取位置和重试次数。
+
+达到上限仍失败时进入“已停止”，不得无限循环。
+
+\Needspace{5\baselineskip}\subsection*{8.3 重复输入与故障恢复}
+
+管理员提交任务后先得到任务编号。后台取得有时限的执行权，每批保存前再检查执行编号和期限。如果旧进程超时后恢复，数据库拒绝它提交的旧结果。发起停止请求时允许当前写入结束，待执行、失败和等待重试的任务可以立即停止。重复发起同一请求返回原结果，使用过期版本的其他请求返回 CONFLICT。
+
+后台先保存原件，再把本批分类结果、来源引用、版本变化、操作记录、待同步事项和下一次读取位置放入同一次数据库事务。原件保存失败或事务中任一写入失败时，本批进度保持原值。没有被成功批次引用的原件进入核查清单，恢复处理时可以按来源与内容指纹复用。
+
+\begin{ReportIncident}已经提交的数据遇到索引写入失败时，保留 index\_\allowbreak{}sync\_\allowbreak{}pending 和本批新位置，恢复时只补做待办，按对象类型、编号、版本和动作识别重复投递。删除索引时保留已经生效的版本，迟到的旧写入无法恢复已撤回的条目。所有需要执行的同步都成功后才把任务标为成功。通知失败单独计数。\end{ReportIncident}
+
+\begin{ReportDecision}同源同编号同内容再次到达时只更新最近发现时间和批次明细。同编号的新内容保留为候选版本，复核通过后生成更新记录。每个版本都能关联贡献来源和办理记录，回退也产生新的版本号。\end{ReportDecision}
+
+\Needspace{5\baselineskip}\subsection*{8.4 提议的性能验收条件}
+
+演示环境固定为不少于 4 核 CPU、8 GB RAM，加载至少 10,000 条去标识化公开或明确标注模拟来源的成果。预热后模拟 10 位用户同时访问，分别执行 200 次带筛选条件的查询和 200 次基础统计。建议对两组耗时各自从小到大排序，第 190 个结果分别应在 2 秒和 3 秒内返回。另用内容不变的样本逐页检查，确保正式编号没有遗漏或重复。记录环境、数据版本、查询集和实际测量结果。以上目标尚待实测。
+
+\clearpage
+
+\ReportSection*{9. 门户认领与成果维护（MOD-06）}
+
+\Needspace{5\baselineskip}\subsection*{9.1 提交、审核与撤回}
+
+提交时提供 portal\_\allowbreak{}id、材料引用 evidence\_\allowbreak{}refs、说明 statement、请求去重标识 idempotency\_\allowbreak{}key。补充重提时还需 application\_\allowbreak{}id 和 expected\_\allowbreak{}version。门户决定目标学者，系统从登录会话取得申请人。材料至少提供 ORCID 或可核验的机构个人主页等一项有效证据。首次提交缺项时保留草稿，重提失败时保留驳回记录和补充草稿。相同请求重复到达时返回原申请编号。
+
+系统在同一次写入中检查门户归属并登记申请。同一门户同时最多有一份已提交、验证中或审核中的申请。本人可查询进度，其他人得到冲突提示，已有管理者时可进入申诉。提交成功后返回编号和版本。已提交的申请如发现缺项可退回草稿，材料齐全后进入验证中。证据校验失败时转为已驳回，记录原因并允许补交。通过校验的申请进入审核中，由管理员核实证据。
+
+审核输入包括 application\_\allowbreak{}id、decision、reason、expected\_\allowbreak{}version。服务根据会话核实审核人的身份与权限。申请人撤回时同样提供编号和版本。批准仅允许从审核中发起，已提交、验证中和审核中的申请均可撤回，草稿可以直接放弃并记为已撤回。写入时对申请、门户及账号再次检查，保证一人最多管理一个本人门户、一个门户至多有一位管理者。只有最先提交的有效决定生效，后续过期请求返回 CONFLICT。
+
+申请状态、理由、操作记录、站内消息与通知待办一起保存，通过时还需写入门户管理权。任何一步出错时全部撤销。驳回后保留原因，重提产生新材料版本并重新进入已提交。已通过与已撤回为终态。查看详情只读，补充和撤回使用独立操作。
+
+\Needspace{5\baselineskip}\subsection*{9.2 展示范围与归属}
+
+参与记录按一项成果中的一处署名建立，保留原名和顺序。多项职责可共同保存在 roles 中。多人共有一种职责时为每人保留各自的记录，候选身份可以有多个，已确认学者最多一名。认领通过仅开通门户维护权限。署名有争议时提交纠错。
+
+同一门户和同一成果只有一条有效展示项，门户列表从这些展示项读取。隐藏展示项只作用于当前门户。整项成果撤回公开时，检索、统计、自动补全、合作网络及所有门户立即按最新公开范围处理。所有修改均核对管理权与预期版本。
+
+\ReportSection*{10. 纠错与通知（MOD-07）}
+
+提交纠错时，系统记录目标编号、当前版本、问题类别、证据来源、说明、请求编号和登录身份或访客凭据。管理员处理前重新核对目标版本，若内容已更新则返回 CONFLICT，查看变动后再处理。访客可举报公开信息错误，不能修改实体。登录用户可以查看自己提交的申诉，管理员负责处理。采用“已提交\(\rightarrow\)处理中\(\rightarrow\)已采纳/已驳回”，这组状态只描述纠错的办理进度。采纳后保存新版本并记录办理过程，驳回必须有原因。重复提交按幂等键处理。
+
+审核、认领、纠错和任务状态事件先写入站内通知，再由通知服务分发。通知失败不撤销成功的业务决定。通知幂等键为事件 ID+接收者 ID+渠道，采用最多 3 次退避重试，耗尽保留失败状态供管理员重发。通知只包含对应业务编号与状态，验证材料不写入通知正文。日志保存每次尝试和结果，未登录访客只收到匿名回执编号，不向其暴露受保护处理细节。
+
+\ReportSection*{11. 操作记录、可观测性和安全}
+
+每个任务、清洗批次、匹配决策、索引同步和人工审核生成可查询日志。
+
+操作记录按适用范围保存以下内容，批次编号与算法版本仅在相关操作中填写，包括 request\_\allowbreak{}id、batch\_\allowbreak{}id、object\_\allowbreak{}id、action、operator、created\_\allowbreak{}at、before、after、reason、algorithm\_\allowbreak{}version。
+
+日志不得记录密码、访问令牌、完整身份证件或非必要联系方式。验证材料采用受控存储引用。
+
+指标至少包括任务成功率、记录处理量、错误率、重复率、低置信度率、索引延迟、查询耗时和通知失败数。
+
+触发阈值：任务错误率 > 10\%、索引延迟 > 15 分钟、连续 3 次任务失败时生成管理员告警。
+
+\ReportSection*{12. 测试与验收场景}
+
+{\fontsize{10.4}{14.6}\selectfont\renewcommand{\arraystretch}{1.24}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.14\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.51\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue} \bfseries 编号 & \bfseries 场景 & \bfseries 期望结果\\ \endhead
+\rowcolor{faint}T-01 & 重放同一来源记录 & 正式成果不重复，批次统计记录重复输入\\
+T-02 & DOI 前缀、大小写和 URL 写法不同 & 生成同一规范 DOI 与强标识符候选。人工确认后合并\\
+\rowcolor{faint}T-03 & 缺少标题或来源 & 记录拒绝并进入错误集合，错误可定位\\
+T-04 & 作者 ORCID 冲突 & 不自动合并，进入人工复核\\
+\rowcolor{faint}T-05 & 成果匹配分 0.80 & 进入人工队列，显示分数和特征解释\\
+T-06 & 匹配分 0.94 且无冲突 & 高置信度候选仍待人工确认。批准后保留来源和合并日志\\
+\rowcolor{faint}T-07 & 关键词 + 多个过滤器 & 返回符合 AND/OR 规则的稳定分页结果\\
+T-08 & DOI 精确匹配和标题模糊匹配同时命中 & DOI 记录优先\\
+\rowcolor{faint}T-09 & 任务收到 HTTP 429 & 进入重试，按退避策略执行，记录次数\\
+T-10 & 首次执行及 3 次重试均失败 & 第 4 次失败后进入已停止，重试计数为 3，通知管理员\\
+\rowcolor{faint}T-11 & 索引写入失败 & 保留待同步状态，可重放并产生操作记录\\
+T-12 & P1 分析样本不足 & 返回低样本标记，不生成误导性排名\\
+\rowcolor{faint}T-13 & 相同标识符但成果类型/命名空间不同 & 不误合并，生成冲突或独立对象\\
+T-14 & 成果分 0.75、0.90，作者分 0.70、0.92 与特征缺失 & 0.75 和 0.70 进入人工复核，0.90 和 0.92 在证据无冲突时列为高置信度候选。缺项计零\\
+\rowcolor{faint}T-15 & 两名管理员同时通过同一认领 & 仅一笔授权成功，其余请求返回 CONFLICT\\
+T-16 & 隐藏成果后使用旧检索快照 & 对象、计数、分面与网络均不泄露该成果\\
+\rowcolor{faint}T-17 & 管理员驳回/回滚合并候选 & 驳回不改变原记录。撤销已完成的合并时恢复原内容和关联，旧索引事件不得覆盖新版本\\
+T-18 & 查询 10,000 条数据并执行并发基线 & 记录实际耗时、P95、环境和数据版本，判断提议目标是否满足\\
+\rowcolor{faint}T-19 & 通知失败、认领驳回后补充、纠错采纳 & 业务状态不回滚。补充可重提，修订有操作记录和通知尝试记录\\
+T-20 & 运行中停止、操作记录写入失败、权限不足 & 停止保留已提交页。操作记录失败不提交正式变更。越权拒绝\\
+\rowcolor{faint}T-21 & 合作作者凭同一论文认领不同门户 & 可以分别受理，门户权与署名确认互相独立\\
+T-22 & 用个人主页举证，撤回与批准同时发生 & 无 ORCID 仍可提交。只有先保存的决定生效\\
+\rowcolor{faint}T-23 & 从本人主页隐藏，随后整项撤回公开 & 前者只改本人展示，后者影响所有公开入口及计数\\
+T-24 & 先隐藏当前页一项，再隐藏末页全部记录 & 页内留空，重算总数，后续均不可见时 has\_\allowbreak{}next 为假\\
+\rowcolor{faint}T-25 & 许可拒绝、执行权过期、原件保存失败 & 分别停止、拒绝旧进程、保留原进度\\
+T-26 & 同源同编号发生变化，再重放并回退 & 一次变化一个新版本，重放不增版本，回退再增版本\\
+\rowcolor{faint}T-27 & 两位已核实作者的合著论文在两个来源出现，涉及两家机构 & 全站一篇、两位学者。两机构各一篇并列第一，共同作者间合作次数加一\\
+T-28 & 同名异人和同人跨机构任职 & 保留任职日期，冲突交人工确认，原署名可查\\
+\rowcolor{faint}T-29 & 分别查询成果、学者和机构，修改条件或令牌 & 按目标类型计数，条件变化重查，旧令牌错用返回冲突\\
+T-30 & 反复投递同一通知，查看他人回执 & 同一接收人和渠道复用事件，失败尝试可查，越权访问被拒\\
+\end{longtable}}
+
+验收时应逐项保存输入样本、实际结果、程序版本与差异说明。下面的算例便于复核规则，平台实现后的执行结果另行记录。
+
+\Needspace{5\baselineskip}\subsection*{12.1 可手工核对的样例}
+
+清洗输入  HTTPS://DOI.ORG/10.1000/ABC ，规范 DOI 为 10.1000/abc。另一次输入 doi:10.1000/abc 得到相同候选键。带内部空格的 10.1000/a b 无效，不自动删除空格把错误值“修好”。
+
+无标识符成果：标题完全相同=1、同年=1、作者集合相同=1、上下文相同=1、不同来源但作者/年份均一致=1，score=1，仍是待人工确认的高置信度候选。作者数据项缺失时 author\_\allowbreak{}sim=0 且 source\_\allowbreak{}agreement=0，score=0.75，不强行归一化为满分。
+
+作者相似：同名=1、审核机构相同=1、ORCID 缺失=0、共同作者=0.5、领域相同=1，author\_\allowbreak{}score=0.75，人工复核。双边 ORCID 有效但不同，冲突规则直接阻止合并，不由其余特征“拉高”通过。
+
+检索：旧成果精确 DOI 命中，另一新成果标题模糊命中。前者第一排序键为 1，必先返回，不管二者 rank 如何。同一快照翻页稳定，隐藏后实时授权优先于快照。
+
+合作网络：论文 A 有作者 S1、S2、S3。论文 B 有 S1、S2。A 的另一来源已合并。边 S1–S2 权重 2，S1–S3 与 S2–S3 各 1，没有自环，A 的副本不再计数。
+
+\ReportSection*{13. 需求与验收对应表}
+
+MOD 和 T 两栏保留模块和场景的编号尾数。测试项说明预期行为，尚无业务系统执行结果。
+
+{\fontsize{10.4}{14.6}\selectfont\renewcommand{\arraystretch}{1.24}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.14\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.21\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.42\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue} \bfseries 编号 & \bfseries 需求 & \bfseries MOD & \bfseries T\\ \endhead
+\rowcolor{faint}R-01 & 合规采集与更新 & 01、05 & 01、03、09、10、11、20、25、26\\
+R-02 & 查重与身份核对 & 01、02 & 02、04、05、06、13、14、17、28\\
+\rowcolor{faint}R-03 & 统一管理多类成果 & 01、02、06 & 01、07、13、21、23\\
+R-04 & 领域与多条件检索 & 03 & 07、08、16、18、24、29\\
+\rowcolor{faint}R-05 & 门户认领与人工审核 & 06、07 & 15、19、20、21、22、30\\
+R-06 & 来源追溯与纠错申诉 & 02、03、06、07 & 11、16、17、19、20、23、26、30\\
+\rowcolor{faint}R-07 & 公开统计与合作分析 & 04 & 12、16、18、27\\
+\end{longtable}}
+
+\ReportSection*{14. 参数验证与人工复核}
+
+用包含同名异人、跨单位任职、相同题名和缺失标识的样本分别评估成果匹配与人员匹配。两位复核人独立判断是否同一对象，意见不同时记录理由并复议，按真实对象划分调参集与留出集，同一对象涉及的来源版本保留在同一组。每次调整只在调参集试验，留出集用于报告最终结果，未获得标注样本前保留建议值。
+
+将经确认的匹配对数除以推荐匹配对数得到准确匹配的比例，将成功找出的真实匹配对数除以全部标注匹配对数得到召回率。分母为零时标注无法计算。同步记录每百条输入的复核工作量、错误合并数量、缺失特征比例和各来源差异。检索用精确编号、同名作者、宽泛主题和多条件组合分别比较前十项相关结果占比，并检查是否遗漏精确命中。
+
+\Needspace{5\baselineskip}\subsection*{14.1 自动化辅助与人工检查}
+
+生成实现前提供模块编号、输入类型、允许访问的对象及明确的验收场景。外部资料中的文字只作业务数据。遇到相互冲突的版本或接口定义，先列出冲突交由负责人确认。涉及归属、权限或数据覆盖的改动需人工检查。预计超过一小时的任务在确定接口和首批测试样例后设置人工确认点。
+
+程序可以检查类型、重复输入、计数和异常分支。人员身份、来源许可、阈值是否合适以及生产授权策略由人工确认。评审记录需保留实际参与人、时间、版本、结论与复验情况。
+\end{document}

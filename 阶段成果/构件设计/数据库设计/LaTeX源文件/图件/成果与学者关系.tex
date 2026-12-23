@@ -1,0 +1,39 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.4}{12.5}\selectfont,
+ box/.style={rectangle,rounded corners=1.2mm,inner sep=1.25mm,align=center,minimum height=14mm,fill=white,draw=rulec,line width=.6pt,text=black},
+ a/.style={-Latex,line width=.85pt,draw=ink,rounded corners=.9mm},
+ b/.style={a,draw=sea},
+ lab/.style={fill=white,text=ink,font=\fontsize{8.4}{10}\selectfont,inner sep=.65mm,align=center},
+ head/.style={text=ink,font=\bfseries\fontsize{10}{12}\selectfont,inner sep=0pt,anchor=west}]
+\newcommand{\unitbox}[8]{\node[box,draw=#5!65!white,minimum width=#4mm] (#1) at (#2,#3){\textcolor{#5}{\bfseries #6}\\[-.4mm]#7#8};}
+\node[box,minimum width=34mm,minimum height=13mm,fill=sea!6,draw=sea!58,text=sea,font=\bfseries\fontsize{10.5}{13}\selectfont] (n1) at (18,10){学者};
+\node[box,minimum width=34mm,minimum height=13mm,fill=ink!6,draw=ink!58,text=ink,font=\bfseries\fontsize{10.5}{13}\selectfont] (n2) at (83,10){任职经历};
+\node[box,minimum width=34mm,minimum height=13mm,fill=ink!6,draw=ink!58,text=ink,font=\bfseries\fontsize{10.5}{13}\selectfont] (n3) at (148,10){机构};
+\node[box,minimum width=34mm,minimum height=13mm,fill=ink!6,draw=ink!58,text=ink,font=\bfseries\fontsize{10.5}{13}\selectfont] (n4) at (18,51){参与记录};
+\node[box,minimum width=34mm,minimum height=13mm,fill=sea!6,draw=sea!58,text=sea,font=\bfseries\fontsize{10.5}{13}\selectfont] (n5) at (83,51){署名单位};
+\node[box,minimum width=34mm,minimum height=13mm,fill=ink!6,draw=ink!58,text=ink,font=\bfseries\fontsize{10.5}{13}\selectfont] (n6) at (148,51){机构别名};
+\node[box,minimum width=34mm,minimum height=13mm,fill=sea!6,draw=sea!58,text=sea,font=\bfseries\fontsize{10.5}{13}\selectfont] (n7) at (18,92){学术成果};
+\node[box,minimum width=34mm,minimum height=13mm,fill=ink!6,draw=ink!58,text=ink,font=\bfseries\fontsize{10.5}{13}\selectfont] (n8) at (83,92){领域归属};
+\node[box,minimum width=34mm,minimum height=13mm,fill=ink!6,draw=ink!58,text=ink,font=\bfseries\fontsize{10.5}{13}\selectfont] (n9) at (148,92){学科领域};
+\draw[draw=ink!70,line width=.75pt] (n1)--node[lab,pos=0.16]{1}node[lab,pos=.5,text=sea]{任职}node[lab,pos=0.84]{0..*}(n2);
+\draw[draw=ink!70,line width=.75pt] (n2)--node[lab,pos=0.16]{0..*}node[lab,pos=.5,text=sea]{单位}node[lab,pos=0.84]{1}(n3);
+\draw[draw=ink!70,line width=.75pt] (n1)--node[lab,pos=0.16]{0..1}node[lab,pos=.5,text=sea]{确认}node[lab,pos=0.84]{0..*}(n4);
+\draw[draw=ink!70,line width=.75pt] (n4)--node[lab,pos=0.16]{1}node[lab,pos=.5,text=sea]{记载}node[lab,pos=0.84]{0..*}(n5);
+\draw[draw=ink!70,line width=.75pt] (n3)--node[lab,pos=0.19]{1}node[lab,sloped=false,pos=.5,text=sea]{署名}node[lab,pos=0.81]{0..*}(n5);
+\draw[draw=ink!70,line width=.75pt] (n4)--node[lab,pos=0.16]{0..*}node[lab,pos=.5,text=sea]{参与}node[lab,pos=0.84]{1}(n7);
+\draw[draw=ink!70,line width=.75pt] (n7)--node[lab,pos=0.16]{1}node[lab,pos=.5,text=sea]{分类}node[lab,pos=0.84]{0..*}(n8);
+\draw[draw=ink!70,line width=.75pt] (n8)--node[lab,pos=0.16]{0..*}node[lab,pos=.5,text=sea]{标注}node[lab,pos=0.84]{1}(n9);
+\draw[draw=ink!70,line width=.75pt] (n3)--node[lab,pos=0.16]{1}node[lab,pos=.5,text=sea]{别名}node[lab,pos=0.84]{0..*}(n6);
+
+\end{tikzpicture}
+\end{document}

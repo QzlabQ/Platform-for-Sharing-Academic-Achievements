@@ -1,0 +1,120 @@
+{
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "identifiers": {
+        "type": "keyword"
+      },
+      "institution_ids": {
+        "type": "keyword"
+      },
+      "domain_ids": {
+        "type": "keyword"
+      },
+      "review_status": {
+        "type": "keyword"
+      },
+      "visibility": {
+        "type": "keyword"
+      },
+      "quality_flags": {
+        "type": "keyword"
+      },
+      "source_name": {
+        "type": "keyword"
+      },
+      "achievement_id": {
+        "type": "keyword"
+      },
+      "updated_at": {
+        "type": "date"
+      },
+      "collected_at": {
+        "type": "date"
+      },
+      "record_version": {
+        "type": "long"
+      },
+      "source_url": {
+        "type": "keyword",
+        "index": false,
+        "doc_values": false
+      },
+      "year": {
+        "type": "integer"
+      },
+      "domains": {
+        "type": "text",
+        "analyzer": "cjk",
+        "search_analyzer": "cjk",
+        "fields": {
+          "exact": {
+            "type": "keyword",
+            "ignore_above": 512
+          },
+          "chars": {
+            "type": "text",
+            "analyzer": "standard"
+          }
+        }
+      },
+      "title": {
+        "type": "text",
+        "analyzer": "cjk",
+        "search_analyzer": "cjk",
+        "fields": {
+          "exact": {
+            "type": "keyword",
+            "ignore_above": 512
+          },
+          "chars": {
+            "type": "text",
+            "analyzer": "standard"
+          }
+        }
+      },
+      "title_normalized": {
+        "type": "keyword"
+      },
+      "type": {
+        "type": "keyword"
+      },
+      "author_ids": {
+        "type": "keyword"
+      },
+      "authors": {
+        "type": "text",
+        "analyzer": "cjk",
+        "search_analyzer": "cjk",
+        "fields": {
+          "exact": {
+            "type": "keyword",
+            "ignore_above": 512
+          },
+          "chars": {
+            "type": "text",
+            "analyzer": "standard"
+          }
+        }
+      },
+      "institutions": {
+        "type": "text",
+        "analyzer": "cjk",
+        "search_analyzer": "cjk",
+        "fields": {
+          "exact": {
+            "type": "keyword",
+            "ignore_above": 512
+          },
+          "chars": {
+            "type": "text",
+            "analyzer": "standard"
+          }
+        }
+      },
+      "primary_domain_id": {
+        "type": "keyword"
+      }
+    }
+  }
+}

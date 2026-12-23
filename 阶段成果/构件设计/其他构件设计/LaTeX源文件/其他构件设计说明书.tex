@@ -1,0 +1,469 @@
+\makeatletter
+\def\input@path{{LaTeX模板/}}
+\makeatother
+\documentclass{scholarflow-report}
+
+\ReportSetup{
+  project=ScholarFlow,
+  title=其他构件设计说明书,
+  cover-title={其他构件\\设计说明书},
+  subtitle={学术成果分享平台　采集、更新、检索与统计}
+}
+
+\begin{document}
+\MakeReportCover
+\raggedbottom
+\setlength{\tabcolsep}{5pt}
+\setlength{\parskip}{6pt}
+\sloppy
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\ReportSection{一篇论文从收录到公开}
+
+假设李青和陈林合写了一篇论文。学校的成果目录先登记了这篇文章，出版机构随后给出了正式卷期。两条记录的题名略有差别，论文标识符 DOI 却完全相同。李青希望读者能找到正式出版信息，学校又要统计本年度发表的论文数。平台既需要留下两份资料供人核对，也需要防止同一篇论文在统计时被重复计算。
+
+\begin{ReportFigure}\includegraphics[width=147mm]{图件/同一论文.pdf}\caption{两份著录经过核实以后，共同说明一篇论文的来历}\end{ReportFigure}
+
+\subsection{资料在各个构件之间的传递}
+
+采集进程按来源保存原件，清洗程序另存便于比较的写法。比对程序把相同的 DOI 和两种题名一起交给审核人，审核人据此确认论文的归属及采用的题名。检索服务按正式编号展示结果，统计服务按照同一个编号计算成果数。
+
+\begin{ReportDecision}论文数、作者人数和机构成果数回答的是不同的问题。如果两位作者均已核实，且论文确实归属两家机构，全站新增一篇论文，参与研究的学者有两位，两家机构的成果目录里都可以列出这篇论文。\end{ReportDecision}
+
+以下算例使用模拟资料。图中的字母代表正式编号，S1 等记号代表已核实的学者，便于在不同的计算结果之间核对同一条记录。
+
+\clearpage
+\linespread{1.12}\fontsize{11.8}{16.7}\selectfont
+
+\ReportSection{采集调度与来源访问限制}
+
+\subsection{数据来源与读取安排}
+
+采集管理员登记一个来源时，需要写明允许读取的入口、用途、时间间隔、公开范围和最近核验日期。即使一条书目可以公开查询，书目所附的论文全文仍需单独核实使用条件。自动任务只读取登记时允许使用的内容。
+
+{\fontsize{10.4}{14.3}\selectfont\renewcommand{\arraystretch}{1.26}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.28\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.37\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 来源与资料 & \bfseries 读取安排 & \bfseries 任务中保留的依据\\\endhead
+\rowcolor{faint}D01、D03 论文元数据 & 每周读取近期变动，每月按来源编号抽查历史记录。 & 作品编号、DOI、更新时间和原始出版信息。\\
+D02 书目目录 & 在取得可用版本后按文件导入，修订版另建任务。 & 书目键、文件版本、条款和允许展示的内容。\\
+\rowcolor{faint}D05、D06 项目与专利 & 随立项、结题、公布或授权公告更新，按批准号或申请号回查。 & 资助机构、发号地区、文献种类和公告日期。\\
+D07 奖励目录 & 按年度名单导入，收到更正公告时重读涉及的条目。 & 奖项所属年度、公告版本、完成人与单位的原始次序。\\
+\rowcolor{faint}D04、D08 个人档案与机构主页 & 审核人按申请人提供的地址逐项核实身份。 & 核验时间与公开证据，申请附件限获准人员查阅。\\
+\end{longtable}}
+
+\subsection{网页爬虫与反爬限制}
+
+对获准自动访问的网页，采集程序使用可识别的客户端名称，按站点的 robots.txt 规则核对具体路径。许可和路径规则要分别检查。遇到登录页、付费提示、验证码或新的跳转域名时，先停止自动访问，记录原因，交由管理员重新核实。
+
+\begin{ReportIncident}有些站点在限制访问时仍会返回 HTTP 200。适配程序应先检查内容类型和预期的数据结构，避免把验证页面当作一份空目录，进而错误地宣布本次更新已经完成。\end{ReportIncident}
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\subsection{任务排队与执行权}
+
+管理员可以按来源安排整批读取、增量更新或文件导入。系统接受请求后返回任务编号和查询地址。后台进程按最早可执行时间排列到期任务，时间相同时按任务编号排序。如果一个来源正在读取，其他来源仍可继续处理。
+
+{\fontsize{10.4}{14.3}\selectfont\renewcommand{\arraystretch}{1.26}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.25\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.4\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 操作 & \bfseries 开始前的条件 & \bfseries 保存的结果\\\endhead
+\rowcolor{faint}提交任务 & 确认来源启用，配置版本有效，范围与模式相符。 & 相同请求键和相同内容返回原回执。改用同一键提交其他内容时报告冲突。\\
+领取任务 & 锁定一条已到期的待执行或重试记录，复核来源限制。 & 将状态改为运行中，登记本次执行编号、有效期限和开始位置。\\
+\rowcolor{faint}续期与交接 & 仅当前持有人可以在期限内续期，每批提交时再次核实。 & 发现失效执行时，先终结本次尝试并记录失败，再按重试规则重新安排。\\
+提前执行 & 只接受仍在等待首次执行的任务。 & 调早排队时间。来源要求的等待期和同源互斥仍然有效。\\
+\rowcolor{faint}停止任务 & 核对操作者和预期版本，运行中的任务先记下停止请求。 & 已经开始提交的批次允许结束。其余输入留给新任务，原任务保留结束原因。\\
+\end{longtable}}
+
+\subsection{同一来源的访问间隔}
+
+一个来源同一时间只允许一个任务运行。每次发出请求前，后台进程还要比较上一次请求时间、登记的最短间隔和来源通知的恢复时间。默认相邻两次请求至少相隔一秒，来源要求更久时依其规定。即使管理员换了一个任务编号，等待时间也要延续。
+
+\begin{ReportDecision}同源任务使用同一份访问时间记录。后台在发出请求前按来源加锁，登记下次允许访问的时刻，再释放锁并访问网络。进程交接后仍按记录等待。\end{ReportDecision}
+
+例如，来源要求间隔五秒，上一个任务在 10 时整发出最后一次请求。即使新任务在两秒后就已排队，最快也要等到 10 时 00 分 05 秒才能访问。来源通知延长等待期时，新的期限适用于这个来源的后续任务。
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\subsection{临时失败与等待时间}
+
+第一次请求失败后，任务先记录失败阶段和原因。遇到网络中断、HTTP 429、服务端暂时出错或者索引服务短时不可用时，调度器可以继续安排三次重试，依次等待 30、60 和 120 秒。只有从失败转入重试时，重试次数才增加一次。
+
+\begin{ReportFigure}\includegraphics[width=144mm]{图件/退避时间.pdf}\caption{首次收到 429，来源要求等待 90 秒，后续失败均未指定等待时间}\end{ReportFigure}
+
+在这个例子中，把首次失败的时刻记作第 0 秒，忽略每次请求本身花费的时间。第一次重试需要等到第 90 秒，第二次和第三次最早分别在第 150 秒和第 270 秒发出。如果第四次执行仍然失败，任务转为已停止，并提醒管理员。
+
+\subsection{来源给出的恢复时间}
+
+Retry-\allowbreak{}After 可以表示需要等待的秒数，也可以直接给出恢复访问的日期与时间。程序将后者换算为相对当前时间的等待秒数，已经过去的时刻按零处理。无效值记入错误说明，仍按平台的退避安排和来源原有限制等待。
+
+\begin{ReportIncident}权限被拒、来源停用或整份资料的结构已经改变时，重复请求通常会得到同样的结果。后台记录失败后停止任务，保留最后一次成功读取的位置。管理员核实原因后，可以引用原任务编号建立新任务。\end{ReportIncident}
+
+任务详情区分等待重试与已经停止。人工请求重试也消耗同一任务的次数，不能让一个已用完重试机会的任务再次进入运行状态。
+
+页面查询进度也可能收到 Retry-\allowbreak{}After。这时它表示浏览器应当过多久再查询任务状态，和采集进程何时访问外部来源分别计算。
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\ReportSection{增量更新与中断恢复}
+
+\subsection{更新时间与批次位置}
+
+一篇 2018 年发表的论文可能在今年六月才更正作者单位。如果系统只读取今年发表的论文，这项更正就会长期遗漏。因此，按发表年份筛选资料和按来源更新时间寻找变更，需要分别记录。
+
+\begin{ReportFigure}\includegraphics[width=144mm]{图件/窗口重叠.pdf}\caption{示例按日读取，在前一次结束时间之前多读一天，日期均按 UTC 计算}\end{ReportFigure}
+
+前次任务读取 6 月 1 日零时起、6 月 8 日零时以前的修改。本次以 6 月 15 日零时为截止时刻，从 6 月 7 日零时开始，包含起点，截止时刻的修改留到下一次。多读一天用来接收延迟出现的修改。重叠长度可以按来源调整，较晚才公布的更正还要靠历史抽查发现。
+
+\subsection{同一范围内连续读取}
+
+按来源、配置版本和实际筛选范围区分更新进度。增量任务用 updated\_\allowbreak{}since 指定起点，内部保存本次截止时间，按来源更新时间、来源编号稳定排序。时间相同的两条记录分页时，第二条仍可凭编号找到。只有全部批次提交且任务成功，后续任务才采用本次截止时间。
+
+\begin{ReportDecision}来源只能提供临时翻页凭据时，每批记录下一页的位置。凭据失效后，在相同时间范围内从头复读，利用已保存的输入摘要识别重复。缺少可靠更新时间的目录采用整批比对或带版本的文件导入。\end{ReportDecision}
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\subsection{原件、输入摘要与正式版本}
+
+来源发来的字节原样保存在 OBS 私有桶。计算摘要时，程序另取一份解析后的内容，按固定顺序排列对象属性，保留数组次序、空值和数据类型，以 UTF-\allowbreak{}8 编码计算 SHA-\allowbreak{}256。采集时间、页码等平台附加信息留在批次记录里。这样，重复下载同一条目时，下载时间的变化不会引起书目修订。
+
+{\fontsize{10.4}{14.3}\selectfont\renewcommand{\arraystretch}{1.26}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 再次读取的情况 & \bfseries 原件与输入明细 & \bfseries 对正式记录的影响\\\endhead
+\rowcolor{faint}同一来源、编号与摘要均相同 & 复用现有原件，刷新最近读取时间，本次明细记为重复。 & 正式版本不变，仍能查到这一次读取发生在哪个批次。\\
+编号相同，摘要不同 & 保留新旧原件及两者差异，提交修订建议。 & 继续展示上次核准的版本。采纳后正式版本增加一。\\
+\rowcolor{faint}缺少来源编号 & 同一来源内用摘要识别完全重复的输入。 & 内容有变化时重新比对题名、年份和署名，归属有疑问时交人核实。\\
+另一来源也提供同一 DOI & 保留另一份原件和独立出处，列为强证据候选。 & 审核通过后关联到原论文，正式论文表只保留一个相同的有效 DOI。\\
+\end{longtable}}
+
+\subsection{旧内容再次出现}
+
+假设原件甲对应正式第 1 版，管理员后来采纳了原件乙，正式记录更新到第 2 版。再次读到甲时，可以直接复用原件甲并登记重复输入。如果来源明确发布了回退公告，审核人核实后另外登记一次修订，正式记录采用甲的内容并升到第 3 版。
+
+如果两份新资料的题名取值不同，已由人工确认的写法优先保留。论文卷期以出版登记为主要依据，专利状态则以主管机关的公告为主要依据。审核人看到原始差异后，才能决定本次修订采用哪些内容。
+
+\begin{ReportIncident}目录中一时找不到某项成果，可能是筛选范围变化或来源暂时漏报。只有核实明确的撤回依据，才由具有权限的人员变更正式公开状态。\end{ReportIncident}
+
+\clearpage
+\linespread{1.11}\fontsize{11.8}{16.7}\selectfont
+
+\subsection{批次提交与故障恢复}
+
+假设第一批有 100 条，第二批有 80 条。采集进程先把第二批原件写入 OBS，核对保存结果以后，才在 RDS 的同一次事务里登记批次、处理明细、正式变更、操作记录和必要的索引事项。事务提交成功以后，其他进程才能读到新的进度。
+
+\begin{ReportFigure}\includegraphics[width=147mm]{图件/批次恢复.pdf}\caption{相同的报错时间附近，数据库是否已经提交决定了恢复位置}\end{ReportFigure}
+
+在事务结束前，confirm\_\allowbreak{}batch 核对任务编号、批次归属、本批起点和仍然有效的执行编号。只要其中一项不符，整个事务取消。即使旧进程恢复运行，也无法覆盖接替它的进程已经保存的进度。原件已经上传但尚无批次引用时，恢复进程先核对来源和摘要，再决定能否复用。
+
+\subsection{数据库已提交，搜索结果仍在更新}
+
+假设论文第 7 版允许公开，第 8 版已经撤回。同步进程按对象串行处理，先核对正式版本和当前公开资格，再决定更新或移除 CSS 文档。第 8 版移除成功后仍需保留其版本记录。迟到的第 7 版任务登记为已过时，防止旧内容重新出现。
+
+\begin{ReportDecision}第二批提交后遇到索引故障，页面仍显示已处理 180 条，并单列待同步数量。恢复时只重做未完成的同步。任务读取完毕且必要的同步全部完成后，才显示成功。\end{ReportDecision}
+
+若提交结果在网络中丢失，恢复进程先按任务编号与批次序号核对数据库。查到已提交批次时采用该批次保存的下一位置，避免把已经保存的内容再次计入输入数量。
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\ReportSection{资料清洗与身份核实}
+
+\subsection{原文、展示内容与比较副本}
+
+一条署名中的重音、连字符和大小写可能是作者惯用的拼写，比较题名时又常常希望忽略全角字符或多余空格。清洗程序保留原件，用 NFC 规范显示文字并去掉首尾空白。另取一份比较文本，按 NFKC 规范后合并连续空白，使用 casefold 比较大小写，仍保留重音和技术符号。
+
+{\fontsize{10.4}{14.3}\selectfont\renewcommand{\arraystretch}{1.26}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.24\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.4\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.36\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 输入示例 & \bfseries 清洗结果 & \bfseries 办理方式\\\endhead
+\rowcolor{faint}标题含有 C++ 或 C\# & 保留加号和井号，检查去除首尾空白后的长度。 & 标题为空或超过 500 个字符时拒绝该条，保留原文。\\
+doi:10.1000/\allowbreak{}ABC & 去掉 DOI 前缀或解析网址前缀，规范为 10.1000/\allowbreak{}abc。 & 用于精确匹配。编号内部含有空格时留空并标明格式问题。\\
+\rowcolor{faint}采集于 2026 年，原文写 2028 年 & 可用年份从 1800 年至采集时 UTC 年份的下一年，本例上限是 2027。 & 年份记为空，保留异常说明，其他有效内容可以继续处理。\\
+来源将成果写成“其他” & 暂时无法确定对应论文、专利、项目还是奖励。 & 原件暂存，待人判断类型后再处理。\\
+\rowcolor{faint}来源网址为空 & 无法核实该行的出处。 & 拒绝这一行，记录原始位置，继续处理同批其余资料。\\
+\end{longtable}}
+
+\subsection{批次明细与任务摘要}
+
+每行只计入接收、拒绝、重复或暂存中的一项。180 条输入里有 164 条接收、4 条拒绝、10 条重复和 2 条暂存。如果接收的资料里有 8 条附带提醒，已处理数量仍然为 180。同一行有两项提醒时，警告行数只加一。
+
+\begin{ReportDecision}清洗规则版本、原件位置、批次号和行号随处理结果一起保留。即使某行无法解析出来源编号，管理员也能沿着原件位置找到出错的内容。\end{ReportDecision}
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\subsection{成果候选的查找顺序}
+
+先检查来源编号和输入摘要，再比较同一类型的成果。校内的项目号和颁奖机构使用的编号即使写法完全相同，也各自属于自己的编号体系。只有确定了资料类型和发号机构，编号才具有可比性。
+
+{\fontsize{10.4}{14.3}\selectfont\renewcommand{\arraystretch}{1.26}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.17\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.38\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.45\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 成果 & \bfseries 优先核对的依据 & \bfseries 容易混淆的情况\\\endhead
+\rowcolor{faint}论文 & 有效 DOI 或同一来源的稳定作品编号。 & 同题名的两篇论文可能有不同 DOI。两边都有有效编号且相互冲突时转人工核实。\\
+专利 & 国家或地区与申请号。 & 申请公开和授权公告可以属于同一项申请，文献种类、公告号和日期分别保留。\\
+\rowcolor{faint}科研项目 & 资助机构与批准号。 & 结题年份与立项年份分别核实，仅有结题公告时，保留未知的立项年份。\\
+奖励 & 颁奖机构、奖项年度和编号。 & 缺编号时结合奖名、年度、等级与获奖对象判断，颁奖公告日期可能晚于奖项年度。\\
+\end{longtable}}
+
+\subsection{缺少稳定编号时的候选范围}
+
+把比较标题依次切成相邻的字符对。例如“成果检索”得到“成果”“果检”“检索”。用每对字符找到含有它的同类成果，取并集。只有一个字符的标题使用该字符本身。两边的年份都已知时，只保留同年或相差一年的条目。
+
+对筛出的记录计算题名相似度，从高到低取前 50 项，分数相同按编号升序。相同有效标识符直接进入证据核对，免受这项数量限制。没有共同字符对时，文本检索可能漏掉改题或翻译后的作品，管理员仍可依据出版记录提出修订。
+
+\begin{ReportIncident}强标识符已经被另一条正式成果占用时，先保留新原件供审核。审核人核实它与已有成果的关系以后，再决定是否引用这份原件，避免为了比较而重复写入相同的 DOI。\end{ReportIncident}
+
+对于专利，申请单位、发明人和当前权利人可能不同。对于奖励，一份公告可能只给出了完成人名单和单位名单。此时分别保留两份名单的顺序，等有了逐人对应的依据再登记人员与单位的关系。
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\subsection{题名差异与成果匹配分}
+
+以“成果检索”和“成果搜索”为例，两组字符对中只有“成果”相同，合起来有五个不同的字符对。交集大小除以并集大小得到 0.2。将“检”换成“搜”只需一次编辑，较长的题名有四个字符，编辑相似度为 1 减去 1/\allowbreak{}4，即 0.75。两项取平均，题名相似度为 0.475。
+
+{\fontsize{10.4}{14.3}\selectfont\renewcommand{\arraystretch}{1.26}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.14\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.43\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 比较项目 & \bfseries 权重 & \bfseries 本例的证据 & \bfseries 加权结果\\\endhead
+\rowcolor{faint}题名 & 45\% & 字符对和编辑相似度的平均值为 0.475。 & 0.21375\\
+年份 & 20\% & 同年取 1，相差一年取 0.5，本例同年。 & 0.20000\\
+\rowcolor{faint}作者 & 20\% & 规范名集合交集与并集的比值为 1。 & 0.20000\\
+期刊或机构 & 10\% & 经审核的编号相同，取 1。缺少可用编号时比较规范文本的编辑相似度。 & 0.10000\\
+\rowcolor{faint}来源一致性 & 5\% & 来源不同，但题名有别。只有题名、年份和作者集合均一致时才取 1。 & 0.00000\\
+\end{longtable}}
+
+本例合计 0.71375，低于 0.75，两份资料暂时独立保留。若另一对论文题名、年份和期刊完全相同，却都缺少作者，作者与来源一致性两项都记零，其余权重照旧，结果恰好是 0.75，进入人工复核。
+
+\begin{ReportDecision}编辑距离指把一个字符串改成另一个字符串所需的最少插入、删除和替换次数，每次代价为一。缺失数据的相似度记零，包括两个空集合。比较阈值时使用完整精度，页面只显示四位小数。\end{ReportDecision}
+
+如果第二条记录的题名也改为“成果检索”，两边年份和作者集合相同，且来自不同书目库，来源一致性就能再贡献 0.05，总分升至 1。两家书目库可能引用同一份出版登记，因此即使满分仍要核对原件。
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\subsection{署名、学者与机构的核实}
+
+一篇论文里有三处署名，平台就保存三条参与记录。假设第一处署名写的是“李青”，库中恰好有两名同名学者，系统分别列出两人的证据。审核人确认以前，该位置可以暂时没有学者编号。确认后，这一处署名只能指向其中一人。
+
+\begin{ReportFigure}\includegraphics[width=145mm]{图件/候选分段.pdf}\caption{无强标识且没有冲突时的分数区间，图从 0.60 开始，各分界值归右侧}\end{ReportFigure}
+
+姓名的编辑相似度占 35\%，核实过的任职机构占 25\%，有效 ORCID 相同占 20\%，共同作者和研究领域分别占 10\%。机构、共同作者与领域均按编号计算交集与并集之比。任职应结合论文的发表时间核对，跨校任职经历保留起止日期。
+
+例如，姓名和机构均相同，双方没有可用的 ORCID，共同作者重合一半，研究领域相同。合计为 0.35 加 0.25 加 0.05 加 0.10，刚好是 0.75，需要人工复核。如果双方提供了有效但不同的 ORCID，审核人需要先解决编号冲突。
+
+\begin{ReportIncident}机构先按来源编号核对，再比较已核准的别名和所在地区。学校与院系通过上下级关系保留。署名确认、合并学者档案与授予个人门户管理权分别办理，公开的身份标识只能作为核实证据。\end{ReportIncident}
+
+成果分数从 0.75 起进入复核，达到 0.90 时列为高分候选。作者的两个分界值分别为 0.70 和 0.92。有效 ORCID 相同可以直接列为强证据候选，最终归属仍由审核人确认。
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\subsection{复核决定与合并撤销}
+
+审核人打开候选时，需要同时看到原件出处、两边的版本、各项得分和缺失证据。高分表示两条记录值得优先核对。即使题名、作者和年份都相同，是否采用某个题名、保留哪条正式编号，仍由审核人决定。
+
+{\fontsize{10.4}{14.3}\selectfont\renewcommand{\arraystretch}{1.26}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.41\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.36\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 决定 & \bfseries 保存前的检查 & \bfseries 保存后的结果\\\endhead
+\rowcolor{faint}确认署名 & 核对参与记录、候选学者和原始署名，检查该位置有无新的决定。 & 建立这一处署名与学者的关系，其他署名保留原状。\\
+合并同类对象 & 确认两端类型、内容版本、算法版本和保留对象，核实每项采用值。 & 保存合并前资料和关联，记录取值依据。被吸收对象退出公开结果。\\
+\rowcolor{faint}驳回候选 & 写明两条记录为何应独立保留，记录输入版本和比较规则。 & 原资料保持独立。相同输入和同一算法版本再次出现时沿用原判断。\\
+撤销合并 & 锁定原合并事件，检查后续修订是否与恢复内容冲突。 & 按合并前快照恢复内容和关联，记录撤销原因，产生更高版本并重新同步。\\
+\end{longtable}}
+
+\subsection{两人同时复核同一条资料}
+
+审核人甲打开两份资料后，乙先修正了其中一份的姓名。甲提交时仍带着原来的两端版本，服务在保存前发现版本已变，返回 409 和请求编号。甲重新读取证据以后再决定。若撤销合并会覆盖后续的有效修改，也要保留现状并请管理员重新核对。
+
+\begin{ReportDecision}同一来源修订了一份原件，与两条正式成果需要合并是两件事。前者沿用已有成果编号，采纳修改后增加正式版本。只有后者才需要保留对象、被吸收对象和可撤销的合并记录。\end{ReportDecision}
+
+处理完毕后，管理员可以按合并编号找到当时保留的对象、被吸收的对象、逐项取值依据和旧关联。读者搜索旧题名时，只有仍符合当前查询和公开条件的正式记录可以进入结果。
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\ReportSection{公开检索与结果排序}
+
+\subsection{从查询条件到候选结果}
+
+访客输入“成果检索”，限定 2023 至 2025 年，并同时选择论文和项目。系统保留年份范围内的论文或项目。如果访客再选择一家机构，留下的每项成果还应当属于这家机构。同一项条件中的多个值任选其一，不同条件要同时满足。
+
+{\fontsize{10.4}{14.3}\selectfont\renewcommand{\arraystretch}{1.26}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.22\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.4\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.38\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 查询目标 & \bfseries 检索内容 & \bfseries 精确标识与计数对象\\\endhead
+\rowcolor{faint}成果 & 题名、作者、机构、领域。类型、年份和关联条件共同限制结果。 & DOI、专利号、项目批准号或获奖编号。按正式成果编号去重。\\
+学者 & 公开姓名、研究领域以及允许使用的关联成果。 & 有效 ORCID。多项成果指向同一位学者时只返回一人。\\
+\rowcolor{faint}机构 & 公开机构名、领域和已经核实归属的成果。 & 机构的官方来源编号。按机构编号去重。\\
+\end{longtable}}
+
+\subsection{完整读取与公开资格}
+
+服务先校验参数和年份顺序，将关键词按 NFC 处理，压缩空白并忽略大小写差异。空关键词可以只按条件筛选。学者或机构查询中，涉及成果的组合条件应当由同一项关联成果同时满足，避免将一篇文章的年份与另一篇文章的类型拼在一起。
+
+CSS 分批返回候选和文本得分。服务在同一索引读取范围内收集全部匹配项并去重，核对正式内容后再排列。只读取第一批文本得分最高的记录，可能会漏掉得分较低的精确编号，筛选项旁的数量也会随之偏小。
+
+\begin{ReportIncident}检索服务中断、候选读取不完整或无法核实公开资格时，返回 503 和请求编号。确认查询已完整执行但没有匹配项时，返回空结果。\end{ReportIncident}
+
+学者在同一所学校发表了十篇论文，学者检索仍只返回一位。读者选择某项机构条件时，该学者最多为这个机构的筛选数量贡献一次。成果检索则可以返回符合条件的十篇论文。
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\subsection{相关性得分与排序先后}
+
+文本检索采用 BM25。题名、作者、机构和领域的权重依次为 3、2、1.5 和 1。学者及机构以名称权重 3 和领域权重 1 计算。将得到的文本分数 b 换算成 b/\allowbreak{}(1+b)，再乘 50\%。空关键词的文本得分为零。
+
+精确编号命中贡献 20\%，明确指定作者或机构并且匹配时贡献 15\%。年份最多贡献 10\%，当年和上一年均为满分，再往前每年减少十分之一的年份分，最低为零。缺失年份计零。资料质量占 5\%，已核准且没有警告时取满分，有警告时取这一项的六成。
+
+\begin{ReportFigure}\includegraphics[width=141mm]{图件/排序得分.pdf}\caption{以 2026 年为基准，未指定学者或机构，横条长度表示加权总分}\end{ReportFigure}
+
+模拟一次编号查询。A 是 2015 年的精确命中，文本分为零。B 的文本分为 4，发表于 2025 年。C 的文本分为 1，发表于 2026 年且有质量提醒。B 和 C 只在文字中提到该编号。虽然 A 的加权分最低，它仍然排在首位，随后才是 B、C。
+
+以 B 为例，文本分 4 除以 5 得到 0.8，乘以文本权重后贡献 0.40，再加上年份的 0.10 和质量的 0.05，总计 0.55。学者和机构采用可公开关联成果中最新的年份。允许收录的下一年度成果按满分计算。
+
+\begin{ReportDecision}默认排序先比较是否精确命中，再按总分和年份降序排列。选择按年份排序时，两项互换，顺序成为 A、C、B。年份相同时继续依次比较剩余排序项、规范题名或名称及对象编号，文字与编号按升序排列。未知年份排在已知年份之后。\end{ReportDecision}
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\subsection{翻页期间的公开范围变化}
+
+第一次查询时，检索服务把对象类型、筛选条件、排序方式、每页条数及访问范围与有序编号一起保存。页面收到的凭据有效五分钟。假设检索结果依次为 A、B、C、D、E，每页两项。读者看完第一页以后，管理员撤回了 B 和 E。
+
+\begin{ReportFigure}\includegraphics[width=147mm]{图件/翻页原位.pdf}\caption{撤回两项以后，原有结果的位置仍然保留，空位只表示该项已被移除}\end{ReportFigure}
+
+读者重新查看第一页时，只能看到 A。第二页仍然是 C 和 D。后面只剩已经撤回的 E，服务就把第二页标为最后一页。总数改为 3，类型、年份、机构和领域的分组数量都根据 A、C、D 重新计算。
+
+\subsection{每次响应的核实过程}
+
+检索服务在同一次数据库读取中核实全部候选，以当前可展示的内容重新检查查询条件。先按原来的位置确定本页范围，再留下其中仍可公开的条目。即使某一页已经没有可见记录，只要后面还有可见项，页面仍然允许继续翻阅。
+
+如果某位学者只在个人门户隐藏 A，其他学者的门户和全站结果仍然可以列出 A。管理员撤回 A 的公开状态时，详情、检索提示、计数与合作网络都随之变化。用户换了筛选条件时应发起新查询。凭据过期、被修改或与条件不符时返回 409。
+
+\begin{ReportDecision}默认每页 20 条，最多 100 条。新发布的成果由新查询纳入。旧凭据只保存翻页顺序，是否仍可展示始终以本次读取的正式资料为准。\end{ReportDecision}
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\ReportSection{统计分析与合作关系}
+
+\subsection{统计范围和去重单位}
+
+某学院想知道一年内发表了多少篇论文，有多少位科研人员参与。统计服务先选出满足时间、类型、领域、机构与作者条件的公开成果，再按正式成果编号去重。论文有几份原件、经过几次修订，都只占一个位置。统计人数时，再从这些成果中提取署名已核实且允许公开的学者编号。
+
+{\fontsize{10.4}{14.3}\selectfont\renewcommand{\arraystretch}{1.26}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.24\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.24\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.32\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 模拟论文 & \bfseries 已核实的学者 & \bfseries 已确认的机构 & \bfseries 另有的资料\\\endhead
+\rowcolor{faint}A & S1、S2、S3 & 甲校、乙校 & 两份书目原件，已确认属于同一篇论文。\\
+B & S1、S2 & 甲校、乙校 & 同一机构在原始署名中出现两次。\\
+\rowcolor{faint}C & S3 & 丙校 & 另有一处同名署名尚未核实。\\
+D & 暂无 & 待核实 & 题名和出版信息已核准，可公开查询。\\
+\end{longtable}}
+
+这个范围共有四篇论文，能够确认的学者有三位。甲校、乙校均有两篇，丙校有一篇，另有一篇没有核实的机构归属。分组计数相加为五，原因是两所学校共同署名的论文同时计入了各自的成果目录。
+
+\subsection{机构排名与并列}
+
+先在每所机构内按成果编号去重，按数量从多到少排列。名次等于成果数严格多于这所学校的机构数加一，因此三所学校的名次依次为 1、1、3。学校名称和编号仅决定同名次的显示顺序。列表默认返回十行，限制行数导致并列项未全部展示时，响应标明结果已经截断。
+
+读者改为统计甲校的参与人数时，先限定到论文 A 和 B，再对两篇论文中的已核实学者取并集，得到 S1、S2、S3。这个数字描述参与这些成果的人数，不能据此推断学校在职人员规模。
+
+\begin{ReportDecision}成果归属以已确认的机构关系为准。学者换了工作单位后，早期论文仍按当时已经核准的归属计算。\end{ReportDecision}
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\subsection{年度趋势、缺失资料与小样本}
+
+假设要比较 2021 至 2025 年的论文数。2022 年的年度目录已经核实，其中没有符合条件的论文。2023 年的资料仍有缺漏。两年都找不到匹配条目，图上却需要用不同的方式表示，读者才能分清哪一年可以据此作出判断。
+
+\begin{ReportFigure}\includegraphics[width=134mm]{图件/年度趋势.pdf}\caption{模拟年度资料。2022 年记为零，2023 年保留缺口}\end{ReportFigure}
+
+核实覆盖范围时，统计服务同时比较筛选条件、计算规则、年度与证据所对应的资料版本。资料更新后需要重新确认依据是否适用。已覆盖年份的数量可以是零，缺少覆盖依据时返回空值。若筛选结果整体为空，返回样本量零和空序列。
+
+\subsection{分组与标签}
+
+一次查询可以选一项或两项分组条件。按年份和领域查询时，每个组合内单独去重。默认只计主领域，明确选择全部标签时，医学影像论文可以同时出现在医学和人工智能两组。年份不详的记录在未指定年份范围时列入未知年份，指定范围后予以排除。
+
+\begin{ReportIncident}有明确计数且少于五项的分组标明样本较少。覆盖未知的年份无法判断样本大小，保留空值。基础数量仍可展示，备选的领域热点分析只用资料充分的分组作排名比较。\end{ReportIncident}
+
+\clearpage
+\linespread{1.1}\fontsize{11.8}{16.7}\selectfont
+
+\subsection{共同署名形成的合作关系}
+
+合作网络只统计公开论文。对每一篇论文，先收集已确认、允许公开的学者编号，去掉重复编号后从小到大排列。每次取两位不同的学者组成一对，编号较小的排在前面。同一对学者再共同发表一篇论文，两人之间的合作次数就加一。
+
+\begin{ReportFigure}\includegraphics[width=138mm]{图件/共同署名.pdf}\caption{论文 A 有三名作者，论文 B 使 S1 与 S2 的合作次数增加到两次}\end{ReportFigure}
+
+论文 A 的第二份书目不会增加合作次数。论文 C 只有一位可确认的公开学者，论文 D 暂时没有可以确认的学者，它们都保留在四篇论文的样本中，但没有形成新的合作关系。图中的连线只表示共同发表论文的次数。
+
+\subsection{展示数量与计算代价}
+
+先筛去共同论文数低于指定值的关系，默认至少一篇。其余关系按次数降序排列，同数时依次比较两端学者编号。顺序加入关系时，若新加入的学者会使节点总数超出上限，则跳过该关系，继续检查后面可以容纳的关系。默认上限为 100 人。
+
+\begin{ReportDecision}一篇有 n 位已确认作者的论文会形成 n × (n − 1) /\allowbreak{} 2 对合作关系。百人合著时会有 4,950 对。系统分批累计全部关系，再按权重筛选。最低次数设为二时，图中只剩 S1 和 S2，响应同时说明有关系被筛除。\end{ReportDecision}
+
+\clearpage
+\linespread{1.12}\fontsize{11.8}{16.7}\selectfont
+
+\subsection{公开结果的更新与复算}
+
+某篇论文撤回公开以后，同一名读者可能先后访问年度趋势、学院排名和合作网络。如果每个页面仅按固定时间刷新，这篇论文就可能仍然出现在其中一张图里。统计服务为每次计算记下当时的公开资料版本，读取旧结果前先核对这个版本。
+
+{\fontsize{10.4}{14.3}\selectfont\renewcommand{\arraystretch}{1.26}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.4\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.37\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 结果 & \bfseries 区分两次查询的条件 & \bfseries 读取和更新\\\endhead
+\rowcolor{faint}分类树 & 分类版本、语言、根领域。 & 最长保留十分钟。分类停用或名称改变后使用新版本。\\
+机构排名 & 公开版本、完整筛选条件、计算规则、排序和行数。 & 最长保留六十秒。变更成果归属后按新版本重算。\\
+\rowcolor{faint}公开统计 & 公开版本、指标、分组顺序、领域模式和筛选范围。 & 最长保留三十秒。年度覆盖依据变化时也需要重算。\\
+合作网络 & 论文范围、公开版本、最低合作次数和人数限制。 & 按当前公开关系计算。身份核实发生改变时，涉及的论文按新署名重新配对。\\
+\end{longtable}}
+
+\subsection{撤回论文 A 后的结果}
+
+仍用前面的四篇论文。撤回 A 后，B、C、D 仍然公开，全站剩三篇，三名学者仍有其他公开成果。甲校和乙校各剩 B，丙校有 C，三校并列第一。S1 与 S2 只共同发表了 B，另两对学者之间的连线随 A 一起消失。
+
+\begin{ReportIncident}共享缓存暂时不可用时，统计服务可以从正式库重新计算。如果正式库也无法确认最新的公开范围，页面只显示服务暂时不可用和请求编号，等待重新查询。\end{ReportIncident}
+
+缓存中每份结果还带有资料更新时间和本次计算时间。读者在周五打开一份刚刚重算的周一目录，页面应分别显示周一的资料日期和周五的计算日期，避免误以为来源当天有更新。
+
+\clearpage
+\linespread{1.15}\fontsize{11.8}{16.7}\selectfont
+
+\ReportSection{设计核验与运行观察}
+
+\subsection{贯穿采集与查询的核验场景}
+
+同一组输入经过几个构件以后，数量变化有不同的原因。核验时可以沿着原件、正式成果和公开结果逐项核对。例如，重复下载原件会增加一次输入记录，撤回公开会改变统计，而两者都保留历史资料。
+
+{\fontsize{10.4}{14.3}\selectfont\renewcommand{\arraystretch}{1.26}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.21\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.4\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 需求与用例 & \bfseries 模拟输入或故障 & \bfseries 预期结果\\\endhead
+\rowcolor{faint}R-\allowbreak{}01、UC\mbox{-}\allowbreak{}01 & 首次遇到 429 要求等 90 秒。第二批保存时再分别模拟提交前和提交后失败。 & 最早在第 90 秒重试。提交前保留 100 条，提交后保留 180 条。\\
+R-\allowbreak{}02、R-\allowbreak{}03、UC\mbox{-}\allowbreak{}01、UC\mbox{-}\allowbreak{}06 & 两篇论文缺作者，其他证据完全相同。两位同名学者的有效 ORCID 有冲突。 & 论文得分 0.75，进入复核。学者编号冲突优先保留，等待逐项核实。\\
+\rowcolor{faint}R-\allowbreak{}04、UC\mbox{-}\allowbreak{}04 & 编号查询改用年份排序，再用旧凭据读取已撤回的结果。 & 新查询精确编号仍排第一。原查询重新计算可见项、总数和分组。\\
+R-\allowbreak{}06、UC\mbox{-}\allowbreak{}09 & 负责人核准一项修订，旧版同步事项随后才到达。 & 正式版本只增加一次，旧事项无法覆盖已生效的新版本。\\
+\rowcolor{faint}R-\allowbreak{}07、UC\mbox{-}\allowbreak{}05 & 统计四篇模拟论文，随后撤回 A。 & 论文数由四变三，合作关系由三对变为一对，三所学校并列第一。\\
+\end{longtable}}
+
+\subsection{异常观察}
+
+按任务汇总错误行数与已处理行数，后者大于零时才计算错误率。错误率超过 10\%、索引延迟超过 15 分钟或连续三次任务失败时提醒管理员。排查时保留任务编号、批次和失败阶段，避免在运行日志中写入私人证明资料。
+
+若一批有 100 条资料，其中 10 条出错，错误率恰好为 10\%，尚未超过提醒标准。若有 11 条出错，管理员收到提醒后可以按批次查看失败行的原始位置和具体原因。
+
+\clearpage
+\linespread{1.11}\fontsize{11.8}{16.7}\selectfont
+
+\subsection{参数评估与性能测量}
+
+某个相似度阈值能把两条样例送到预期的处理位置，还需要更多真实判断才能知道它是否适合不同学科。样本应当包括常见姓名、跨校任职、标题近似和没有 DOI 的资料。两人分别判断是否为同一对象，有分歧时核对原件。将同一对象的各来源和历史版本放在同一组，再分别选取调参样本与独立检验样本。
+
+{\fontsize{10.4}{14.3}\selectfont\renewcommand{\arraystretch}{1.26}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.24\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.42\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.34\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 观察项目 & \bfseries 计算办法 & \bfseries 同时记录的信息\\\endhead
+\rowcolor{faint}匹配精确率 & 推荐的配对中，经复核确实属于同一对象的比例。 & 误合并数量、缺失证据和每百条输入需要复核的数量。\\
+匹配召回率 & 全部已知真实配对中，成功找出的配对所占比例。 & 未进入候选的原因。分母为零时记为无法计算。\\
+\rowcolor{faint}检索相关性 & 分别核对精确编号、同名作者、主题和组合筛选的前十项。 & 相关结果占比、精确编号遗漏和两种排序下的变化。\\
+查询与统计用时 & 预热后分别请求 200 次，将每组耗时从小到大排列，取第 190 个值。 & 至少四核、8 GB 内存、一万条成果、十名并发用户和固定数据版本。\\
+\end{longtable}}
+
+检索和基础统计的第 95 百分位响应时间目标分别为两秒和三秒。配套算例使用固定输入，验证计算方法和预期结果。服务的实际耗时与匹配准确率需要分别通过运行测量和独立标注取得。
+
+\subsection*{协议参考}
+
+{\fontsize{10.4}{12.5}\selectfont \href{https://www.rfc-editor.org/rfc/rfc9309.html}{IETF RFC 9309　网页爬虫的访问路径规则}\\[1pt]\href{https://www.rfc-editor.org/rfc/rfc6585.html#section-4}{IETF RFC 6585　第 4 节　请求过于频繁时的 429 响应}\\[1pt]\href{https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3}{IETF RFC 9110　第 10.2.3 节　Retry-\allowbreak{}After 的日期与秒数写法}\par}
+
+\end{document}

@@ -1,0 +1,50 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.4}{12.5}\selectfont,
+ box/.style={rectangle,rounded corners=1.2mm,inner sep=1.25mm,align=center,minimum height=14mm,fill=white,draw=rulec,line width=.6pt,text=black},
+ a/.style={-Latex,line width=.85pt,draw=ink,rounded corners=.9mm},
+ b/.style={a,draw=sea},
+ lab/.style={fill=white,text=ink,font=\fontsize{8.4}{10}\selectfont,inner sep=.65mm,align=center},
+ head/.style={text=ink,font=\bfseries\fontsize{10}{12}\selectfont,inner sep=0pt,anchor=west}]
+\newcommand{\unitbox}[8]{\node[box,draw=#5!65!white,minimum width=#4mm] (#1) at (#2,#3){\textcolor{#5}{\bfseries #6}\\[-.4mm]#7#8};}
+
+\unitbox{user}{40}{8}{64}{ink}{浏览器}{访客、学者、管理员}{}
+\unitbox{src}{120}{8}{64}{sea}{外部数据源}{已核验的学术资料接口}{}
+\draw[draw=rulec,rounded corners=2mm,fill=ink!3] (0,24) rectangle (160,125);
+\unitbox{lb}{40}{36}{64}{ink}{独享型 ELB · 入口 EIP}{HTTPS 监听与健康检查}{}
+\unitbox{nat}{120}{36}{64}{sea}{公网 NAT 网关 · 出口 EIP}{SNAT 访问已许可的外部服务}{}
+\draw[a] (user.south)--node[lab]{HTTPS 443}(lb.north);
+\draw[b] (nat.north)--node[lab]{HTTPS 443}(src.south);
+\fill[white,rounded corners=1.7mm](4,52) rectangle (156,120);
+\node[lab] at (80,24){华为云项目 VPC};
+\node[head,anchor=east] at (152,59){应用子网};
+\unitbox{app}{40}{73}{64}{ink}{在线 ECS}{检索、门户、统计与管理接口}{}
+\unitbox{worker}{120}{73}{64}{sea}{后台 ECS}{采集、处理、索引与通知}{}
+\draw[a](lb.south)--node[lab]{HTTPS 8443}(app.north);
+\draw[b](worker.north)--node[lab]{主动请求}(nat.south);
+\draw[draw=rulec,densely dashed] (7,95)--(153,95);
+\node[head,text=warm,anchor=west] at (8,100){数据子网};
+\unitbox{db}{40}{110}{58}{warm}{RDS for PostgreSQL}{业务、授权与任务进度}{}
+\unitbox{idx}{120}{110}{58}{warm}{CSS · Elasticsearch}{在线只读，后台更新}{}
+\draw[draw=ink,line width=.85pt](40,80)--(40,89)--(120,89)--(120,80);
+\draw[a](40,89)--(db.north);
+\draw[a](120,89)--(idx.north);
+\node[lab] at (80,89){两台主机均通过内网访问};
+\node[lab] at (40,97){SSL 5432};
+\node[lab] at (120,97){HTTPS 9200};
+\draw[b](app.west)--(2,73)--(2,142)--(9,142);
+\draw[b](worker.east)--(158,73)--(158,142)--(151,142);
+\node[box,minimum width=142mm,draw=sea] at (80,142){\textcolor{sea}{\bfseries OBS 对象存储服务 · 同区域内网访问}\\来源原件桶与认领证明桶分别授权，ECS 使用 IAM 委托};
+\node[lab] at (80,129){内网 DNS 解析区域服务域名，HTTPS 443};
+
+\end{tikzpicture}
+\end{document}

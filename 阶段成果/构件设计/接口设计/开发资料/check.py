@@ -1,0 +1,94 @@
+"""在接口设计目录执行 python check.py。只读取本地定义与样例。"""
+import json,re
+from pathlib import Path
+import yaml
+from jsonschema import Draft202012Validator, FormatChecker
+from openapi_spec_validator import validate
+root=Path(__file__).resolve().parent
+def read(f):return (root/f).read_text(encoding='utf-8-sig')
+api=yaml.safe_load(read('openapi.yaml'))
+validate(api)
+def resolve(x):
+ if '$ref' in x:
+  d=api
+  for key in x['$ref'][2:].split('/'):d=d[key]
+  return d
+ return x
+def check(s,data,valid=True):
+ schema={'components':api['components'],**s}
+ errs=list(Draft202012Validator(schema,format_checker=FormatChecker()).iter_errors(data))
+ if bool(errs)==valid:raise ValueError((data,[e.message for e in errs]))
+ops={}
+for path,methods in api['paths'].items():
+ for method,op in methods.items():
+  key=op['operationId']
+  assert key not in ops
+  ops[key]=(method.upper(),path,op)
+  pp=[resolve(p) for p in op['parameters']]
+  assert {p['name'] for p in pp if p['in']=='path'}==set(re.findall(r'{(\w+)}',path))
+  if method in ['post','put','patch'] and key!='login':assert any(p['name']=='Idempotency-Key' and p['required'] for p in pp)
+  assert 'security' in op and op['x-access']
+  for p in pp:
+   for attr in ('example','default'):
+    if attr in p:check(p['schema'],p[attr])
+    if attr in p['schema']:check(p['schema'],p['schema'][attr])
+  for msg in [op.get('requestBody',{})]+list(op['responses'].values()):
+   for media in resolve(msg).get('content',{}).values():
+    if 'example' in media:check(media['schema'],media['example'])
+    for ex in media.get('examples',{}).values():check(media['schema'],ex['value'])
+assert set(i[2]['x-use-case'] for i in ops.values())=={'UC-%02d'%n for n in range(1,10)}
+fixtures=json.loads(read('examples/success.json'))
+for sample in fixtures:
+ m,path,op=ops[sample['operationId']]
+ assert sample['method']==m and sample['path']=='/api/v1'+path.format(**sample['path_params'])
+ pp=[resolve(p) for p in op['parameters']]
+ for where,k in [('path','path_params'),('header','headers'),('query','query')]:
+  fields={p['name']:p for p in pp if p['in']==where}
+  assert fields.keys()>=sample[k].keys()>={n for n,p in fields.items() if p['required']}
+  for n,v in sample[k].items():check(fields[n]['schema'],v)
+ if 'requestBody' in op:check(op['requestBody']['content']['application/json']['schema'],sample['body'])
+ r=sample['response'];resp=op['responses'][str(r['status'])]
+ for name,h in resp['headers'].items():
+  if h.get('required'):assert name in r['headers']
+  if name in r['headers']:check(h['schema'],r['headers'][name])
+ check(resp['content']['application/json']['schema'],r['body'])
+ assert r['body']['request_id']==r['headers']['X-Request-Id']==sample['headers']['X-Request-Id']
+ if 'Location' in r['headers']:
+  assert any('get' in methods and re.fullmatch('/api/v1'+re.sub(r'{[^}]+}','[^/]+',p),r['headers']['Location']) for p,methods in api['paths'].items())
+errs=json.loads(read('examples/errors.json'))
+for case in errs:
+ msg=api['components']['responses']['E'+str(case['status'])]['content']['application/json']
+ check(msg['schema'],case['body'])
+ assert case['body']['code'] in [x['value']['code'] for x in msg['examples'].values()]
+def schema(n):return {'$ref':'#/components/schemas/'+n}
+positive={x['operationId']:x for x in fixtures}
+get=lambda n:positive[n]['response']['body']
+base=positive['submitClaim']['body'];job=positive['startTask']['body']
+negative=[
+ ('SubmitClaim',dict(base,evidence={'doi':'10.1000/example'})),('SubmitClaim',dict(base,consent=False)),
+ ('SubmitClaim',dict(base,applicant_id=base['expected_version'])),('ReviewClaim',dict(expected_version=4,decision='approved',evidence_checked=False)),
+ ('ReviewClaim',dict(expected_version=4,decision='rejected',evidence_checked=False,reason='不足')),
+ ('CreateTask',dict(job,mode='file')),('CreateTask',dict(job,mode='incremental')),
+ ('TaskReceipt',dict(get('startTask'),retry_count=4)),('SearchPage',dict(get('search'),page_size=101)),
+ ('SearchPage',dict(get('search'),entity_type='institution')),('Publication',dict(expected_version=1,review_status='rejected',visibility='public',reason='示例')),
+ ('NewSource',dict(source_name='测试',endpoint='test',enabled=True,min_interval_ms=1000,license_note='样例'))]
+negative.extend([
+ ('ManualDelivery',dict(channel='email',expected_attempt_no=3,reason='渠道恢复')),
+ ('SubmitClaim',{k:v for k,v in base.items() if k!='expected_draft_version'}),
+ ('ReviewClaim',dict(expected_version=4,decision='rejected',evidence_checked=False,reason='         短')),
+ ('TaskDetail',dict(get('getTask'),state='success',finished_at=get('getTask')['updated_at'])),
+])
+for name,case in negative:check(schema(name),case,False)
+for n in [0,101]:check(api['components']['parameters']['Size']['schema'],n,False)
+cnt=get('getTask')['counts']
+assert cnt['processed_count']==sum(cnt[k+'_count'] for k in ('accepted','rejected','duplicate','held'))
+recovery=json.loads(read('examples/transitions.json'))
+for event in recovery:
+ op=ops[event['operationId']][2]
+ msg=resolve(op['responses'][str(event['status'])])
+ check(msg['content']['application/json']['schema'],event['body'])
+assert recovery[0]['body']['version']==recovery[1]['body']['current_version']==5
+assert recovery[2]['body']['counts']['processed_count']==recovery[3]['body']['counts']['processed_count']==180
+assert recovery[2]['body']['counts']['sync_pending']==5 and recovery[3]['body']['counts']['sync_pending']==0
+assert not recovery[4]['body']['items'] and recovery[4]['body']['has_next']
+print(f"OpenAPI {api['openapi']}  {len(ops)} operations, {len(fixtures)} successes, {len(errs)} errors, {len(negative)+2} invalid samples rejected, {len(recovery)} transition responses")

@@ -1,0 +1,44 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.4}{12.5}\selectfont,
+ box/.style={rectangle,rounded corners=1.2mm,inner sep=1.25mm,align=center,minimum height=14mm,fill=white,draw=rulec,line width=.6pt,text=black},
+ a/.style={-Latex,line width=.85pt,draw=ink,rounded corners=.9mm},
+ b/.style={a,draw=sea},
+ lab/.style={fill=white,text=ink,font=\fontsize{8.4}{10}\selectfont,inner sep=.65mm,align=center},
+ head/.style={text=ink,font=\bfseries\fontsize{10}{12}\selectfont,inner sep=0pt,anchor=west}]
+\newcommand{\unitbox}[8]{\node[box,draw=#5!65!white,minimum width=#4mm] (#1) at (#2,#3){\textcolor{#5}{\bfseries #6}\\[-.4mm]#7#8};}
+
+\node[head] at (0,1){CodeArts Pipeline 编排检查、构建、部署与验证};
+\fill[ink!5,rounded corners=1.6mm] (0,6) rectangle (158,55);
+\unitbox{repo}{25}{18}{43}{ink}{Repo}{提交代码与测试}{}
+\unitbox{check}{79}{18}{43}{ink}{Check}{检查代码质量}{}
+\unitbox{build}{133}{18}{43}{ink}{Build}{运行测试并打包}{}
+\unitbox{artifact}{133}{44}{43}{ink}{Artifact}{保存带版本的软件包}{}
+\unitbox{deploy}{79}{44}{43}{ink}{Deploy}{选择版本与目标组}{}
+\unitbox{req}{25}{44}{43}{sea}{Req}{需求与缺陷记录}{}
+\draw[a](repo)--(check);\draw[a](check)--(build);\draw[a](build)--(artifact);\draw[a](artifact)--(deploy);
+\draw[b,dashed](req)--node[lab]{关联}(repo);
+\fill[sea!5,rounded corners=1.6mm] (0,66) rectangle (158,113);
+\node[head,text=sea] at (5,74){项目 VPC};
+\unitbox{run}{79}{78}{58}{sea}{运维 ECS · 自定义资源池}{执行部署步骤，核对版本}{}
+\draw[a](deploy)--node[lab]{调度执行任务}(run);
+\unitbox{web}{39}{102}{62}{sea}{在线主机组}{启动用户访问入口}{}
+\unitbox{job}{119}{102}{62}{sea}{后台主机组}{启动采集与同步进程}{}
+\draw[b](run.west)-|(web.north);
+\draw[b](run.east)-|(job.north);
+\node[lab] at (39,90){内网 SSH};
+\node[lab] at (119,90){内网 SSH};
+\node[head] at (0,122){TestPlan};
+\node[anchor=west,text=ink] at (23,122){通过测试环境入口验证检索、认领和任务恢复，记录结果};
+
+\end{tikzpicture}
+\end{document}

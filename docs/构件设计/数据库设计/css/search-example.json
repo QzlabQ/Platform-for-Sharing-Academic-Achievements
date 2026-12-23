@@ -1,0 +1,107 @@
+{
+  "size": 100,
+  "track_total_hits": true,
+  "_source": [
+    "achievement_id",
+    "record_version",
+    "year",
+    "quality_flags",
+    "title_normalized",
+    "identifiers"
+  ],
+  "query": {
+    "bool": {
+      "filter": [
+        {
+          "term": {
+            "visibility": "public"
+          }
+        },
+        {
+          "term": {
+            "review_status": "reviewed"
+          }
+        },
+        {
+          "terms": {
+            "type": [
+              "paper",
+              "project"
+            ]
+          }
+        },
+        {
+          "range": {
+            "year": {
+              "gte": 2020,
+              "lte": 2026
+            }
+          }
+        }
+      ],
+      "should": [
+        {
+          "multi_match": {
+            "query": "学术成果",
+            "fields": [
+              "title^3",
+              "authors^2",
+              "institutions^1.5",
+              "domains"
+            ],
+            "type": "most_fields"
+          }
+        },
+        {
+          "constant_score": {
+            "filter": {
+              "term": {
+                "identifiers": "10.1234/alpha"
+              }
+            },
+            "boost": 0
+          }
+        }
+      ],
+      "minimum_should_match": 1
+    }
+  },
+  "sort": [
+    {
+      "_score": "desc"
+    },
+    {
+      "achievement_id": "asc"
+    }
+  ],
+  "aggs": {
+    "by_type": {
+      "terms": {
+        "field": "type",
+        "size": 50,
+        "show_term_doc_count_error": true
+      }
+    },
+    "by_year": {
+      "terms": {
+        "field": "year",
+        "size": 50,
+        "show_term_doc_count_error": true
+      }
+    },
+    "by_domain": {
+      "terms": {
+        "field": "domain_ids",
+        "size": 50,
+        "show_term_doc_count_error": true
+      }
+    },
+    "by_institution": {
+      "terms": {
+        "field": "institution_ids",
+        "size": 50,
+        "show_term_doc_count_error": true
+      }
+    }
+  }
+}

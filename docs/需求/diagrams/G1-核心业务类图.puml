@@ -1,0 +1,179 @@
+@startuml
+skinparam dpi 180
+skinparam defaultFontName Microsoft YaHei
+skinparam DefaultFontSize 15
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam BackgroundColor White
+skinparam ArrowColor #28546D
+skinparam ArrowFontColor #17374B
+skinparam DefaultFontColor #17374B
+skinparam ClassAttributeIconSize 0
+skinparam ClassBackgroundColor #F3F8FA
+skinparam ClassHeaderBackgroundColor #DAEAEF
+skinparam ClassBorderColor #6495A7
+skinparam ParticipantBackgroundColor #DFEFF3
+skinparam ParticipantBorderColor #477888
+skinparam LifeLineBorderColor #70919C
+skinparam SequenceGroupBackgroundColor #DCF0E9
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceGroupBorderColor #83A7AD
+skinparam SequenceMessageAlign center
+skinparam SequenceArrowThickness 1.4
+skinparam SequenceArrowFontSize 15
+skinparam NoteBackgroundColor #FDF5E2
+skinparam NoteBorderColor #C3AB73
+skinparam NoteFontSize 14
+skinparam UsecaseBackgroundColor #EAF5F4
+skinparam UsecaseBorderColor #548B94
+skinparam StateBackgroundColor #E2F3EE
+skinparam StateBorderColor #558F91
+skinparam ActivityBackgroundColor #E6F2F5
+skinparam ActivityBorderColor #548799
+skinparam ActivityDiamondBackgroundColor #F5EFDA
+skinparam ActivityDiamondBorderColor #A5874C
+skinparam nodesep 34
+skinparam ranksep 47
+class "成果" as C1 {
+- id: UUID
++ strongKeys(): Set<Key>
+}
+class "论文" as C2 {
+- doi: Text?
++ strongKeys(): Set<Key>
+}
+class "专利" as C3 {
+- countryCode: Text
++ strongKeys(): Set<Key>
+}
+class "科研项目" as C4 {
+- funder: Text
++ strongKeys(): Set<Key>
+}
+class "获奖" as C5 {
+- issuer: Text
++ strongKeys(): Set<Key>
+}
+class "成果参与记录" as C6 {
+- id: UUID
++ confirm(scholarId): void
+}
+class "学者" as C7 {
+- id: UUID
++ publicProfile(): Profile
+}
+class "机构" as C8 {
+- id: UUID
++ addAlias(name): void
+}
+class "学者门户" as C9 {
+- id: UUID
++ publicItems(): List<PortalItem>
+}
+class "门户展示项" as C10 {
+- id: UUID
++ hide(): void
+}
+class "领域" as C11 {
+- id: UUID
++ disable(): void
+}
+class "领域归属" as C12 {
+- id: UUID
++ confirm(): void
+}
+class "用户账号" as C13 {
+- id: UUID
++ hasRole(role): Boolean
+}
+class "认领申请" as C14 {
+- id: UUID
++ submit(): void
+}
+class "采集任务" as C15 {
+- id: UUID
++ start(): void
+}
+class "纠错申请" as C16 {
+- id: UUID
++ submit(): void
+}
+class "操作日志" as C17 {
+- id: UUID
++ describeChange(): Text
+}
+class "来源记录" as C18 {
+- id: UUID
++ locate(): Ref
+}
+class "更新记录" as C19 {
+- id: UUID
++ compare(): Diff
+}
+class "任职记录" as C20 {
+- id: UUID
++ activeAt(date): Boolean
+}
+class "处理批次" as C21 {
+- id: UUID
++ commit(): void
+}
+class "匹配候选" as C22 {
+- id: UUID
++ decide(): void
+}
+class "通知事件" as C23 {
+- id: UUID
++ schedule(): void
+}
+class "投递记录" as C24 {
+- id: UUID
++ record(): void
+}
+class "同步事项" as C25 {
+- id: UUID
++ apply(): void
+}
+class "处理明细" as C26 {
+- id: UUID
++ classify(): void
+}
+
+C1 <|-- C2
+C1 <|-- C3
+C1 <|-- C4
+C1 <|-- C5
+C1 "1" *-- "0..*" C6
+C6 "0..*" -- "0..1" C7 : 确认身份
+C7 "1" -- "0..*" C20
+C20 "0..*" -- "1" C8
+C6 "0..*" -- "0..*" C8 : 原署名单位
+C1 "0..*" -- "0..*" C8 : 成果所属单位
+C1 "1" *-- "0..*" C12
+C12 "0..*" -- "1" C11
+C11 "0..1" -- "0..*" C11 : 上级与下级
+
+C7 "1" -- "0..1" C9
+C9 "1" *-- "0..*" C10
+C10 "0..*" -- "1" C1
+C9 "0..1" -- "0..1" C13 : 管理者
+C14 "0..*" -- "1" C9 : 目标
+C14 "0..*" -- "1" C13 : 申请人
+C14 "0..*" -- "0..1" C13 : 审核人
+C16 "0..*" -- "0..1" C13 : 提交人
+C16 "0..*" -- "0..1" C13 : 处理人
+C23 "0..*" -- "1" C13 : 收件人
+C23 "1" *-- "0..*" C24
+
+C15 "1" *-- "0..*" C21
+C21 "1" *-- "0..*" C26
+C26 "0..*" -- "0..1" C18 : 识别原件
+C18 "1..*" -- "0..1" C1 : 归入
+C26 "0..1" -- "0..*" C22 : 产生
+C19 "0..*" -- "0..1" C21 : 来源批次
+C19 "0..*" -- "0..*" C18 : 依据
+C19 "0..*" -- "1" C17 : 记录操作
+C19 "1" -- "0..1" C25
+C15 "0..*" -- "0..1" C13 : 创建人
+C17 "0..*" -- "0..1" C13 : 人工操作
+@enduml

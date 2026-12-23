@@ -1,0 +1,186 @@
+\documentclass{scholarflow-report}
+\ReportSetup{project={ScholarFlow},title={需求调研报告},cover-title={需求调研报告},subtitle={学术成果分享平台\quad 修订版 2.0}}
+\begin{document}
+\MakeReportCover
+\raggedbottom
+\setlength{\tabcolsep}{4pt}
+\linespread{1.19}\selectfont
+\sloppy
+
+
+\ReportSection*{1. 调研目标和安排}
+
+科研人员整理年度成果时，常常先从几个数据库导出论文，再翻查立项通知和获奖名单。一篇论文可能出现两次，同名作者也可能被归到错误的课题组。如果门户直接把这些条目加在一起，检索者看到的论文数、机构排名和合作关系都会受影响。
+
+本次调研从这样的使用场景出发，考察普通用户查找资料时需要哪些信息，科研人员愿意用什么方式证明身份，以及管理员发现重复记录时需要保留哪些证据。平台一期面向公开学术成果，重点支持检索、门户管理与统计。商业交易和受限全文下载留在本期范围之外。
+
+\Needspace{5\baselineskip}\subsection*{1.1 对象和方法}
+
+{\fontsize{10.4}{14.6}\selectfont\renewcommand{\arraystretch}{1.24}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.38\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue} \bfseries 调研对象 & \bfseries 重点观察的工作 & \bfseries 可依据的材料\\ \endhead
+\rowcolor{faint}普通用户 & 按关键词或研究方向找成果，判断来源和作者 & 问卷 Q4、Q6、Q8 至 Q13，访谈 I-R01\\
+科研人员 & 认领主页，纠正署名，决定哪些内容对外展示 & Q13 至 Q18，访谈 I-R02\\
+\rowcolor{faint}科研管理人员 & 跨成员汇总清单，核对重复记录和机构名称 & Q8、Q19，访谈 I-R03\\
+平台管理员 & 管理采集任务、证据、审核和异常处理 & Q4、Q10，任务要求和课题组协作经验\\
+\end{longtable}}
+
+\begin{ReportDecision}访谈采用统一提纲，请受访者从最近一次查找或整理成果的经历谈起，再追问遇到差错时找谁处理、要交哪些材料、何时知道问题解决。承担课题组协作的受访者可以解释汇总工作，平台运维人员的实际操作习惯还需单独验证。\end{ReportDecision}
+
+\Needspace{5\baselineskip}\subsection*{1.2 工作安排}
+
+第 2 周确定研究问题和匿名问卷，第 2 至 4 周安排答卷整理与分组统计。第 3 至 5 周并行开展访谈、同类产品比较和数据来源调查，第 5 至 6 周汇总一期需求及优先级。这里列的是调研计划，归档的三份文字访谈日期均为 2026 年 10 月 11 日。
+
+访谈摘要只保留角色和工作场景。公开网络观察用于发现版本管理、复现资料和协作方面的线索，统计时只计算答卷表中的记录。
+
+\ReportSection*{2. 样本构成与分析方法}
+
+本次回收并纳入分析的问卷有 116 份，匿名编号均不重复。身份题记录的是答题人的现实身份，角色题询问的是他们预计会在平台承担的工作。例如一位博士生既可能经常使用检索，也可能负责维护课题组成果。两题分别汇总。
+
+{\fontsize{10.4}{14.6}\selectfont\renewcommand{\arraystretch}{1.24}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.38\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue} \bfseries 身份 & \bfseries 人数 & \bfseries 占全部答卷\\ \endhead
+\rowcolor{faint}在读本科生或硕士研究生 & 43 & 37.1\%\\
+博士研究生 & 41 & 35.3\%\\
+\rowcolor{faint}高校教师或科研人员 & 16 & 13.8\%\\
+科研管理人员或科研秘书 & 7 & 6.0\%\\
+\rowcolor{faint}企业研发人员 & 4 & 3.4\%\\
+其他 & 5 & 4.3\%\\
+\end{longtable}}
+
+学生共 84 人，占 72.4\%。有 77 人每天或每周数次查找学术信息，占 66.4\%。这批回答比较适合讨论高频检索与个人成果管理。选择平台管理员角色的只有 5 人，相关结果以人数呈现，解读时同时考虑任务要求和访谈材料。
+
+\Needspace{5\baselineskip}\subsection*{2.1 统计方法}
+
+单选题按作答人数统计。多选题中同一人对同一选项只计一次，各项比例之和可以超过 100\%。比例按原始人数计算，四舍五入保留一位小数。量表均分保留两位小数。角色题中的简写“普通用户”并入 A，字母 E 对应多种角色。验证方式题中 ORCID 选项只存在空格差异的写法合并计数。
+
+\begin{ReportIncident}问卷共有 25 题。答卷表中 Q5 同时出现管理方式和查找渠道，Q7 与 Q21 缺少独立答案，因此这几项只保留原始内容。Q20 有 58 份保存前三位，另 58 份保存五位，比较首选时全部 116 份都可使用。Q23 和 Q25 保存的是主题句，Q24 保留功能选择，开放回答只用于解释需求。\end{ReportIncident}
+
+\ReportSection*{3. 从用户经历确定功能重点}
+
+\Needspace{5\baselineskip}\subsection*{3.1 查找可信的成果}
+
+\begin{ReportFigure}\includegraphics[width=\linewidth,height=.76\textheight,keepaspectratio]{调研材料/问卷问题分布.png}\caption{查找与维护成果时遇到的问题（Q8，多选，116 份）}\end{ReportFigure}
+
+在 116 份答卷中，87 人提到成果分散，79 人遇到过内容不全或更新滞后。准确性的重要程度平均为 4.30 分，给出 4 或 5 分的有 99 人，占 85.3\%。如果平台只把分散的条目放到同一页，同一篇论文仍可能出现几次。检索结果需要显示最近的核实时间，详情页还应保留每个来源的原始链接，方便用户核对。
+
+Q10 中，93 人选择按类型、年份、领域和机构筛选，73 人选择关键词检索。Q12 中，关键词或主题、学术领域分别有 66 人选择，作者有 65 人选择。筛选与姓名检索适合放在同一入口。两位作者重名时，页面应显示所属机构、研究方向与可追溯的成果，方便访问者进一步辨认。
+
+Q11 的组合筛选均分为 4.28，纠错与更新为 4.20，关键词检索为 4.14。用户往往就在核对详情时发现信息有误，直接在该页发起纠错，可以自动带上成果编号和当前版本，减少重新查找的工作。
+
+\Needspace{5\baselineskip}\subsection*{3.2 认领意愿与验证成本}
+
+28 人愿意按要求验证身份，33 人愿意认领并希望简化验证，另有 21 人尚未决定，3 人表示不愿意。选择不适用的有 31 人。这些回答可以从不同角度理解。
+
+\begin{ReportFigure}\includegraphics[width=\linewidth,height=.76\textheight,keepaspectratio]{调研材料/认领意愿.png}\caption{同一批愿意认领的人在不同范围内所占的比例}\end{ReportFigure}
+
+\begin{ReportDecision}按全部答卷计算，愿意认领的有 61 人，占 52.6\%。如果关心认领功能对可能使用它的人有多大吸引力，分母应取 85 份适用回答，比例为 71.8\%。其中有 33 人希望简化验证，占愿意认领者的 54.1\%。\end{ReportDecision}
+
+{\fontsize{10.4}{14.6}\selectfont\renewcommand{\arraystretch}{1.24}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.31\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.22\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.24\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue} \bfseries 预计使用角色 & \bfseries 总人数 & \bfseries 适用人数 & \bfseries 愿意认领\\ \endhead
+\rowcolor{faint}浏览和检索信息 & 40 & 30 & 16\\
+维护个人成果 & 38 & 31 & 28\\
+\rowcolor{faint}承担多种角色 & 27 & 18 & 12\\
+维护团队资料 & 6 & 2 & 2\\
+\rowcolor{faint}负责平台管理 & 5 & 4 & 3\\
+\end{longtable}}
+
+计划维护个人成果的适用者中，28 人愿意认领，占 90.3\%。以浏览检索为主的适用者中，16 人愿意认领，占 53.3\%。角色来自受访者自选，这个差异支持在学者门户提供明显的认领入口，同时允许普通访客直接查看公开内容。
+
+Q15 中，机构邮箱验证获 61 人选择，机构管理员审核获 54 人选择，机构统一认证获 52 人选择，ORCID 等学术身份验证获 41 人选择。考虑到团队暂时没有统一的机构认证接入条件，一期允许提交 ORCID 或可核验的机构个人主页等证明，由管理员结合署名、机构与研究方向作出决定。
+
+\Needspace{5\baselineskip}\subsection*{3.3 更新与统计}
+
+每周更新和每月更新分别有 42 人和 40 人选择，合计 82 人，占 70.7\%。实际更新周期需要考虑来源的发布频率。论文可定期查询近期变化，获奖目录则更适合在新一年度名单公布后分批核对。页面分别显示来源公布日期、采集日期和最近核实日期。
+
+Q19 中，有 64 人希望查看成果数量和类型分布，63 人选择研究热点，60 人选择合作关系。Q20 中，54 人将合作网络排在首位，占 46.6\%。在 Q11 的日常功能重要性评分中，合作网络均分为 3.22，低于热点趋势的 3.79。日常使用与创新展示的选择有所区别，因此基础统计优先，合作网络作为一期优先演示的扩展功能。
+
+\Needspace{5\baselineskip}\subsection*{3.4 访谈中出现的实际困难}
+
+一位硕士研究生提到，隔一段时间再读论文时，最难找回的是当时使用的资料版本和下载日期。这个经历提示我们，即使来源链接保持不变，平台也要保留不同时间读取的版本。实验参数和数据集划分属于更专门的研究记录，本期只保留成果来源和变化历史。
+
+一位博士研究生担心成果归属改错以后找不到办理记录，也希望少填重复材料。门户申请可以沿用登录账号和所选门户，审核驳回时保留具体原因，申请人回来后只需补充所缺内容。联系方式和未公开成果默认仅向有权限的人展示。
+
+承担课题组汇总工作的科研人员提到，不同成员常用不同写法记录同一机构。管理员需要在同一处看到候选记录、原始名称和来源，核实后再选择合并。每次修改都应能查到原值、采用值和办理理由。
+
+\ReportSection*{4. 资料来源与采集可行性}
+
+公开数据的利用方式取决于来源提供的访问途径和使用条件。以下调查区分官方已经提供的查询能力与本平台拟采用的处理方式。网页调查能够确认公开入口和示例结构，批量访问仍需逐站核实。
+
+\Needspace{5\baselineskip}\subsection*{4.1 论文与学者}
+
+OpenAlex 的 /works 接口以 JSON 提供作品资料，可作为论文主来源。平台先限定年份或机构，保存作品编号、题名、年份、DOI 和署名。按页完成后才保存下一页位置，重新读取时按来源编号与内容变化判断是否需要更新。近期数据可以重叠读取，较早的记录按编号分批复核，防止遗漏旧论文的修正。
+
+DBLP 的计算机科学书目可以补充会议信息。平台保留其独立书目编号，并用 Crossref 的 DOI 元数据交叉检查题名、年份等内容。如果会议版与期刊版有不同的有效 DOI，即使标题相似，也要保留为不同候选，交给工作人员核实。
+
+ORCID 的公开记录和机构网站可以辅助判断作者身份。公开展示的编号本身可以被他人复制，认领时还要核对申请人与该编号的关系。对于访客，页面只展示已经核实且允许公开的内容。
+
+\Needspace{5\baselineskip}\subsection*{4.2 专利}
+
+国家知识产权局专利公布公告系统提供高级查询，可以按申请号查找相关公开文献。发明专利申请的公开文本和授权文本对应不同阶段。平台先保存地区、申请号、文献种类、公告号及日期，再按文献记载区分申请单位、发明人和权利人。
+
+一期以已核实的公开著录信息或获准使用的导出文件为输入。相同申请号的后续授权信息可以关联到同一申请历程，原始文献分别存放。检索“已授权”时依据授权公告核验，避免把较早的申请公开时间当成授权日期。法律状态缺失时显示待核实。
+
+\Needspace{5\baselineskip}\subsection*{4.3 科研项目}
+
+国家自然科学基金委区分了个人承担项目查询和已结题项目查询。前者涉及本人或依托单位的登录权限。已结题项目可以通过科学基金大数据知识管理服务平台或国家科技报告服务系统查找公开信息，因此一期优先选择可核验的结题资料。
+
+导入时记录资助机构、项目批准号、项目名称、负责人、依托单位和起止时间。批准号在资助机构范围内比较。页面只给出结题年度时，该年作为结题时间保存，立项年度保留为空。报告有修订时保留原件引用和新版本，缺少公开入口的内容转交管理员核实。
+
+\Needspace{5\baselineskip}\subsection*{4.4 获奖}
+
+国家科学技术奖励工作办公室发布的 2023 年度国家科学技术进步奖通用项目目录，按等级列出编号、项目名称、主要完成人、主要完成单位和提名者。以编号 J-220-1-01 为例，同一行中包含多位完成人和多家单位。平台保留他们在名单中的顺序，人员与单位分别登记。名单没有说明一一对应关系时，个人所属单位保持待核实。
+
+该目录在 2024 年发布，奖项年度为 2023 年。年度统计使用奖项年度，来源页另存发布日期。处理新增目录时按颁奖机构、年度和编号查重，缺少编号的项目交由管理员核对名称、等级和获奖对象。网页表格可以按等级和表头提取，PDF 公告还需检查跨页表格、换行姓名和合并单元格。
+
+\Needspace{5\baselineskip}\subsection*{4.5 同类平台的启发}
+
+{\fontsize{10.4}{14.6}\selectfont\renewcommand{\arraystretch}{1.24}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.38\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue} \bfseries 参照对象 & \bfseries 与本项目相关的功能 & \bfseries 本平台的处理方式\\ \endhead
+\rowcolor{faint}学术搜索与中文文献库 & 用关键词、作者和题名定位资料 & 把类型、作者与机构放在同一检索入口，提供原始出处\\
+OpenAlex 与 DBLP & 作品、作者、机构关联及专业书目 & 保存来源编号，比较跨来源内容，保留冲突\\
+\rowcolor{faint}ORCID 与学者个人主页 & 按研究者归集成果、提供身份线索 & 将管理权审核与成果署名分别处理\\
+机构门户和公开名单 & 机构归属、项目和奖励公示 & 保存当年的名称、人员顺序和更新历史\\
+\end{longtable}}
+
+\ReportSection*{5. 学科分类与资料使用}
+
+借鉴《学科分类与代码》的层级组织方式，平台采用可维护的一级领域和二级标签。首批导航可按计算机与信息科学、数学与物理、化学与材料、生命科学与医学、工程技术、地球与环境、农业科学、经济管理与教育、人文社会科学和交叉学科组织。这些名称供界面使用，标准代码另行登记。
+
+例如一篇研究医学影像识别的论文可以同时关联医学与人工智能。管理员根据成果主要研究问题确认主领域，其他标签仍可用于筛选。按主领域汇总时，同一成果仅计一次。缺少可靠分类时，保留来源给出的分类与建议结果，直到人工确认。
+
+采集前逐项登记来源、访问途径、允许用途、可展示内容、访问频率和核验日期。优先使用公开接口或获得授权的文件。遇到登录、付费、验证码及授权范围不清的资料，停止自动读取。外部来源要求降低访问频率时，任务按要求等待。公开页保留纠错入口，证明文件由有权处理申请的人员按需查看。
+
+\ReportSection*{6. 一期范围与需求依据}
+
+P0 包括下表中的基本功能。R-07 的基础统计属于 P0，合作网络属于 P1。个性化推荐、复杂预测保留为后期选项。访谈编号与需求编号分别管理，避免把受访者编号误作功能编号。
+
+{\fontsize{10.4}{14.6}\selectfont\renewcommand{\arraystretch}{1.24}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.13\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.25\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue} \bfseries 编号 & \bfseries 一期需求 & \bfseries 问卷、访谈或资料 & \bfseries 用例 UC\\ \endhead
+\rowcolor{faint}R-01 & 合规采集与更新 & Q17、I-R03、D01 至 D08 & 01\\
+R-02 & 查重与身份核对 & Q8、Q9、I-R03 & 01、06\\
+\rowcolor{faint}R-03 & 统一管理多类成果 & Q10、Q13、I-R02 & 04、06\\
+R-04 & 领域与多条件检索 & Q10 至 Q12、I-R01 & 04\\
+\rowcolor{faint}R-05 & 门户认领与人工审核 & Q14、Q15、Q18、I-R02 & 02、03、07、08\\
+R-06 & 来源追溯与纠错申诉 & Q16、Q18、I-R01、I-R03 & 04、06、07、08、09\\
+\rowcolor{faint}R-07 & 公开统计与合作分析 & Q19、Q20、I-R03 & 05\\
+\end{longtable}}
+
+\begin{ReportDecision}优先安排来源追踪、身份核实和纠错还有一个原因。合作网络需要可信的人员关系，机构统计也依赖正确的归属。如果同名作者混在一起，界面即使完整展示了网络，用户看到的合作关系仍可能有误。因此，遇到证据不足的署名，平台保留原名并等待确认，合作分析只使用已经核实的关系。\end{ReportDecision}
+
+\ReportSection*{7. 参考资料}
+
+\href{https://help.openalex.org/api/}{OpenAlex 公开接口与作品查询}
+
+\href{https://dblp.org/db/about/copyright.html}{DBLP 书目数据使用说明}
+
+\href{https://www.crossref.org/documentation/retrieve-metadata/rest-api/}{Crossref 元数据查询}
+
+\href{https://info.orcid.org/what-is-orcid/services/public-api/}{ORCID 公开接口}
+
+\href{https://www.nsfc.gov.cn/p1/2961/2962/3648/cx.html}{国家自然科学基金委员会项目查询说明}
+
+\href{https://www.cnipa.gov.cn/jact/front/mailpubdetail.do?sysid=12&transactId=548330}{国家知识产权局专利公布公告查询说明}
+
+\href{https://www.nosta.gov.cn/pc/zh/gjkjjl/hjr2/1628.shtml}{国家科学技术进步奖获奖项目目录（2023 年度）}
+
+\href{https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=4C13F521FD6ECB6E5EC026FCD779986E}{学科分类与代码 GB/T 13745-2009}
+\end{document}

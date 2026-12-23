@@ -1,0 +1,703 @@
+\makeatletter
+\def\input@path{{LaTeX模板/}}
+\makeatother
+\documentclass{scholarflow-report}
+
+\ReportSetup{
+  project=ScholarFlow,
+  title=数据库设计说明书,
+  cover-title={数据库\\设计说明书},
+  subtitle={学术成果分享平台　关系模型、检索与缓存}
+}
+
+\begin{document}
+\MakeReportCover
+\raggedbottom
+\setlength{\tabcolsep}{5pt}
+\setlength{\parskip}{6pt}
+\sloppy
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{设计范围与数据归属}
+
+如果一篇论文同时出现在两家书目库和三位作者的主页上，平台应当保存两份来源资料，允许三位作者分别设置自己的主页，但在全站的成果总数中只计算一篇。数据库设计首先要分清这些记录各自代表什么，并保留从统计结果回到原始资料的途径。
+
+\subsection{业务资料与云服务}
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.7\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 存放位置 & \bfseries 主要内容与使用方式\\\endhead
+\rowcolor{faint}华为云 RDS for PostgreSQL & 保存学者、机构、成果、申请与审核结果。统计数量、当前公开状态和下一次采集位置均以这里保存的记录为准。\\
+对象存储服务 OBS & 按用途分设来源原件桶和认领证明桶。数据库保存对象引用及有关依据，应用验证用户权限后才允许读取。\\
+\rowcolor{faint}云搜索服务 CSS & 采用 Elasticsearch 引擎，按关键词、标识和筛选条件返回候选编号及相关性。索引可以从正式资料重新建立。\\
+应用内存与可选的 DCS & 一期在在线应用中短期保存分类树和公开排名。多实例需要共享缓存时，可以使用华为云分布式缓存服务 DCS 的 Redis 实例。\\
+\end{longtable}}
+
+\subsection{设计约定}
+
+关系模型在独立的 scholar 模式中建立。业务对象采用 UUID 编号，日期保留实际精度，具体时刻采用带时区的时间戳。来源缺失年份时保留空值，显示和统计时单独说明。数据进入正式库后仍须审核，只有审核通过且允许公开的内容才能出现在访客页面。
+
+\begin{ReportDecision}本设计包括 48 张表。第 2 节用业务实例解释关系图，第 3 节说明核心表的列和约束。完整的数据字典逐表列出全部 358 列及其默认值、引用关系和索引定义。\end{ReportDecision}
+
+\clearpage
+\linespread{1.12}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{概念模型与业务关系}
+
+\subsection{共同署名与机构归属}
+
+图中的数字表示从另一端的一条记录出发，可以关联这一端的多少条记录。1 表示恰好一条，0..1 允许暂时为空，0..* 允许出现多条，1..* 至少需要一条。
+
+\begin{ReportFigure}\includegraphics[width=147mm]{图件/成果与学者关系.pdf}\caption{学者、机构、成果参与记录和学科分类}\end{ReportFigure}
+
+假设论文有三位作者，其中两人同名。平台先按原文顺序建立三条参与记录，再逐一核对人员身份。一条记录只能确认一位学者，但同一名学者可以拥有许多条参与记录。两人都负责实验设计时，在各自记录中写入同样的职责即可。
+
+署名单位说明作者发表这篇论文时使用了哪个机构名称，任职经历记录一段时期内的工作关系。学者调动单位后，既往论文的机构统计仍按当时核实的归属计算。学校及其院系分别登记，原名和简称在核实后用于查找同一机构。
+
+\begin{ReportDecision}以一篇论文的第二处署名为例，平台可以先保存原名、次序和原件记载的机构。两位同名学者都可以成为待核实的候选。核实其中一人后，参与记录才会指向这名学者，合作网络也从这时起计算他的参与情况。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{成果类型与来源版本}
+
+\begin{ReportFigure}\includegraphics[width=147mm]{图件/成果类型与原件.pdf}\caption{成果的互斥子类型和原件归属}\end{ReportFigure}
+
+每项成果恰好属于论文、专利、科研项目和获奖中的一种。图中的四条类型关系彼此互斥。公共资料写在成果表中，论文 DOI、项目批准号等有明确适用范围的内容单独保存。程序可以用统一编号检索全部成果，也能在打开详情时读取本类型独有的资料。
+
+同一专利申请可能先公开申请文献，之后才发布授权公告。两份文献分别保存文献种类、公告号、发布日期和原件引用。计算申请数量时按申请编号归并，查询已授权专利时另行核实授权文献。
+
+成果所属机构和个人任职经历分别记录。管理员核实后，成果与机构以两个编号共同登记，这样同一家机构有多名共同作者时，机构的成果总数仍然只增加一次。
+
+\begin{ReportDecision}一份来源原件在确认归属以前可以暂时独立保存。正式成果至少要有一份来源，其中一份作为主要依据。两家机构分别提供了同一成果时，门户可以展示两个出处，全站成果总数保持不变。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{门户管理与认领材料}
+
+\begin{ReportFigure}\includegraphics[width=147mm]{图件/门户与认领关系.pdf}\caption{门户授权、个人展示设置和材料历史}\end{ReportFigure}
+
+同一学者最多对应一个个人门户。门户在有人认领之前就可以存在，管理账号暂时为空。学者取得管理权以后，可以调整主页上的显示内容。门户展示设置按门户和成果两个编号共同保存，因此一位作者隐藏某篇论文时，其他作者的主页仍可展示。
+
+申请记录描述某位用户请求管理某个门户的过程。补交材料时保留原申请编号，并为新一版说明和证明分配新的材料版本。申请人可以查看过去的驳回原因，审核人也能核对本次增加了哪些依据。
+
+申请人每次正式提交都有一个用来识别重复请求的编号。网络中断后再次提交相同请求时，平台应当返回原先的受理结果。补交新材料时则使用新的提交编号和材料版本。
+
+\begin{ReportIncident}纠错申请允许访客匿名提交。匿名回执只用来确认是否受理。申请材料及详细办理过程仍由平台检查权限后提供，不能仅凭一串回执编号读取。\end{ReportIncident}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{采集任务与批次进度}
+
+\begin{ReportFigure}\includegraphics[width=147mm]{图件/采集与正式更新.pdf}\caption{从来源读取到正式数据更新}\end{ReportFigure}
+
+一次采集可能持续数小时。后台分批读取来源，批内按行保存接收、拒绝、暂存和重复四种结果。如果重新读取了同一原件，新的批次仍会保留这次处理明细，原件版本可以沿用。缺少来源地址的错误行只能留下输入位置和原因，因此处理明细允许没有原件编号。
+
+处理服务把本批结果和下一次读取位置放入同一个数据库事务。假如操作记录写入失败，批次与进度一起撤销。如果正式成果已经保存，随后更新 CSS 时才断开连接，后台只需重新执行尚未完成的同步事项。
+
+同一来源有稳定编号时，先按来源和原编号查找，再比较内容摘要。原编号未变、内容发生变化时保留新版本。若来源没有编号，摘要只用来识别完全相同的输入。两份标题相似的资料仍须经过人工复核。
+
+\begin{ReportDecision}每次领取任务都会得到一个执行编号。提交前还要检查编号、期限和原来的读取位置。即使旧进程在网络恢复后继续运行，它也无权替新进程推进任务。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{人工复核、更新与通知}
+
+\begin{ReportFigure}\includegraphics[width=147mm]{图件/复核与消息投递.pdf}\caption{人工复核决定、资料版本和投递记录}\end{ReportFigure}
+
+同名学者是否为同一个人，不能只看相似分数。匹配候选保留参与比较的两个编号、各项得分和算法版本。管理员同意合并后，合并记录保存主记录、被合并记录以及原有关联的快照。若后来发现误判，管理员可以根据原快照恢复关联，再产生一个更高的业务版本。
+
+一项操作可以影响多份资料。例如更正一条署名时，成果与相关学者的检索资料可能都需要更新。每一项更新关联同一条操作记录，后台按对象版本分别更新索引。同一通知发给不同用户时，每位收件人有独立的站内记录，外部渠道的每次发送另行保存。
+
+合并完成后，平台保留被合并的旧记录并停止公开。独立的合并事件说明哪一条是主记录、哪些值来自旧记录。恢复旧记录时，在同一事务中还原关联、登记撤销原因并更新当前公开范围。
+
+\begin{ReportIncident}关系图按阅读主题选取主要联系。完整的物理外键由建表脚本定义。操作记录中跨对象的引用由业务服务按对象类型和编号复核。\end{ReportIncident}
+
+\clearpage
+\linespread{1.11}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{本人资料、回执与修订依据}
+
+\begin{ReportFigure}\includegraphics[width=152mm]{图件/本人资料与办理凭据.pdf}\caption{申请主体可以是登录账号，也可以是持有私密回执凭据的匿名访客}\end{ReportFigure}
+
+同一人多次登录可以建立不同会话。退出时只需要撤销本次会话。即使令牌尚未到期，账号一旦停用，在线服务也应拒绝使用旧会话。请求回执按主体、操作和请求键保存，相同业务重发时先核对路径与内容摘要。每次网络请求仍有自己的请求编号。
+
+被驳回的申请保留原来的决定和材料。申请人可以在独立草稿中编辑补充内容，只有重新提交时才产生新的材料版本。每版最多附五份证明，同一份文件可以在本人同一申请的不同版本中继续使用。
+
+\begin{ReportDecision}纠错申请可以准备多份修订。采纳时只能选用属于这份申请且与目标预期版本一致的修订。提交人凭有限回执只能知道办理状态。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{来源配置、执行与覆盖依据}
+
+\begin{ReportFigure}\includegraphics[width=152mm]{图件/配置与执行记录.pdf}\caption{每次任务引用受理时的配置，每次实际执行保留自己的编号}\end{ReportFigure}
+
+来源登记时保存第一份配置。管理员调整频率或许可后，系统保存新的版本，旧任务仍保留当时的范围与依据。再次领取任务时需要核对最新许可和配置。已停用的来源不能凭历史配置继续读取。
+
+从接口取得的一页和人工上传的文件都能产生来源原件。文件导入任务额外保存同一来源的导入编号。后台领取、重试或到期接手时，按执行编号登记开始时间、起始位置和最后一次错误。
+
+\begin{ReportDecision}公开档案通过原件关联回到核实依据。年度趋势只有在取得对应范围的覆盖证明后，才把没有成果的一年表示为零。证明缺失时保留未知状态。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{核心关系表与约束}
+
+\subsection{学者身份与机构层级}
+
+表格第一列的表头是数据库中的表名，下面依次列出各列的名称。多行同时标记为主键时，需要把这些列合在一起识别一条记录。标记必填的列如已定义默认值，可由数据库自动填写。
+
+同名学者按系统编号区分。姓名索引用来寻找候选，已核实的 ORCID 才能唯一定位学者。机构按照名称与国家或地区查找，具有权威来源编号时优先使用该编号。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries scholar & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}id & uuid & 主键 & 学者编号\\
+name & text & 必填 & 公开姓名，同名允许\\
+\rowcolor{faint}orcid & text & 可空 & 已核实的规范 ORCID\\
+research\_\allowbreak{}area & text & 可空 & 研究方向\\
+\rowcolor{faint}version & bigint & 必填 & 资料版本\\
+is\_\allowbreak{}public & boolean & 必填 & 已审核且允许公开\\
+\end{longtable}}
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries institution & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}id & uuid & 主键 & 平台机构编号\\
+name & text & 必填 & 经核对的名称\\
+\rowcolor{faint}country\_\allowbreak{}code & text & 可空 & 国家或地区\\
+parent\_\allowbreak{}id & uuid & 可空 & 上级机构\\
+\rowcolor{faint}authority\_\allowbreak{}key & text & 可空 & 来源名称与官方编号组成的标识\\
+version & bigint & 必填 & 公开资料版本\\
+\rowcolor{faint}is\_\allowbreak{}public & boolean & 必填 & 已审核且允许公开\\
+\end{longtable}}
+
+两张表都允许重名。机构的上级引用本表，写入时沿上级逐层检查，防止形成循环。历史名称在 institution\_\allowbreak{}alias 中核实后参与查询。
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{多机构任职与成果署名}
+
+任职记录保存一段人与机构的关系。署名记录则属于某一项成果，即使两次发表时使用的机构和姓名完全相同，也各自保留原始资料。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries affiliation & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}id & uuid & 主键 & 任职经历编号\\
+scholar\_\allowbreak{}id & uuid & 必填 & 学者\\
+\rowcolor{faint}institution\_\allowbreak{}id & uuid & 必填 & 任职单位\\
+start\_\allowbreak{}on & date & 可空 & 起始日期\\
+\rowcolor{faint}end\_\allowbreak{}on & date & 可空 & 结束日期\\
+evidence\_\allowbreak{}ref & text & 必填 & 任职依据\\
+\end{longtable}}
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries contribution & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}id & uuid & 主键 & 一处署名的稳定编号\\
+achievement\_\allowbreak{}id & uuid & 必填 & 所属成果\\
+\rowcolor{faint}raw\_\allowbreak{}name & text & 必填 & 原始署名\\
+position\_\allowbreak{}no & integer & 可空 & 原始次序，未知可空\\
+\rowcolor{faint}roles & text[] & 必填 & 该署名承担的职责\\
+scholar\_\allowbreak{}id & uuid & 可空 & 已核实的学者\\
+\rowcolor{faint}confirmed & boolean & 必填 & 是否已确认身份\\
+\end{longtable}}
+
+同一成果内已知的署名次序不得重复。身份未确认时 scholar\_\allowbreak{}id 为空。确认后可通过学者与成果的组合索引查询个人成果。任职结束日期不能早于开始日期。
+
+\begin{ReportDecision}合著关系通过参与记录建立。一项成果可以有许多参与记录，一名学者也可以在多项成果中出现。即使一人同时承担实验设计和写作，也只需在对应的署名位置保存这两项职责。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{正式成果与版本}
+
+成果编号在修订署名、补录资料和调整公开范围后保持不变。数据库将当前内容保存在成果表中，用版本号判断管理员打开页面之后资料是否已发生变化。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries achievement & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}id & uuid & 主键 & 统一成果编号\\
+type & text & 必填 & 论文、专利、项目或获奖\\
+\rowcolor{faint}title & varchar(500) & 必填 & 展示题名\\
+title\_\allowbreak{}normalized & text & 必填 & 供比较的题名\\
+\rowcolor{faint}year & smallint & 可空 & 成果年份，缺失时留空\\
+primary\_\allowbreak{}source\_\allowbreak{}id & uuid & 必填 & 采用的主要原件\\
+\rowcolor{faint}review\_\allowbreak{}status & text & 必填 & 审核结论\\
+visibility & text & 必填 & 公开范围\\
+\rowcolor{faint}record\_\allowbreak{}version & bigint & 必填 & 正式资料版本\\
+quality\_\allowbreak{}flags & text[] & 必填 & 质量提醒\\
+\rowcolor{faint}classified & boolean & 必填 & 是否已完成领域分类\\
+updated\_\allowbreak{}at & timestamptz & 必填 & 最近变更时间\\
+\end{longtable}}
+
+类型限定为 paper、patent、project、award。年份允许在 1800 年至采集年份次年之间。已完成分类时须恰有一个已确认的主领域。审核通过后才可以设为公开，更新时版本恰好增加一。
+
+\begin{ReportDecision}正式成果与主要原件的关系在提交时检查，因此系统可以在同一次事务中依次建立成果、详情和原件关联。漏写详情或引用了其他成果的原件时，整次提交会失败。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{论文与专利的标识}
+
+论文和专利详情都以成果编号为主键。详情中的类型固定，并与成果编号一起引用主表，防止把一项论文同时登记成专利。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries paper & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}achievement\_\allowbreak{}id & uuid & 主键 & 继承的成果编号\\
+type & text & 必填 & 固定为论文\\
+\rowcolor{faint}doi & text & 可空 & 规范 DOI\\
+venue & text & 可空 & 会议或期刊\\
+\end{longtable}}
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries patent & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}achievement\_\allowbreak{}id & uuid & 主键 & 继承的成果编号\\
+type & text & 必填 & 固定为专利\\
+\rowcolor{faint}country\_\allowbreak{}code & text & 必填 & 国家或地区\\
+application\_\allowbreak{}no & text & 可空 & 申请号\\
+\end{longtable}}
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries patent\_\allowbreak{}document & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}patent\_\allowbreak{}id & uuid & 主键 & 所属专利\\
+kind\_\allowbreak{}code & text & 主键 & 文献种类代码\\
+\rowcolor{faint}publication\_\allowbreak{}no & text & 主键 & 公布或公告号\\
+published\_\allowbreak{}on & date & 可空 & 公布或公告日\\
+\rowcolor{faint}record\_\allowbreak{}id & uuid & 必填 & 原始公开文献\\
+\end{longtable}}
+
+DOI 去除网址前缀并统一大小写后再比较。专利申请号只在同一国家或地区内比较，具体文献由申请、文献种类和公告号共同识别。申请号缺失时保留资料等待核实。
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{项目与获奖的识别范围}
+
+不同资助机构可以使用相同的项目编号。获奖目录也常在新年度重新编号，因此数据库需要在各自的发号范围内判断重复。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries research\_\allowbreak{}project & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}achievement\_\allowbreak{}id & uuid & 主键 & 继承的成果编号\\
+type & text & 必填 & 固定为科研项目\\
+\rowcolor{faint}funder & text & 必填 & 资助机构规范名称\\
+approval\_\allowbreak{}no & text & 可空 & 项目批准号\\
+\rowcolor{faint}start\_\allowbreak{}on & date & 可空 & 立项日期\\
+end\_\allowbreak{}on & date & 可空 & 结题日期\\
+\end{longtable}}
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries award & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}achievement\_\allowbreak{}id & uuid & 主键 & 继承的成果编号\\
+type & text & 必填 & 固定为获奖\\
+\rowcolor{faint}issuer & text & 必填 & 颁奖机构\\
+award\_\allowbreak{}year & smallint & 可空 & 颁奖年度\\
+\rowcolor{faint}award\_\allowbreak{}no & text & 可空 & 奖项编号\\
+grade & text & 可空 & 等级\\
+\end{longtable}}
+
+项目按规范资助机构与批准号建立唯一约束。奖励按颁奖机构、年度和编号建立唯一约束。缺号资料只生成待核实的匹配候选，管理员须比较原件和参与人后再决定。
+
+\begin{ReportDecision}同一个编号可以同时是项目批准号和奖项编号。两者分别进入对应的详情表，检索时也要结合对象类型和发号机构判断。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{学科分类与主领域}
+
+分类树上的每个领域可以有多个下级。上级为空表示根节点，层级可按上级关系计算。领域停用后保留历史归属，新分类只能使用启用中的领域。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries domain & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}id & uuid & 主键 & 领域编号\\
+code & text & 必填 & 稳定分类代码\\
+\rowcolor{faint}name & text & 必填 & 展示名称\\
+parent\_\allowbreak{}id & uuid & 可空 & 上一级领域\\
+\rowcolor{faint}enabled & boolean & 必填 & 停用后保留历史记录\\
+\end{longtable}}
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries domain\_\allowbreak{}assignment & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}achievement\_\allowbreak{}id & uuid & 主键 & 正式成果\\
+domain\_\allowbreak{}id & uuid & 主键 & 领域\\
+\rowcolor{faint}is\_\allowbreak{}primary & boolean & 必填 & 是否作为主领域统计\\
+confidence & numeric(5,4) & 可空 & 推荐结果的可信程度\\
+\rowcolor{faint}reviewer\_\allowbreak{}id & uuid & 可空 & 复核人\\
+evidence & text & 必填 & 分类依据\\
+\end{longtable}}
+
+领域代码唯一。成果与领域共同构成归属表的主键，部分唯一索引限制同一成果最多有一个主领域。确认分类时再次检查主领域是否存在。按辅助标签筛选时可同时命中多个领域，汇总总数仍按成果编号去重。
+
+\begin{ReportDecision}一篇医学影像识别论文可以同时归入医学和人工智能。领域榜默认只使用经确认的主领域，另一项标签仍可帮助用户找到该论文。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{认领申请和并发审核}
+
+申请经历草稿、已提交、验证中、审核中、已通过、已驳回和已撤回等状态。办理中的申请按门户编号建立部分唯一索引，历史申请继续保留。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries claim\_\allowbreak{}application & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}id & uuid & 主键 & 申请编号\\
+portal\_\allowbreak{}id & uuid & 必填 & 申请管理的门户\\
+\rowcolor{faint}applicant\_\allowbreak{}id & uuid & 必填 & 提交申请的账号\\
+state & text & 必填 & 申请状态\\
+\rowcolor{faint}version & bigint & 必填 & 并发控制版本\\
+material\_\allowbreak{}version & integer & 必填 & 当前证明版本\\
+\rowcolor{faint}statement & text & 必填 & 申请说明\\
+reviewer\_\allowbreak{}id & uuid & 可空 & 审核人\\
+\rowcolor{faint}decision\_\allowbreak{}reason & text & 可空 & 处理理由\\
+created\_\allowbreak{}at & timestamptz & 必填 & 创建时间\\
+\rowcolor{faint}updated\_\allowbreak{}at & timestamptz & 必填 & 最近变更\\
+\end{longtable}}
+
+管理员提交决定时，办理函数锁定对应申请，核对预期版本和账号权限，再保存决定、管理权、操作记录与站内通知。证明引用保存在 claim\_\allowbreak{}submission 中，按申请编号与材料版本共同定位。
+
+\begin{ReportIncident}例如管理员打开第 4 版申请后，申请人先撤回并产生第 5 版。管理员继续按第 4 版提交批准时，数据库返回冲突，门户管理权保持原状。\end{ReportIncident}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{采集任务与执行权}
+
+状态依次描述待执行、运行中、成功、失败、重试与已停止。等待重试的任务只有在到达下次执行时间后才允许领取。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries collection\_\allowbreak{}task & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}id & uuid & 主键 & 任务编号\\
+source\_\allowbreak{}id & uuid & 必填 & 登记来源\\
+\rowcolor{faint}created\_\allowbreak{}by & uuid & 可空 & 管理员，调度任务留空\\
+scope & jsonb & 必填 & 本次范围、频率与许可快照\\
+\rowcolor{faint}config\_\allowbreak{}version & text & 必填 & 配置版本\\
+request\_\allowbreak{}key & text & 必填 & 防止重复创建的请求标识\\
+\rowcolor{faint}state & text & 必填 & 当前任务状态\\
+retry\_\allowbreak{}count & smallint & 必填 & 已重试次数\\
+\rowcolor{faint}checkpoint & text & 可空 & 上一次成功保存的读取位置\\
+lease\_\allowbreak{}id & uuid & 可空 & 当前执行权编号\\
+\rowcolor{faint}lease\_\allowbreak{}until & timestamptz & 可空 & 执行权到期时间\\
+next\_\allowbreak{}run\_\allowbreak{}at & timestamptz & 必填 & 下次可领取时间\\
+\rowcolor{faint}stop\_\allowbreak{}requested & boolean & 必填 & 是否请求停止\\
+last\_\allowbreak{}error & text & 可空 & 最近的失败原因\\
+\rowcolor{faint}created\_\allowbreak{}at & timestamptz & 必填 & 创建时间\\
+started\_\allowbreak{}at & timestamptz & 可空 & 首次开始时间\\
+\rowcolor{faint}finished\_\allowbreak{}at & timestamptz & 可空 & 结束时间\\
+\end{longtable}}
+
+同一来源同时最多有一项运行中的任务。首次执行不计入重试次数，达到三次重试后不再增加。正在运行的任务必须同时持有执行编号和期限，其他状态下两项都应为空。
+
+\begin{ReportDecision}如果上一次读取到第 100 条，第二批的 80 条已经保存，只有索引更新中断，管理员仍应看到 180 条的进度。再次运行同步任务时，只处理尚未更新的索引，正式成果数量保持不变。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{审计日志与历史核对}
+
+审计日志记录谁在什么时间、依据什么资料作出了哪项变更。人工操作保存账号编号，自动处理保存执行身份，两者中必须且只能填写一项。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries audit\_\allowbreak{}log & \bfseries 类型 & \bfseries 约束 & \bfseries 业务含义\\\endhead
+\rowcolor{faint}id & uuid & 主键 & 独立事件编号\\
+request\_\allowbreak{}id & uuid & 必填 & 请求编号\\
+\rowcolor{faint}batch\_\allowbreak{}id & uuid & 可空 & 涉及的批次\\
+object\_\allowbreak{}type & text & 必填 & 业务对象类型\\
+\rowcolor{faint}object\_\allowbreak{}id & uuid & 必填 & 对象编号\\
+operator\_\allowbreak{}id & uuid & 可空 & 人工操作者\\
+\rowcolor{faint}system\_\allowbreak{}actor & text & 可空 & 后台任务或自动处理身份\\
+action & text & 必填 & 本次操作\\
+\rowcolor{faint}before\_\allowbreak{}ref & jsonb & 可空 & 变更前版本或受限引用\\
+after\_\allowbreak{}ref & jsonb & 可空 & 变更后版本或受限引用\\
+\rowcolor{faint}reason & text & 必填 & 处理依据\\
+algorithm\_\allowbreak{}version & text & 可空 & 采用的算法版本\\
+\rowcolor{faint}created\_\allowbreak{}at & timestamptz & 必填 & 记录时间\\
+\end{longtable}}
+
+按请求编号可以查找同一次提交的相关操作。按对象类型、编号和时间可以重现修改顺序。业务角色只追加记录，触发器拒绝普通更新与删除。数据库所有者另行管理，业务账号没有更改表结构的权限。
+
+\begin{ReportIncident}日志不保存密码、访问密钥或证明文件正文。关联材料时使用受限引用，查询变更前的资料仍须核实访问者权限。\end{ReportIncident}
+
+\clearpage
+\linespread{1.1}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{服务调用与并发写入}
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.32\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.68\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 存储入口 & \bfseries 办理顺序与限制\\\endhead
+\rowcolor{faint}access\_\allowbreak{}session & 按令牌摘要查找未过期会话。valid\_\allowbreak{}session 同时核实账号仍启用，业务服务继续检查角色和具体对象\\
+request\_\allowbreak{}receipt & 同一主体和操作下，请求键只能登记一次。把业务结果和受理记录一起提交，避免网络超时重复写入。私密内容使用受限引用\\
+\rowcolor{faint}claim\_\allowbreak{}draft & 首次暂存使用预期草稿版本 0，保存后递增草稿版本。暂存时保留正式申请版本，提交时同时核对两者\\
+claim\_\allowbreak{}attachment & 证明仅属于一份申请。单份最多 10 MiB，允许 PDF、PNG 与 JPEG。材料关联同时核对申请编号和材料版本\\
+\rowcolor{faint}claim\_\allowbreak{}submission & 保留声明、身份证据与本人确认。有效 ORCID 或机构个人主页至少一项，服务负责校验内容与真实性\\
+correction\_\allowbreak{}revision & 只有处于处理中的纠错可以登记修订。决定采纳时核对目标的实际版本，变更正式内容与保存决定使用同一次事务\\
+\rowcolor{faint}delivery\_\allowbreak{}attempt & 首次加最多三次自动重试。此后每次人工重发必须保留管理员和理由，成功渠道不再发送\\
+\end{longtable}}
+
+管理员批准认领时，应用先验证会话和核验确认，再调用 decide\_\allowbreak{}claim。批准未附说明时，数据库使用已核验证据作为记录依据。驳回理由去除两端空白后至少十个字符。需外发时应用在提交之前登记投递待办。
+
+\begin{ReportIncident}正文和附件存入不同位置。数据库仅保存受限引用。回执、日志和通知都不能代替访问授权。\end{ReportIncident}
+
+\clearpage
+\linespread{1.12}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{任务进度和公开查询}
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.32\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.68\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 数据库对象 & \bfseries 用途\\\endhead
+\rowcolor{faint}source\_\allowbreak{}config & 按来源及版本保存当时的许可、入口和频率。创建、更新和执行任务时分别核对授权\\
+source\_\allowbreak{}import & 登记上传者、私有原件引用及格式。每份 CSV 或 JSON Lines 最多 50 MiB\\
+\rowcolor{faint}collection\_\allowbreak{}task & 记录名称、模式、计划时间、并发版本和前序任务。保存最近错误的阶段、原因、发生时间和可重试标记\\
+task\_\allowbreak{}attempt & 每次领取使用不同执行编号，记录有效执行的起止时间、读取位置和失败情况\\
+\rowcolor{faint}task\_\allowbreak{}progress & 先分别汇总行明细、待复核候选和索引事项，再按任务编号连接，避免多表连接重复统计\\
+profile\_\allowbreak{}source & 一条出处指向学者或机构中的一种。返回公开档案时再核实是否可以展示来源\\
+\rowcolor{faint}annual\_\allowbreak{}coverage & 按当前统计范围和年份登记覆盖证明。写入时推进公开版本，较早的缓存随之失效\\
+\end{longtable}}
+
+管理员停止或重试任务时，control\_\allowbreak{}task 核对操作者与任务版本。正常重试至少等待 30、60、120 秒。来源要求等待更久时，调度服务把来源指定的最早时间写入 next\_\allowbreak{}run\_\allowbreak{}at。
+
+\begin{ReportDecision}verify\_\allowbreak{}work\_\allowbreak{}page 保存原位置，按全部可见结果计算类型、年份、机构和领域分组。每个分组返回编号、名称与数量。调用方仍要根据当次允许展示的内容补充详情及来源。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{查询与索引设计}
+
+\subsection{查询条件与索引顺序}
+
+当用户从学者主页进入成果列表时，系统先沿参与记录找到已确认的成果编号，再核对正式成果是否公开。管理员处理审核队列时只关心尚未办理的申请。两种查询分别使用不同的索引，以减少重复读取和排序。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.27\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.38\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 访问场景 & \bfseries 索引列及适用条件 & \bfseries 选择理由\\\endhead
+\rowcolor{faint}公开成果列表 & 成果类型、年份降序、编号。仅收录审核通过且公开的记录。 & 同一年份的结果按编号稳定排序，未知年份排在后面。\\
+按学者查询成果 & 学者编号、成果编号。仅收录身份已核实的署名。 & 同名候选和未核实的原始署名不会计入个人统计。\\
+\rowcolor{faint}机构和领域筛选 & 机构或领域编号在前，成果编号在后。 & 关联表原有主键从成果出发，反向索引支持从机构或学科开始查询。\\
+办理中的申请 & 门户编号唯一，仅覆盖已提交、验证中和审核中。 & 两份同时提交的申请无法占用同一个门户，已结束的申请仍然可查。\\
+\rowcolor{faint}后台任务 & 下次执行时间、任务编号，仅覆盖等待领取和重试的记录。 & 后台先检查已经到期的任务，多个进程领取时再对任务加锁。\\
+操作历史 & 对象类型、对象编号、时间降序。 & 可以先查询最近一次改动，再追查它属于哪个请求。\\
+\end{longtable}}
+
+\subsection{索引规模与代价}
+
+PostgreSQL 创建主键和唯一约束时也会建立索引。当前模型共登记 122 个索引，已包含自动生成的部分。外键引用列根据常用访问方向选择索引。插入密集的批次明细以批次和行号为主键，另外保留从原件反查处理历史的入口。
+
+\begin{ReportIncident}题名索引只取规范题名前 150 个字符，适合初步缩小候选范围。确认是否为同一成果时，仍要比较完整题名、强标识、年份和来源。\end{ReportIncident}
+
+\clearpage
+\linespread{1.11}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{统计结果与版本一致性}
+
+假设 A 和 B 是两篇论文。论文 A 由甲、乙、丙三人共同署名，论文 B 由甲、乙两人完成。两个来源都收录了论文 A，核实后分别保留原件，正式成果只有一项。合作次数可以按下面的过程计算。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.29\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.36\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 统计项目 & \bfseries 计算依据 & \bfseries 本例结果\\\endhead
+\rowcolor{faint}正式论文数量 & 两篇论文各有一个正式编号。 & 共两篇，重复来源没有增加篇数。\\
+合作网络 & 同一篇论文先按学者编号去重，再将编号按固定顺序两两配对。 & 甲乙合作两次，甲丙、乙丙各一次，没有自己与自己的关系。\\
+\rowcolor{faint}机构排名 & 按成果和所属机构去重。若两个机构仅共同署名论文 A，则两家各计一次。 & 两家并列第一，合计的机构次数可能大于全站的成果数。\\
+撤回论文 A & 从当前公开集合中剔除论文 A，再查询合作关系。 & 只剩论文 B，甲乙合作一次。\\
+\end{longtable}}
+
+\subsection{原始顺序与当前可见范围}
+
+检索快照保存查询条件摘要、对象类型、每页数量、候选顺序和首次可见的编号。有效期为五分钟。应用以相同的数据库读取视图重新核实筛选条件，再从原来属于这一页的位置中排除已撤回的内容。总数与各组数量由全部仍符合条件的记录计算。
+
+\begin{ReportDecision}若最初的顺序为 A、B、C、D、E，每页两项，管理员撤回 A 和 E 后，第一页只显示 B，第二页仍然显示 C、D。当前总数为三，第二页之后已经没有可见记录。为了让已读条目保持原位，第一页不从第二页取数填满空位。\end{ReportDecision}
+
+查询凭据失效或更换条件时需要重新查询。若无法从 RDS 核实当前权限，应用返回暂时不可用并附请求编号。任何历史快照都不能单独决定哪些记录可以展示。
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{华为云 CSS 检索设计}
+
+\subsection{成果、学者和机构分别建索引}
+
+平台采用 CSS 中的 Elasticsearch 引擎，使用 7.10.2 兼容的映射格式。成果、学者和机构分别建立索引，文档编号采用相应业务对象的 UUID。正文中的版本是本地验证基线，云上可选版本取决于目标区域。建立新索引后再切换读取别名，便于在词库或映射变化时重建。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.21\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.44\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 数据项 & \bfseries 映射类型 & \bfseries 用途\\\endhead
+\rowcolor{faint}achievement\_\allowbreak{}id、type & keyword & 成果的稳定编号和类别，用于过滤、去重和同分排序。\\
+title、authors、institutions、domains & text & 题名、署名、机构名和学科名用于全文检索，另设精确值与单字检索子项。\\
+\rowcolor{faint}title\_\allowbreak{}normalized、identifiers & keyword & 规范题名和类型相关标识用于准确比较，同时保留 DOI、编号中的特殊符号。\\
+author\_\allowbreak{}ids、institution\_\allowbreak{}ids、domain\_\allowbreak{}ids & keyword 数组 & 按已核实的人员、机构与领域筛选。同类条件可以同时传入多个值。\\
+\rowcolor{faint}year、record\_\allowbreak{}version & integer、long & 用于年份范围与更新版本检查。年份未知时省略该值。\\
+source\_\allowbreak{}name、source\_\allowbreak{}url & keyword & 保留允许公开的出处，网址不建立倒排索引。\\
+\rowcolor{faint}collected\_\allowbreak{}at、updated\_\allowbreak{}at & date & 分别说明何时采集、何时更新。\\
+review\_\allowbreak{}status、visibility、quality\_\allowbreak{}flags & keyword & 保存公开状态与质量提醒。正式权限仍由 RDS 核实。\\
+\end{longtable}}
+
+学者和机构使用各自的编号、名称、领域和已公开成果编号。学者可以增加任职单位，机构可以增加审核过的别名。映射采用严格模式，意外增加的数据项会引发写入错误。写入程序仅选择允许公开的内容，受限资料不会发送到检索集群。 只有核实并允许公开的个人资料才能参与索引构建，详情页的联系方式始终由正式库的权限控制。
+
+\clearpage
+\linespread{1.12}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{中文分词与相关性}
+
+基线映射采用内置 cjk 分析器处理姓名、标题和研究领域。以“学术成果”为例，分析器会产生“学术”“术成”“成果”三个相邻词组，便于查找包含相同片段的论文。对于单字和较短的人名，可使用采用 standard 分析器的 chars 子项。精确名称比较使用 exact 子项。
+
+技术名词中的标点有时会在分词时消失。例如，本地测试中 C++ 经 cjk 分析后只剩下 c。对技术名称应同时核对保留符号的规范原文，不能据此判定 C 和 C++ 相同。若在 CSS 使用 IK 自定义词库，应先用学科词、短人名和中英文混排样本比较召回结果，再重建索引。
+
+\subsection{候选顺序与分面统计}
+
+搜索先判断当前对象类型的标识是否精确命中。按相关性排序时，成果题名、作者、机构、领域的全文检索权重分别为 3、2、1.5、1。若原始 BM25 得分为 b，文本分取 b / (1 + b)，空关键词的文本分为零。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.27\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.57\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 排序因素 & \bfseries 比重 & \bfseries 计算方式\\\endhead
+\rowcolor{faint}文本相似度 & 50\% & 使用归一化后的全文检索得分。\\
+标识精确命中 & 20\% & 命中为一，同时使用独立的首要排序条件保证优先。\\
+\rowcolor{faint}作者或机构匹配 & 15\% & 查询指定了对应编号且命中时计一。\\
+发表时间 & 10\% & 最近两年取一，之后每早一年减少 0.1，最低为零。未知年份计零。\\
+\rowcolor{faint}资料质量 & 5\% & 无关键提醒取一，存在提醒取 0.6。\\
+\end{longtable}}
+
+类型、机构、领域和年度采用 terms 聚合。不同类别的条件同时满足，同类多值满足其一即可。示例每组最多返回 50 个桶，这些数量只用于检查候选。页面分组按 RDS 复核后的全集重新计算。示例每批读取 100 条。应用分批取得完整候选后应用上述排序规则，同分时依次比较年份、规范名称与编号。
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{索引同步与重建}
+
+假设管理员发现一篇论文的年份录错，核实后把 2023 年改为 2024 年。成果编号保持不变，记录版本从 7 增加到 8。若随后又发现证据不充分，需要还原旧值，此时产生第 9 版。这样后台即使收到较早发出的第 8 版更新请求，也可以识别它已经过期。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.27\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.36\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.37\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 操作 & \bfseries RDS 中保存的资料 & \bfseries CSS 的处理方式\\\endhead
+\rowcolor{faint}保存正式变更 & 更新成果，登记操作、更新记录和同步事项。 & 事务提交前不向检索服务发送更新。\\
+同步公开记录 & 后台领取事项并核对对象编号、最新版本与公开状态。 & 按当前允许公开的内容更新同一文档，完成后记录同步结果。\\
+\rowcolor{faint}撤回公开 & 同步事项标记为移除，当前权限先行生效。 & 后台删除公开文档。较旧版本的请求到达时以 RDS 最新版本为准。\\
+集群暂时不可用 & 保留待办，记录错误与下次尝试时间。 & 服务恢复后按对象逐项处理，已被新版本取代的旧任务标记为过期。\\
+\end{longtable}}
+
+\subsection{从正式资料恢复索引}
+
+同一对象的同步由一个执行进程顺序处理。领取待办后先检查正式版本，无法确定上次写入是否成功时，再按当前版本执行同一操作。后台需要定期对照公开索引与正式资料，修正因中断而未能完成的更新。
+
+重建前记录正式资料的版本和待办位置，在一个新的物理索引中加载当前允许公开的内容。重建期间继续保存业务变更，再重放这段时间内产生的同步事项。切换别名前，分别用已撤回的成果、同名学者和跨机构论文检查结果、排序与统计数量。
+
+\begin{ReportDecision}正式成果的新增和修改由数据库触发器保存更新记录。学者、机构和关联关系的改动还需要业务服务确定影响范围，在同一事务中写入对应的更新记录与待办。相关人员的姓名或机构归属变化时，也要刷新引用它们的成果文档。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{热点数据缓存}
+
+\subsection{分类树与机构排行榜}
+
+一期只有一台在线 ECS，可以先使用应用内存保存频繁读取的公开结果。将来增加在线实例时，如需共享缓存，可在同一区域的 VPC 内使用华为云分布式缓存服务 DCS 的 Redis 实例。无论缓存放在哪里，数据是否仍可展示都由正式数据库决定。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.23\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.33\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.44\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 内容 & \bfseries 缓存键的组成 & \bfseries 建议有效期和更新方式\\\endhead
+\rowcolor{faint}公开分类树 & 分类版本、语言、起始领域 & 十分钟。修改名称、层级或启用状态时，同时更新分类版本。只保存树结构。\\
+机构排行榜 & 公开版本、成果类型、时间范围、主领域、排序和返回条数 & 六十秒。成果归属、审核状态或公开范围发生变化时，下一次请求读取新版本。\\
+\rowcolor{faint}统计分组 & 公开版本与全部规范化筛选条件 & 三十秒。计算规则变化会影响历史结果，因此规则版本也要进入缓存键。\\
+检索快照 & 随机查询凭据及绑定的条件摘要 & 五分钟。保留候选次序，每次翻页仍从正式库检查公开范围。\\
+\end{longtable}}
+
+\subsection{撤回后的下一次访问}
+
+例如，旧排行榜是在公开版本 41 下计算的。管理员撤回论文时，数据库在同一次提交中把公开版本推进到 42。下一次请求先读取版本 42，再按这个版本查找缓存。即使旧结果仍保留几十秒，它也不会被当前请求采用。
+
+生成缓存时，版本与统计结果必须来自同一份一致读取。写入较慢的旧计算只能写回旧键。相同条件同时失效时由一个请求重新计算，其余请求短暂等待。缓存不可用时直接查询 RDS，正式库不可用时停止返回结果。
+
+\begin{ReportIncident}缓存有效期是设计初值。公开版本由共享记录维护，批量写入时应合并更新，避免大量事务争用同一条版本记录。认领证明、联系方式、审核详情和个人权限不进入公共缓存。\end{ReportIncident}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{数据库访问与恢复}
+
+\subsection{按服务划分权限}
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.27\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.73\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 使用身份 & \bfseries 允许执行的操作\\\endhead
+\rowcolor{faint}建模与迁移账号 & 创建表和索引，维护存储函数和数据库权限。只在初始化或经批准的结构变更期间使用。\\
+在线应用账号 & 查询公开视图，按业务权限受理申请、处理审核和查看证明引用，按需登记任务。账号身份来自已校验的会话。\\
+\rowcolor{faint}后台任务账号 & 领取任务，写入来源、批次和处理明细，执行允许的资料更新并登记同步结果。没有读取认领证明桶的权限。\\
+运维与复核人员 & 依据工单查询必要的运行日志或受限操作记录。恢复备份、授予权限和审核业务决定分别授权。\\
+\end{longtable}}
+
+数据库通过 RDS 内网地址连接并启用 SSL。业务账号与建表账号分开管理，连接凭据由部署环境提供。操作记录引用的证明文件保存在 OBS 私有桶中，应用首先检查申请人与材料的关系，再读取原件。
+
+\subsection{恢复顺序}
+
+当错误批次需要回退时，优先按原件和更新记录修订受影响的对象。若影响范围无法单独处理，可以把 RDS 自动备份恢复到隔离的新实例。核对恢复点之后的撤回记录、账号停用和门户权限，确认不会重新公开已经受到限制的材料。
+
+数据库恢复后，逐项核对 OBS 原件、对象名和内容摘要。清除失效的检索快照，更换缓存命名空间，再从正式资料重建 CSS 公开索引。恢复点之后有变化且尚未核实的内容暂时保持隐藏。
+
+\begin{ReportDecision}本设计把账号创建与生产授权留给部署环境处理。建表脚本没有创建云账号，也没有内置数据库密码。办理函数中的身份参数由服务端填写，客户端提交的审核人编号不能作为授权依据。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{本地验证记录}
+
+\subsection{关系模型与业务规则}
+
+在隔离的 PostgreSQL 16.16 测试库中执行建表、业务约束与分页查询脚本。系统目录包含 48 张表、358 列和 77 项外键约束。下表是回滚式测试的部分结果。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.31\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.33\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.36\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 验证场景 & \bfseries 测试操作 & \bfseries 本地结果\\\endhead
+\rowcolor{faint}数据与详情类型 & 向已有论文追加专利详情，删除论文详情，重复另一篇论文的 DOI。 & 三次错误写入均被约束拒绝。\\
+分类与身份 & 设置循环上级，添加第二个主领域，保留同名学者。 & 错误分类被拒绝，同名学者可以分别登记。\\
+\rowcolor{faint}批次与同步 & 使用无效执行编号确认批次，再尝试在待办未完成时结束任务。 & 读取位置保持原值，未完成同步时无法标记成功。\\
+共同作者认领 & 两位作者引用同一论文，分别申请不同门户。 & 两份申请独立办理。审核日志写入失败时，授权随事务撤销。\\
+\rowcolor{faint}撤回后翻页 & 从五项候选中撤回第一项和最后一项。 & 总数降至三，第二页仍有两项，后续页为空。\\
+\end{longtable}}
+
+\subsection{检索配置验证}
+
+本地 Elasticsearch 7.10.2 接受成果、学者和机构三套映射。每类写入一份公开样例及一份受限测试样例，查询都只命中公开项。成果示例另外验证了中文分词、DOI 精确查询和四类分面统计。受限样例只用于隔离环境的反向测试。
+
+\begin{ReportIncident}本地测试验证了映射、约束与样例结果。华为云的实例权限、分布式集群表现和缓存命中率尚未实测。\end{ReportIncident}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\subsection{并发审核的实际结果}
+
+同一份认领申请处于审核中，当前版本为 4。测试通过两个独立的 PostgreSQL 连接，分别模拟申请人撤回和审核人批准。两个连接都使用第 4 版，测试程序还检查了第二个连接是否确实在等待第一个连接释放行锁。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.21\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.4\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 时间顺序 & \bfseries 申请人所在的连接 & \bfseries 审核人所在的连接\\\endhead
+\rowcolor{faint}第一步 & 提交撤回请求，数据库锁定申请，事务暂未提交。 & 仍持有第 4 版申请的资料。\\
+第二步 & 继续持有行锁。 & 提交批准请求。数据库显示此连接正在等待行锁。\\
+\rowcolor{faint}第三步 & 事务提交，申请变为已撤回，版本为 5。 & 取得行锁后发现版本已变化，返回 CONFLICT。\\
+\end{longtable}}
+
+重新读取门户和站内消息时，管理账号仍为空，申请停留在已撤回状态，只有一条对应通知。这个场景验证了撤回先取得行锁时的结果。
+
+\subsection{一万条模拟成果的执行计划}
+
+测试库写入 9,000 篇论文和 1,000 个科研项目。每条成果均有原件引用、详情和对应的更新事项。收集表统计信息后，使用 EXPLAIN ANALYZE 观察实际执行计划。
+
+{\fontsize{10.3}{13.8}\selectfont\renewcommand{\arraystretch}{1.28}\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.4\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.25\linewidth-2\tabcolsep\relax}}
+\rowcolor{tableblue}\bfseries 查询 & \bfseries 实际使用的索引 & \bfseries 返回结果\\\endhead
+\rowcolor{faint}按年份降序读取公开项目首页 & achievement\_\allowbreak{}list & 20 条\\
+精确查询论文 DOI & paper\_\allowbreak{}doi\_\allowbreak{}key & 1 条\\
+\end{longtable}}
+
+\begin{ReportDecision}这两次查询验证的是数据库能否利用索引缩小读取范围。网页响应还包括 CSS 检索、权限复核和网络传输，单条 SQL 的耗时无法代表平台在并发访问时的响应时间。\end{ReportDecision}
+
+\clearpage
+\linespread{1.18}\fontsize{11.6}{15.4}\selectfont
+
+\ReportSection{配套模型与参考资料}
+
+概念模型可用 diagrams.net 打开，七张图分别说明核心业务联系。物理模型使用 DBML 表示，由解析器读回后核对了全部 48 张表、358 列和 77 项外键。完整的数据字典列出各表默认值和约束，部分唯一索引、延迟检查和触发器的执行逻辑以 PostgreSQL 脚本为准。
+
+新建库依次运行 01 至 04。已有数据的安装须先核对历史配置、授权、证明与回执，不能直接按空库脚本重建。回滚式验证覆盖任务控制、证明归属、审批冲突、修订版本和投递历史。
+
+\subsection{数据库与对象存储}
+
+{\fontsize{10.4}{12.5}\selectfont \href{https://support.huaweicloud.com/productdesc-rds-pg/zh-cn_topic_0043898356.html}{华为云 RDS for PostgreSQL 支持的数据库版本}\\[1pt]\href{https://support.huaweicloud.com/usermanual-rds-pg/rds_pg_connect_05.html}{RDS for PostgreSQL 的内网连接与 SSL}\\[1pt]\href{https://support.huaweicloud.com/usermanual-rds-pg/rds_09_0029.html}{RDS for PostgreSQL 的指定时间点恢复}\\[1pt]\href{https://support.huaweicloud.com/bestpractice-obs/obs_05_0410.html}{ECS 通过华为云内网访问 OBS}\\[1pt]\href{https://support.huaweicloud.com/bestpractice-obs/obs_05_2401.html}{使用 ECS 委托的临时安全凭证访问 OBS}\par}
+
+\subsection{检索与缓存服务}
+
+{\fontsize{10.4}{12.5}\selectfont \href{https://support.huaweicloud.com/intl/zh-cn/usermanual-css/css_01_0008.html}{CSS 的 Elasticsearch 集群版本与安全模式}\\[1pt]\href{https://support.huaweicloud.com/usermanual-css/css_01_0063.html}{CSS 中 Elasticsearch 集群的内网访问}\\[1pt]\href{https://support.huaweicloud.com/usermanual-css/css_01_0109.html}{CSS 集群用户与索引授权}\\[1pt]\href{https://support.huaweicloud.com/usermanual-css/css_01_0034.html}{CSS 中的中文分析与自定义词库}\\[1pt]\href{https://support.huaweicloud.com/usermanual-dcs/dcs-ug-0312007.html}{DCS 的 Redis 网络连接要求}\par}
+
+\subsection{关系约束、索引和分词}
+
+{\fontsize{10.4}{12.5}\selectfont \href{https://www.postgresql.org/docs/16/ddl-constraints.html}{PostgreSQL 16 的主键、外键和检查约束}\\[1pt]\href{https://www.postgresql.org/docs/16/indexes-partial.html}{PostgreSQL 16 的部分索引}\\[1pt]\href{https://www.elastic.co/guide/en/elasticsearch/reference/7.10/analysis-lang-analyzer.html}{Elasticsearch 7.10 的语言分析器}\\[1pt]\href{https://www.elastic.co/guide/en/elasticsearch/reference/7.10/search-aggregations-bucket-terms-aggregation.html}{Elasticsearch 7.10 的 terms 聚合}\par}
+
+\begin{ReportDecision}首次验证应使用空白测试库，按编号依次执行脚本，最后运行回滚式测试。已有正式资料的数据库需要单独编写迁移方案。\end{ReportDecision}
+
+\end{document}

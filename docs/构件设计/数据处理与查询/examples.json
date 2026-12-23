@@ -1,0 +1,49 @@
+{
+  "retry": {"retry_after": [90, 0, 0], "times": [0, 90, 150, 270]},
+  "batches": {"sizes":[100,80],"counts":[164,4,10,2],"before_failure":100,"after_failure":180},
+  "window": {"start":"2026-06-07","end":"2026-06-15","updates":[["2026-06-06","A"],["2026-06-07","C"],["2026-06-07","B"],["2026-06-14","A"],["2026-06-15","D"]],"ordered":["B","C","A"]},
+  "inputs":[["甲","17",{"title":"成果检索","year":2025}],["甲","17",{"year":2025,"title":"成果检索"}],["甲","17",{"title":"成果搜索","year":2025}],["乙","17",{"title":"成果检索","year":2025}],["甲",null,{"title":"成果检索"}],["甲",null,{"title":"成果检索"}]],
+  "input_kinds":["new","duplicate","revision","new","new","duplicate"],
+  "doi":[[" HTTPS://DOI.ORG/10.1000/ABC ","10.1000/abc"],["doi:10.1000/abc","10.1000/abc"],["10.1000/a b",null]],
+  "titles":["成果检索","成果搜索"],
+  "title_score":0.475,
+  "work_score":0.71375,
+  "decisions":[
+    ["work",[1,1,0,1,0],false,0.75,"review"],
+    ["work",[1,1,1,0.5,0],false,0.90,"high"],
+    ["work",[1,1,1,1,1],true,1,"conflict"],
+    ["author",[1,1,0,0.5,1],false,0.75,"review"],
+    ["author",[1,1,0,0,1],false,0.70,"review"],
+    ["author",[1,1,1,0.2,1],false,0.92,"high"],
+    ["author",[1,1,0,1,1],true,0.80,"conflict"]
+  ],
+  "current_year":2026,
+  "hits":[
+    {"id":"B","b":4,"exact":0,"entity":0,"year":2025,"quality":1,"score":0.55},
+    {"id":"C","b":1,"exact":0,"entity":0,"year":2026,"quality":0.6,"score":0.38},
+    {"id":"A","b":0,"exact":1,"entity":0,"year":2015,"quality":1,"score":0.25}
+  ],
+  "relevance":["A","B","C"],
+  "year_desc":["A","C","B"],
+  "snapshot":["A","B","C","D","E"],
+  "page_size":2,
+  "pages":[
+    [["B","E"],1,["A"],3,true],
+    [["B","E"],2,["C","D"],3,false],
+    [["A","B","E"],1,[],2,true]
+  ],
+  "papers":[
+    ["A",["S1","S2","S3"],["甲","乙"],2021],
+    ["A",["S1","S2","S3"],["甲","乙"],2021],
+    ["B",["S1","S1","S2"],["甲","甲","乙"],2024],
+    ["C",["S3",null],["丙"],2024],
+    ["D",[],[],2025]
+  ],
+  "stats":[
+    {"hidden":[],"count":4,"scholars":3,"unassigned":1,"ranking":{"甲":[2,1],"乙":[2,1],"丙":[1,3]},"edges":{"S1-S2":2,"S1-S3":1,"S2-S3":1}},
+    {"hidden":["A"],"count":3,"scholars":3,"unassigned":1,"ranking":{"甲":[1,1],"乙":[1,1],"丙":[1,1]},"edges":{"S1-S2":1}}
+  ],
+  "networks":[[1,100,3,false],[2,100,1,true],[1,2,1,true],[3,100,0,true]],
+  "coverage":[2021,2022,2024,2025],
+  "annual":[1,0,null,2,1]
+}

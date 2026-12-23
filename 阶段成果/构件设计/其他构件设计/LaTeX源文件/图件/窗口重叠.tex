@@ -1,0 +1,29 @@
+\documentclass[border=3mm]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFileExists{SourceHanSerifSC-Regular.otf}{\setCJKmainfont[Path=./,FakeBold=.65,BoldFont=SourceHanSerifSC-Regular.otf,BoldFeatures={FakeBold=2.3}]{SourceHanSerifSC-Regular.otf}}{\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont[FakeBold=.65,AutoFakeBold=2]{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}}
+\setmainfont{TeX Gyre Heros}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{143955}
+\definecolor{sea}{HTML}{126255}
+\definecolor{warm}{HTML}{86520D}
+\definecolor{rulec}{HTML}{99B7CA}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=-1mm,font=\fontsize{9.6}{12}\selectfont,>=Stealth]
+\definecolor{sky}{HTML}{E8F2FB}
+\definecolor{mint}{HTML}{E5F4F0}
+\definecolor{sand}{HTML}{FFF2DD}
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (13,0) {前次任务};
+\fill[sky] (35,-4) rectangle (99,4);
+\draw[->,ink!80,line width=.8pt] (35,0) -- (99,0);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (35,-9) {6 月 1 日};
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (99,-9) {6 月 8 日};
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (13,22) {本次任务};
+\fill[mint] (86,18) rectangle (153,26);
+\draw[->,ink!80,line width=.8pt] (86,22) -- (153,22);
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (86,13) {6 月 7 日};
+\node[align=center,text=ink,font=\fontsize{9.4}{12}\selectfont] at (153,13) {6 月 15 日};
+\draw[dashed,warm,line width=.8pt] (86,4) -- (86,18);
+\draw[dashed,warm,line width=.8pt] (99,4) -- (99,18);
+\node[align=center,text=warm,font=\fontsize{9.4}{12}\selectfont] at (92,32) {两次读取都包含 6 月 7 日的变动，重复输入按原件识别。};
+\end{tikzpicture}\end{document}

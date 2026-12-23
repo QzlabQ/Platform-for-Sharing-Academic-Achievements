@@ -1,0 +1,45 @@
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[UTF8,fontset=none]{ctex}
+\IfFontExistsTF{Cambria}{\setmainfont{Cambria}}{\setmainfont{TeX Gyre Pagella}}
+\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont{Source Han Serif SC}}{\setCJKmainfont{FandolSong-Regular.otf}}
+\usetikzlibrary{arrows.meta}
+\definecolor{sfblue}{HTML}{194869}
+\definecolor{sfteal}{HTML}{28695F}
+\definecolor{sfline}{HTML}{AFC4D3}
+\definecolor{sflight}{HTML}{EDF4F9}
+\definecolor{sfmint}{HTML}{EAF5EF}
+\definecolor{sfgold}{HTML}{F9F1DF}
+\tikzset{
+ band/.style={rounded corners=2pt,draw=sfline,fill=sflight},
+ card/.style={rounded corners=2pt,draw=sfline,fill=white,align=center,
+ minimum height=8mm,inner xsep=1mm,inner ysep=1mm,font=\fontsize{9.6}{13}\selectfont},
+ flow/.style={-{Stealth[length=1.6mm]},draw=sfteal,line width=.85pt,shorten <=.3mm,shorten >=.3mm},
+ call/.style={-{Stealth[length=1.6mm]},draw=sfblue,line width=.85pt,shorten <=.3mm,shorten >=.3mm},
+ note/.style={font=\fontsize{8.5}{11}\selectfont,inner sep=1pt,fill=white},
+ labelbox/.style={anchor=west,text=sfblue,font=\small\bfseries}}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+
+\path[band] (0,2) rectangle (7.1,6.2);
+\path[band,fill=sfmint] (8.05,2) rectangle (15.15,6.2);
+\node[labelbox] at (.24,5.88) {在线应用};
+\node[labelbox] at (8.29,5.88) {独立后台进程};
+\foreach \x/\y/\v in {1.75/4.98/管理后台,5.33/4.98/认证服务,
+ 1.75/3.85/检索服务,5.33/3.85/统计服务,3.54/2.72/门户与认领服务}{
+ \node[card,text width=28mm] at (\x,\y) {\v};
+}
+\node[card,text width=26mm] (collect) at (9.77,4.3) {数据采集服务};
+\node[card,text width=26mm] (etl) at (13.38,4.3) {数据处理服务};
+\draw[flow] (collect.east) -- (etl.west);
+\node[note,fill=sfmint] at (11.57,5.04) {批次交接};
+\node[card,fill=sfgold,text width=52mm] (db) at (7.58,.49) {PostgreSQL · 任务与待办};
+\draw[call] (3.54,2) |- (db.west);
+\draw[flow] (11.58,2) |- (db.east);
+\node[note,anchor=east] at (3.48,1.34) {登记任务和待办};
+\node[note,anchor=west] at (11.63,1.34) {领取任务并写回状态};
+\node[font=\footnotesize] at (3.55,6.77) {浏览器通过 HTTPS 访问};
+\draw[call] (3.55,6.55) -- (3.55,6.2);
+\node[font=\footnotesize] at (11.60,6.77) {采集服务访问已核验来源};
+\draw[call] (11.60,6.2) -- (11.60,6.54);
+\end{tikzpicture}
+\end{document}
