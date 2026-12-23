@@ -1,0 +1,58 @@
+@import 'tailwindcss';
+
+:root {
+  --primary: #2358d8;
+  --primary-hover: #1947b8;
+  --primary-soft: #edf3ff;
+  --accent: #0f8184;
+  --ink: #17233d;
+  --text: #1d2939;
+  --muted: #667085;
+  --canvas: #f5f7fb;
+  --surface: #fff;
+  --line: #dfe6f0;
+  --success: #08795a;
+  --warning: #a84e0b;
+  --danger: #b42318;
+  --header-h: 68px;
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-surface: var(--surface);
+}
+
+@layer base {
+  body {
+    min-width: 1080px;
+    background: var(--canvas);
+    color: var(--text);
+    font: 14px/1.6 'Microsoft YaHei', 'PingFang SC', 'Source Han Sans SC', sans-serif;
+    overflow-wrap: anywhere;
+  }
+
+  button:enabled {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 3px;
+  }
+}
+
+.shell {
+  width: min(1376px, 100% - 48px);
+  margin-inline: auto;
+}
+
+@media (max-width: 1219px) {
+  .shell {
+    width: calc(100% - 32px);
+  }
+}
