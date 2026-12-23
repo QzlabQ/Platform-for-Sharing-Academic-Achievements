@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: scholar-worker
+  main:
+    web-application-type: none
+    keep-alive: true
