@@ -2,6 +2,7 @@ name: scholarflow-worker
 services:
   worker:
     image: scholarflow/worker:${SF_IMAGE_TAG:?SF_IMAGE_TAG}
+    platform: linux/amd64
     pull_policy: never
     restart: unless-stopped
     read_only: true

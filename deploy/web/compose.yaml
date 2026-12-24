@@ -2,6 +2,7 @@ name: scholarflow-web
 services:
   frontend:
     image: scholarflow/frontend:${SF_IMAGE_TAG:?SF_IMAGE_TAG}
+    platform: linux/amd64
     pull_policy: never
     restart: unless-stopped
     depends_on:
@@ -26,6 +27,7 @@ services:
       options: {max-size: "10m", max-file: "3"}
   web:
     image: scholarflow/web:${SF_IMAGE_TAG:?SF_IMAGE_TAG}
+    platform: linux/amd64
     pull_policy: never
     restart: unless-stopped
     read_only: true
