@@ -3,21 +3,35 @@ name: scholarflow-local
 services:
   postgres:
     image: postgres:16.16
+    entrypoint: ["/bin/sh", "/opt/scholarflow/postgres.sh"]
+    command: ["postgres"]
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${SF_DB_NAME:?set SF_DB_NAME in .env.local}
-      POSTGRES_USER: ${SF_DB_MIGRATION_USER:?set SF_DB_MIGRATION_USER in .env.local}
-      POSTGRES_PASSWORD: ${SF_DB_MIGRATION_PASSWORD:?set SF_DB_MIGRATION_PASSWORD in .env.local}
+      POSTGRES_USER: sf_bootstrap
+      SF_DB_MIGRATION_USER: ${SF_DB_MIGRATION_USER:?set SF_DB_MIGRATION_USER}
+      SF_DB_MIGRATION_PASSWORD: ${SF_DB_MIGRATION_PASSWORD:?set SF_DB_MIGRATION_PASSWORD}
+      SF_DB_WEB_USER: ${SF_DB_WEB_USER:?set SF_DB_WEB_USER}
+      SF_DB_WEB_PASSWORD: ${SF_DB_WEB_PASSWORD:?set SF_DB_WEB_PASSWORD}
+      SF_DB_WORKER_USER: ${SF_DB_WORKER_USER:?set SF_DB_WORKER_USER}
+      SF_DB_WORKER_PASSWORD: ${SF_DB_WORKER_PASSWORD:?set SF_DB_WORKER_PASSWORD}
       POSTGRES_INITDB_ARGS: --encoding=UTF8
       TZ: UTC
     ports:
       - "127.0.0.1:${SF_DB_PORT:-15432}:5432"
     volumes:
+      - ./postgres.sh:/opt/scholarflow/postgres.sh:ro
+      - ./roles.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
+      - postgres-admin:/run/sf-admin
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
       test:
         - CMD-SHELL
-        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+        - >-
+          pg_isready -h 127.0.0.1 -U "$${SF_DB_MIGRATION_USER}" -d "$${POSTGRES_DB}" &&
+          PGPASSWORD="$${SF_DB_MIGRATION_PASSWORD}"
+          psql -Xw -h 127.0.0.1 -U "$${SF_DB_MIGRATION_USER}" -d "$${POSTGRES_DB}"
+          -Atc "SELECT NOT rolsuper FROM pg_roles WHERE rolname = current_user" | grep -qx t
       interval: 5s
       timeout: 3s
       retries: 12
@@ -45,52 +59,7 @@ services:
       retries: 12
       start_period: 30s
 
-  postgres-test:
-    image: postgres:16.16
-    profiles:
-      - test
-    environment:
-      POSTGRES_DB: scholarflow_test
-      POSTGRES_USER: ${SF_DB_MIGRATION_USER:?set SF_DB_MIGRATION_USER in .env.local}
-      POSTGRES_PASSWORD: ${SF_DB_MIGRATION_PASSWORD:?set SF_DB_MIGRATION_PASSWORD in .env.local}
-      POSTGRES_INITDB_ARGS: --encoding=UTF8
-      TZ: UTC
-    ports:
-      - "127.0.0.1:25432:5432"
-    tmpfs:
-      - /var/lib/postgresql/data
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
-      interval: 5s
-      timeout: 3s
-      retries: 12
-      start_period: 10s
-
-  search-test:
-    image: docker.elastic.co/elasticsearch/elasticsearch:7.10.2
-    profiles:
-      - test
-    environment:
-      cluster.name: scholarflow-test
-      discovery.type: single-node
-      xpack.security.enabled: "false"
-      ES_JAVA_OPTS: -Xms1g -Xmx1g
-      TZ: UTC
-    ports:
-      - "127.0.0.1:29200:9200"
-    tmpfs:
-      - /usr/share/elasticsearch/data
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - curl --fail --silent --show-error 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=2s' >/dev/null
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 30s
-
 volumes:
   postgres-data:
+  postgres-admin:
   search-data:

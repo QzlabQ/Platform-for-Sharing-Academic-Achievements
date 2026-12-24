@@ -1,0 +1,19 @@
+\getenv migration SF_DB_MIGRATION_USER
+\getenv migration_password SF_DB_MIGRATION_PASSWORD
+\getenv web SF_DB_WEB_USER
+\getenv web_password SF_DB_WEB_PASSWORD
+\getenv worker SF_DB_WORKER_USER
+\getenv worker_password SF_DB_WORKER_PASSWORD
+
+BEGIN;
+CREATE ROLE :"migration" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'migration_password';
+CREATE ROLE :"web" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'web_password';
+CREATE ROLE :"worker" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'worker_password';
+
+REVOKE ALL ON DATABASE :"DBNAME" FROM PUBLIC;
+GRANT CONNECT ON DATABASE :"DBNAME" TO :"migration", :"web", :"worker";
+GRANT CREATE ON DATABASE :"DBNAME" TO :"migration";
+-- Flyway 在 public 保存历史，业务表由迁移账号在 scholar 中创建。
+GRANT CREATE ON SCHEMA public TO :"migration";
+ALTER DEFAULT PRIVILEGES FOR ROLE :"migration" REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+COMMIT;
