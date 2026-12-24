@@ -40,6 +40,26 @@ class WorkflowTests(unittest.TestCase):
         ):
             self.assertIn(script, workflow)
 
+    def test_ci_checks_frontend_and_generated_types(self):
+        # 独立的安全扫描任务只用标准库，PyYAML 由设计检查任务安装。
+        import yaml
+
+        workflow = yaml.safe_load((WORKFLOWS / "ci.yml").read_text(encoding="utf-8"))
+        steps = workflow["jobs"]["frontend-checks"]["steps"]
+        setup = next(step for step in steps if step.get("uses", "").startswith("actions/setup-node@"))
+        self.assertRegex(setup["uses"], r"^actions/setup-node@[0-9a-f]{40}$")
+        self.assertEqual(setup["with"]["node-version-file"], "frontend/.nvmrc")
+        scope = next(step for step in steps if step.get("id") == "scope")
+        self.assertIn("docs/构件设计/接口设计/openapi.yaml", scope["run"])
+        self.assertIn("frontend/", scope["run"])
+        commands = "\n".join(step["run"] for step in steps if step.get("working-directory") == "frontend")
+        self.assertLess(commands.index("npm ci"), commands.index("npm run check"))
+
+        package = json.loads((ROOT / "frontend/package.json").read_text(encoding="utf-8"))
+        scripts = package["scripts"]
+        self.assertIn("npm run api:check", scripts["check"])
+        self.assertEqual(scripts["api:check"], scripts["api:generate"] + " --check")
+
     def test_security_scan_uses_redacted_sarif_report(self):
         workflow = (WORKFLOWS / "security.yml").read_text(encoding="utf-8")
 
