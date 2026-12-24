@@ -26,16 +26,38 @@ LOCAL_DIRECTORIES = (
     ".local/tmp",
 )
 REQUIRED_VARIABLES = (
+    "SF_DB_HOST",
+    "SF_DB_PORT",
+    "SF_DB_NAME",
+    "SF_DB_SCHEMA",
+    "SF_DB_WEB_USER",
     "SF_DB_WEB_PASSWORD",
+    "SF_DB_WORKER_USER",
     "SF_DB_WORKER_PASSWORD",
+    "SF_DB_MIGRATION_USER",
     "SF_DB_MIGRATION_PASSWORD",
     "SF_REQUEST_HMAC_KEY",
+    "SF_SEARCH_URL",
+    "SF_STORAGE_TYPE",
+    "SF_STORAGE_ROOT",
+    "SF_COLLECTION_ENABLED",
+    "SF_COLLECTION_MAX_CONCURRENCY",
+    "SF_NOTIFICATION_MODE",
 )
 DEFAULT_DB_PORT = 15432
 DEFAULT_SEARCH_PORT = 19200
-FIXED_APPLICATION_PORTS = (5173, 8080)
+FIXED_APPLICATION_PORTS = (
+    ("frontend", 5173),
+    ("web backend", 8080),
+)
+PYTHON_BASELINE = "3.11.9"
+NODE_BASELINE = "24.24.0"
+NPM_BASELINE = "11.21.3"
+DOCKER_ENGINE_BASELINE = "29.7.2"
+DOCKER_COMPOSE_BASELINE = "5.3.1"
 ASSIGNMENT = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$")
 JAVA_VERSION = re.compile(r'\bversion\s+"(\d+)(?:\.|"|-)')
+JAVAC_VERSION = re.compile(r"^(?:javac\s+)?(\d+)(?:\.|\s|$)")
 SEMVER = re.compile(r"v?(\d+)(?:\.(\d+))?(?:\.(\d+))?")
 
 
@@ -48,6 +70,7 @@ class Check:
     name: str
     ok: bool
     detail: str
+    warning: bool = False
 
 
 def _parse_value(value: str, line_number: int, name: str) -> str:
@@ -156,7 +179,26 @@ def _run(command: list[str], timeout: float = 8) -> tuple[int, str]:
     return result.returncode, output.strip()
 
 
-def _version_check(name: str, command: list[str], pattern: re.Pattern[str], accepted: set[int]) -> Check:
+def _version_parts(match: re.Match[str]) -> tuple[int, int, int]:
+    groups = list(match.groups()[:3])
+    groups.extend([None] * (3 - len(groups)))
+    return int(groups[0] or 0), int(groups[1] or 0), int(groups[2] or 0)
+
+
+def _baseline_matches(match: re.Match[str], baseline: str) -> bool:
+    expected = SEMVER.fullmatch(baseline)
+    if expected is None:
+        raise ValueError("invalid version baseline")
+    return _version_parts(match) == _version_parts(expected)
+
+
+def _version_check(
+    name: str,
+    command: list[str],
+    pattern: re.Pattern[str],
+    accepted: set[int],
+    baseline: str | None = None,
+) -> Check:
     code, output = _run(command)
     if code != 0:
         return Check(name, False, "missing or unavailable")
@@ -166,13 +208,26 @@ def _version_check(name: str, command: list[str], pattern: re.Pattern[str], acce
     version = match.group(0).strip()
     major = int(match.group(1))
     if major not in accepted:
-        return Check(name, False, f"version {version}, expected major {','.join(map(str, sorted(accepted)))}")
+        expectation = (
+            f"project baseline {baseline}"
+            if baseline
+            else f"expected major {','.join(map(str, sorted(accepted)))}"
+        )
+        return Check(name, False, f"version {version}, {expectation}")
+    if baseline and not _baseline_matches(match, baseline):
+        return Check(name, True, f"{version}, project baseline {baseline}", warning=True)
     return Check(name, True, version)
 
 
 def _python_check() -> Check:
-    version = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
-    return Check("Python", sys.version_info >= (3, 10), version if sys.version_info >= (3, 10) else f"{version}, expected 3.10+")
+    version_parts = (sys.version_info.major, sys.version_info.minor, sys.version_info.micro)
+    version = ".".join(map(str, version_parts))
+    if sys.version_info < (3, 10):
+        return Check("Python", False, f"{version}, expected 3.10+")
+    baseline_parts = tuple(map(int, PYTHON_BASELINE.split(".")))
+    if version_parts != baseline_parts:
+        return Check("Python", True, f"{version}, project baseline {PYTHON_BASELINE}", warning=True)
+    return Check("Python", True, version)
 
 
 def _java_check() -> Check:
@@ -186,7 +241,18 @@ def _java_check() -> Check:
     return Check("Java", major == 21, match.group(1) if major == 21 else f"{major}, expected 21")
 
 
-def _configured_ports(values: dict[str, str]) -> tuple[list[int], list[str]]:
+def _javac_check() -> Check:
+    code, output = _run(["javac", "-version"])
+    if code != 0:
+        return Check("javac", False, "missing or unavailable")
+    match = JAVAC_VERSION.search(output)
+    if not match:
+        return Check("javac", False, "could not read version")
+    major = int(match.group(1))
+    return Check("javac", major == 21, match.group(1) if major == 21 else f"{major}, expected 21")
+
+
+def _configured_ports(values: dict[str, str]) -> tuple[list[tuple[str, int]], list[str]]:
     ports = list(FIXED_APPLICATION_PORTS)
     invalid: list[str] = []
 
@@ -195,30 +261,38 @@ def _configured_ports(values: dict[str, str]) -> tuple[list[int], list[str]]:
         db_port = int(db_port_text)
         if not 1 <= db_port <= 65535:
             raise ValueError
-        ports.append(db_port)
+        ports.append(("PostgreSQL", db_port))
     except ValueError:
         invalid.append("SF_DB_PORT")
 
     search_url = values.get("SF_SEARCH_URL", f"http://127.0.0.1:{DEFAULT_SEARCH_PORT}").strip()
-    parsed = urlparse(search_url)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+    try:
+        parsed = urlparse(search_url)
+        hostname = parsed.hostname
+        if parsed.scheme not in ("http", "https") or not hostname:
+            raise ValueError
+        search_port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        if not 1 <= search_port <= 65535 or hostname not in ("localhost", "127.0.0.1", "::1"):
+            raise ValueError
+        ports.append(("Elasticsearch", search_port))
+    except ValueError:
         invalid.append("SF_SEARCH_URL")
-    else:
-        try:
-            search_port = parsed.port or (443 if parsed.scheme == "https" else 80)
-            if not 1 <= search_port <= 65535:
-                raise ValueError
-            if parsed.hostname not in ("localhost", "127.0.0.1", "::1"):
-                invalid.append("SF_SEARCH_URL")
-            else:
-                ports.append(search_port)
-        except ValueError:
-            invalid.append("SF_SEARCH_URL")
 
     db_host = values.get("SF_DB_HOST", "127.0.0.1").strip()
     if db_host not in ("localhost", "127.0.0.1", "::1"):
         invalid.append("SF_DB_HOST")
-    return sorted(set(ports)), invalid
+    return ports, invalid
+
+
+def _port_conflicts(ports: list[tuple[str, int]]) -> list[tuple[int, list[str]]]:
+    services_by_port: dict[int, list[str]] = {}
+    for service, port in ports:
+        services_by_port.setdefault(port, []).append(service)
+    return [
+        (port, services_by_port[port])
+        for port in sorted(services_by_port)
+        if len(services_by_port[port]) > 1
+    ]
 
 
 def port_available(port: int) -> bool:
@@ -235,10 +309,23 @@ def collect_checks(root: Path = ROOT, process_env: dict[str, str] | None = None)
         _version_check("Git", ["git", "--version"], re.compile(r"git version (\d+)(?:\.\d+)*"), {2}),
         _python_check(),
         _java_check(),
-        _version_check("Node.js", ["node", "--version"], SEMVER, {24}),
-        _version_check("npm", ["npm", "--version"], SEMVER, {11}),
-        _version_check("Docker Engine", ["docker", "version", "--format", "{{.Server.Version}}"], SEMVER, {29}),
-        _version_check("Docker Compose", ["docker", "compose", "version", "--short"], SEMVER, {5}),
+        _javac_check(),
+        _version_check("Node.js", ["node", "--version"], SEMVER, {24}, NODE_BASELINE),
+        _version_check("npm", ["npm", "--version"], SEMVER, {11}, NPM_BASELINE),
+        _version_check(
+            "Docker Engine",
+            ["docker", "version", "--format", "{{.Server.Version}}"],
+            SEMVER,
+            {29},
+            DOCKER_ENGINE_BASELINE,
+        ),
+        _version_check(
+            "Docker Compose",
+            ["docker", "compose", "version", "--short"],
+            SEMVER,
+            {5},
+            DOCKER_COMPOSE_BASELINE,
+        ),
     ]
 
     try:
@@ -259,7 +346,17 @@ def collect_checks(root: Path = ROOT, process_env: dict[str, str] | None = None)
     ports, invalid_variables = _configured_ports(values)
     if invalid_variables:
         checks.append(Check("Configuration", False, "invalid " + ", ".join(sorted(set(invalid_variables)))))
-    for port in ports:
+    conflicts = _port_conflicts(ports)
+    conflicting_ports = {port for port, _ in conflicts}
+    for port, services in conflicts:
+        checks.append(
+            Check(
+                "Port configuration",
+                False,
+                f"port {port} is shared by {', '.join(services)}",
+            )
+        )
+    for port in sorted({port for _, port in ports if port not in conflicting_ports}):
         available = port_available(port)
         checks.append(Check(f"Port {port}", available, "available" if available else "already in use"))
     return checks
@@ -268,7 +365,8 @@ def collect_checks(root: Path = ROOT, process_env: dict[str, str] | None = None)
 def doctor(root: Path = ROOT, process_env: dict[str, str] | None = None) -> int:
     checks = collect_checks(root, process_env)
     for check in checks:
-        print(f"[{'OK' if check.ok else 'FAIL'}] {check.name}: {check.detail}")
+        status = "FAIL" if not check.ok else "WARN" if check.warning else "OK"
+        print(f"[{status}] {check.name}: {check.detail}")
     return 0 if all(check.ok for check in checks) else 1
 
 

@@ -10,18 +10,29 @@ from pathlib import Path
 from unittest.mock import patch
 
 from dev_env import (
+    REQUIRED_VARIABLES,
+    SEMVER,
     Check,
     ConfigError,
+    _javac_check,
+    _run,
+    _version_check,
+    collect_checks,
+    doctor,
     init_environment,
     load_config,
     missing_required,
     parse_env_text,
     port_available,
-    doctor,
-    _run,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def complete_required_values(**overrides: str) -> dict[str, str]:
+    values = {name: "configured" for name in REQUIRED_VARIABLES}
+    values.update(overrides)
+    return values
 
 
 class ConfigTests(unittest.TestCase):
@@ -67,11 +78,25 @@ class ConfigTests(unittest.TestCase):
         )
 
     def test_missing_required_values_returns_names_only(self):
-        missing = missing_required({"SF_DB_WEB_PASSWORD": "set"})
-        self.assertEqual(
-            missing,
-            ["SF_DB_WORKER_PASSWORD", "SF_DB_MIGRATION_PASSWORD", "SF_REQUEST_HMAC_KEY"],
-        )
+        values = complete_required_values(SF_DB_NAME=" ")
+        self.assertEqual(missing_required(values), ["SF_DB_NAME"])
+
+    def test_doctor_rejects_empty_database_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = StringIO()
+            with (
+                patch("dev_env._version_check", return_value=Check("Tool", True, "ready")),
+                patch("dev_env._java_check", return_value=Check("Java", True, "21")),
+                patch("dev_env._javac_check", return_value=Check("javac", True, "21")),
+                patch("dev_env._python_check", return_value=Check("Python", True, "3.11")),
+                patch("dev_env.port_available", return_value=True),
+                redirect_stdout(output),
+            ):
+                result = doctor(root, complete_required_values(SF_DB_NAME=" "))
+
+        self.assertEqual(result, 1)
+        self.assertIn("missing SF_DB_NAME", output.getvalue())
 
     def test_doctor_fails_with_names_and_never_prints_secret_values(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -81,6 +106,7 @@ class ConfigTests(unittest.TestCase):
             with (
                 patch("dev_env._version_check", return_value=Check("Tool", True, "ready")),
                 patch("dev_env._java_check", return_value=Check("Java", True, "21")),
+                patch("dev_env._javac_check", return_value=Check("javac", True, "21")),
                 patch("dev_env._python_check", return_value=Check("Python", True, "3.11")),
                 patch("dev_env.port_available", return_value=True),
                 redirect_stdout(output),
@@ -89,6 +115,66 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertIn("SF_DB_WORKER_PASSWORD", output.getvalue())
         self.assertNotIn("private-value", output.getvalue())
+
+    def test_doctor_handles_malformed_search_url_without_echoing_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = StringIO()
+            with (
+                patch("dev_env._version_check", return_value=Check("Tool", True, "ready")),
+                patch("dev_env._java_check", return_value=Check("Java", True, "21")),
+                patch("dev_env._javac_check", return_value=Check("javac", True, "21")),
+                patch("dev_env._python_check", return_value=Check("Python", True, "3.11")),
+                patch("dev_env.port_available", return_value=True),
+                redirect_stdout(output),
+            ):
+                result = doctor(
+                    root,
+                    complete_required_values(SF_SEARCH_URL="http://[private-config-value"),
+                )
+
+        self.assertEqual(result, 1)
+        self.assertIn("SF_SEARCH_URL", output.getvalue())
+        self.assertNotIn("private-config-value", output.getvalue())
+
+
+class ToolVersionTests(unittest.TestCase):
+    def test_same_major_version_difference_is_reported_as_warning(self):
+        with patch("dev_env._run", return_value=(0, "v24.14.0")):
+            check = _version_check(
+                "Node.js",
+                ["node", "--version"],
+                SEMVER,
+                {24},
+                "24.24.0",
+            )
+
+        self.assertTrue(check.ok)
+        self.assertTrue(check.warning)
+        self.assertIn("24.24.0", check.detail)
+
+    def test_different_major_version_fails(self):
+        with patch("dev_env._run", return_value=(0, "v23.1.0")):
+            check = _version_check(
+                "Node.js",
+                ["node", "--version"],
+                SEMVER,
+                {24},
+                "24.24.0",
+            )
+
+        self.assertFalse(check.ok)
+        self.assertIn("24.24.0", check.detail)
+
+    def test_javac_requires_major_version_21(self):
+        with patch("dev_env._run", return_value=(0, "javac 21.0.13.1")):
+            self.assertTrue(_javac_check().ok)
+
+        with patch("dev_env._run", return_value=(0, "javac 25.0.1")):
+            check = _javac_check()
+
+        self.assertFalse(check.ok)
+        self.assertIn("expected 21", check.detail)
 
 
 class InitTests(unittest.TestCase):
@@ -166,6 +252,26 @@ class InitTests(unittest.TestCase):
 
 
 class PortTests(unittest.TestCase):
+    def test_doctor_reports_conflict_between_services(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with (
+                patch("dev_env._version_check", return_value=Check("Tool", True, "ready")),
+                patch("dev_env._java_check", return_value=Check("Java", True, "21")),
+                patch("dev_env._javac_check", return_value=Check("javac", True, "21")),
+                patch("dev_env._python_check", return_value=Check("Python", True, "3.11")),
+                patch("dev_env.port_available", return_value=True),
+            ):
+                checks = collect_checks(root, complete_required_values(SF_DB_PORT="5173"))
+
+        conflicts = [check for check in checks if check.name == "Port configuration"]
+        self.assertEqual(len(conflicts), 1)
+        self.assertFalse(conflicts[0].ok)
+        self.assertIn("5173", conflicts[0].detail)
+        self.assertIn("frontend", conflicts[0].detail)
+        self.assertIn("PostgreSQL", conflicts[0].detail)
+        self.assertFalse(any(check.name == "Port 5173" for check in checks))
+
     def test_occupied_local_port_is_not_available(self):
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         listener.bind(("127.0.0.1", 0))
