@@ -1,0 +1,48 @@
+{
+  "case": "T-23",
+  "achievement_id": "795704c9-39f9-5f28-87f5-54672b23834b",
+  "initial_portal_ids": [
+    "cf648519-992d-5d7e-bb83-9013da88b1ba",
+    "1975ff21-911a-528e-b2a6-bbcd81a98fae"
+  ],
+  "steps": [
+    {
+      "actor": "researcher01",
+      "operation": "saveItem",
+      "portal_id": "cf648519-992d-5d7e-bb83-9013da88b1ba",
+      "request_key": "d8ed5bc4-69e9-5e53-a26c-0925faaa8b2b",
+      "body": {
+        "expected_version": 1,
+        "visibility": "private",
+        "display_text": ""
+      },
+      "expected": {
+        "visible_portal_ids": [
+          "1975ff21-911a-528e-b2a6-bbcd81a98fae"
+        ],
+        "public_total": 10000,
+        "collaborations": 1,
+        "detail_visible": true
+      }
+    },
+    {
+      "actor": "admin",
+      "operation": "publish",
+      "request_key": "10c24f4b-3f9b-5eeb-8cc9-139af11816bd",
+      "body": {
+        "expected_version": 1,
+        "review_status": "reviewed",
+        "visibility": "private",
+        "reason": "模拟撤回整篇论文的公开许可"
+      },
+      "expected": {
+        "visible_portal_ids": [],
+        "public_total": 9999,
+        "record_version": 2,
+        "visibility": "private",
+        "collaborations": 0,
+        "detail_visible": false
+      }
+    }
+  ]
+}

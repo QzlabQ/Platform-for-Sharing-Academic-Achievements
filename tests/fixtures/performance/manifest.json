@@ -1,0 +1,40 @@
+{
+  "dataset": "performance",
+  "version": "1.0.0",
+  "simulated": true,
+  "seed": 20261231,
+  "reference_time": "2026-12-31T00:00:00Z",
+  "faker_version": "37.4.0",
+  "locale": "zh_CN",
+  "expected_by_type": {
+    "paper": 7000,
+    "patent": 1200,
+    "project": 1200,
+    "award": 600
+  },
+  "expected_counts": {
+    "achievements": 10000,
+    "contributions": 30000,
+    "source_records": 10001,
+    "scholars": 1500,
+    "portals": 1500,
+    "institutions": 100,
+    "domains": 25,
+    "tasks": 102,
+    "claims": 30,
+    "corrections": 20,
+    "notifications": 50,
+    "accounts": 36,
+    "sources": 2
+  },
+  "sha256": {
+    "performance/data.json": "f054c85bd1c197d2e53859b659400e8e79085959e711bf750c73acb8e4317866",
+    "scenarios/cleaning/performance.json": "0805ad15a2bb5bb81c52840afc25ca3f62cb7394c04e19a1734c8650bdb48f43",
+    "scenarios/matching/performance.json": "e21b2b8f7358fd9e24dd3c9b4c05e54c24625ee5672eaa54601bb198579e5e8d",
+    "scenarios/statistics/performance.json": "b55a059a3f459fe3da50a2efab5e0e41bc0eb3c191a909a2361230eb8730f1c6",
+    "scenarios/claim/performance.json": "a0ca3a841de8b02ad6206c45622519b334a840ccb34784f8dd9cb8cf4475d6d2",
+    "scenarios/search/performance.json": "cf2e0f5b0932e7cb4ce5922469ce2b66ccc949a63f5465997f5b2277597e8fb0",
+    "scenarios/collection/performance.json": "7d60bda76f6f839d8472157dc270e160e5b28664fb5dbb53874c4557269bcaef",
+    "performance/anomalies.json": "9f2d22c7360df6edd7e165170bc1cfa299d1880fd07ec63e0f454e2df9e33ea9"
+  }
+}
