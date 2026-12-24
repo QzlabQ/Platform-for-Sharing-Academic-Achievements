@@ -31,7 +31,7 @@ python -m unittest discover -s scripts/data -v
 | 目录 | 输入与预期 |
 | --- | --- |
 | [cleaning](scenarios/cleaning/minimal.json) | T-02、T-03 核对两种 DOI 写法。以首份原件为基础，逐次替换一项输入，观察无效 DOI 提醒、空标题和无出处的拒绝结果。 |
-| [matching](scenarios/matching/minimal.json) | T-28 中两个“王宁”具有不同学者编号和署名单位。第三位作者兼任两家机构。可用 `before_review` 恢复首位署名尚未确认的条件。 |
+| [matching](scenarios/matching/minimal.json) | T-28 中两位“王宁”分属不同机构，第三位作者兼任两家机构。应用 `before_review` 时，将首位署名改为待核实，同时按 `remove_portal_item` 中的门户编号和成果编号移除该展示项。另一位“王宁”的门户仍展示这篇论文。 |
 | [statistics](scenarios/statistics/minimal.json) | T-27 只选首篇论文。两个来源、两名作者、两家机构各计一篇并列第一，合作次数为 1。 |
 | [claim](scenarios/claim/minimal.json) | `researcher03` 的申请在审核中，`researcher02` 申请同一门户时预期返回 409。T-15 和 T-22 的三次独立试验均从第 4 版申请开始，按指定顺序提交，只有首个请求成功。 |
 | [search](scenarios/search/minimal.json) | T-21、T-23 中 `researcher01` 和 `researcher05` 分别拥有自己的门户。前者隐藏合著论文后，全站总数保持 30 或 500。管理员随后撤回，两个主页均不可见，总数变为 29 或 499。 |

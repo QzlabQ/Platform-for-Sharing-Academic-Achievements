@@ -115,6 +115,32 @@ class FixtureTests(unittest.TestCase):
             self.assertNotEqual(a["scholar_id"], b["scholar_id"])
             self.assertTrue(set(a["institution_ids"]).isdisjoint(b["institution_ids"]))
 
+    def test_t28_pending_author_loses_only_the_matching_portal_item(self):
+        for name, (data, cases) in self.samples.items():
+            with self.subTest(dataset=name):
+                case = cases["matching"]
+                pending = case["before_review"]
+                work = next(w for w in data["achievements"] if w["id"] == case["achievement_id"])
+                first, second = work["contributions"][:2]
+                self.assertEqual(pending["contribution_id"], first["id"])
+                self.assertIsNone(pending["scholar_id"])
+                self.assertFalse(pending["confirmed"])
+                self.assertCountEqual(pending["candidate_ids"], [first["scholar_id"], second["scholar_id"]])
+
+                # 按门户和成果的联合主键重放变更，核对同名合著者和其余展示项。
+                portals = {p["scholar_id"]: p["id"] for p in data["portals"]}
+                visible = {(p["id"], item["achievement_id"]) for p in data["portals"]
+                           for item in p["items"] if item["visibility"] == "public"}
+                original_item = (portals[first["scholar_id"]], work["id"])
+                self.assertIn(original_item, visible)
+                after = visible.copy()
+                removal = pending.get("remove_portal_item")
+                if removal:
+                    after.remove((removal["portal_id"], removal["achievement_id"]))
+                self.assertNotIn(original_item, after)
+                self.assertIn((portals[second["scholar_id"]], work["id"]), after)
+                self.assertEqual(after, visible - {original_item})
+
     def test_claim_conflicts_and_notifications(self):
         for data, cases in self.samples.values():
             users = {u["login_name"]: u["id"] for u in data["accounts"]}

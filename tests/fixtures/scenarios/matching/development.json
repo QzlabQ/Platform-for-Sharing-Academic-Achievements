@@ -42,6 +42,10 @@
     "candidate_ids": [
       "318a53c7-da4a-546c-a422-f160789765aa",
       "23747d85-d94e-5232-9096-158e25729742"
-    ]
+    ],
+    "remove_portal_item": {
+      "portal_id": "0108e1e6-9aea-5953-85cc-81d40cd16e83",
+      "achievement_id": "e9531843-05cf-5bd3-abfb-f1a5ddf423db"
+    }
   }
 }

@@ -28,6 +28,10 @@ def scenarios(catalog: Catalog, data: Row) -> dict[str, Row]:
     work, namesakes = data["achievements"][:2]
     first, second = work["sources"]
     portals = [data["portals"][i]["id"] for i in (0, 4)]
+    pending_author = namesakes["contributions"][0]
+    original_portal_id = next(
+        portal["id"] for portal in data["portals"] if portal["scholar_id"] == pending_author["scholar_id"]
+    )
     reviewing = data["claims"][2]
     total = len(data["achievements"])
     return {
@@ -45,9 +49,15 @@ def scenarios(catalog: Catalog, data: Row) -> dict[str, Row]:
             "case": "T-28", "achievement_id": namesakes["id"],
             "namesakes": namesakes["contributions"][:2], "expected_distinct_scholars": 2,
             "one_author_two_institutions": namesakes["contributions"][2],
-            "before_review": {"contribution_id": namesakes["contributions"][0]["id"],
-                              "scholar_id": None, "confirmed": False,
-                              "candidate_ids": [c["scholar_id"] for c in namesakes["contributions"][:2]]},
+            "before_review": {
+                "contribution_id": pending_author["id"],
+                "scholar_id": None, "confirmed": False,
+                "candidate_ids": [c["scholar_id"] for c in namesakes["contributions"][:2]],
+                "remove_portal_item": {
+                    "portal_id": original_portal_id,
+                    "achievement_id": namesakes["id"],
+                },
+            },
         },
         "statistics": {
             "case": "T-27", "only_achievement_id": work["id"],
