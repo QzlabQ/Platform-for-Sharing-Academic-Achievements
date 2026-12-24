@@ -1,0 +1,4373 @@
+{
+  "dataset": "minimal",
+  "version": "1.0.0",
+  "simulated": true,
+  "accounts": [
+    {
+      "id": "82b97a83-b098-59f3-95bc-54d143869083",
+      "login_name": "admin",
+      "roles": [
+        "admin"
+      ],
+      "enabled": true,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    {
+      "id": "a572c4ed-7fcb-5ee9-9617-598d4721ff4a",
+      "login_name": "collector01",
+      "roles": [
+        "collector"
+      ],
+      "enabled": true,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    {
+      "id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+      "login_name": "reviewer01",
+      "roles": [
+        "reviewer"
+      ],
+      "enabled": true,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    {
+      "id": "a6eec467-a8a3-533f-9847-ba259f1b3130",
+      "login_name": "reviewer02",
+      "roles": [
+        "reviewer"
+      ],
+      "enabled": true,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    {
+      "id": "21aa1c42-144e-577b-8355-ea5fe06b5018",
+      "login_name": "disabled01",
+      "roles": [
+        "researcher"
+      ],
+      "enabled": false,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    {
+      "id": "e901e27c-0610-573b-a1b4-23099a528c3b",
+      "login_name": "researcher01",
+      "roles": [
+        "researcher"
+      ],
+      "enabled": true,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    {
+      "id": "3fa57985-cba0-5ddd-8569-5b7299562080",
+      "login_name": "researcher02",
+      "roles": [
+        "researcher"
+      ],
+      "enabled": true,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    {
+      "id": "0b86c90f-5a26-501c-a81c-d24f2b5a9a12",
+      "login_name": "researcher03",
+      "roles": [
+        "researcher"
+      ],
+      "enabled": true,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    {
+      "id": "09c3bbc6-4ec5-54f2-b3b4-01ca4d8e7a8e",
+      "login_name": "researcher04",
+      "roles": [
+        "researcher"
+      ],
+      "enabled": true,
+      "created_at": "2026-11-01T00:00:00Z"
+    },
+    {
+      "id": "a8e7d7b8-f9b8-53eb-8b61-9fb433f9ed2a",
+      "login_name": "researcher05",
+      "roles": [
+        "researcher"
+      ],
+      "enabled": true,
+      "created_at": "2026-11-01T00:00:00Z"
+    }
+  ],
+  "institutions": [
+    {
+      "id": "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+      "name": "模拟理工大学01",
+      "country_code": "CN",
+      "is_public": true
+    },
+    {
+      "id": "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+      "name": "模拟理工大学02",
+      "country_code": "CN",
+      "is_public": true
+    },
+    {
+      "id": "e17dd39f-9a38-53ca-b41a-f4fab8781030",
+      "name": "模拟理工大学03",
+      "country_code": "CN",
+      "is_public": true
+    },
+    {
+      "id": "ec688fc4-fe19-5a28-8bd4-8d308f848586",
+      "name": "模拟理工大学04",
+      "country_code": "CN",
+      "is_public": true
+    }
+  ],
+  "domains": [
+    {
+      "id": "96d7947d-1e54-567b-967c-6c4d8b7925ea",
+      "name": "计算机科学",
+      "code": "CS00",
+      "parent_id": null,
+      "enabled": true
+    },
+    {
+      "id": "00fc51b5-9a3d-5e22-b45d-8aae01759806",
+      "name": "机器学习",
+      "code": "CS01",
+      "parent_id": "96d7947d-1e54-567b-967c-6c4d8b7925ea",
+      "enabled": true
+    },
+    {
+      "id": "ddd1df0d-1b1d-5400-b9ee-82510ef12867",
+      "name": "数据管理",
+      "code": "CS02",
+      "parent_id": "96d7947d-1e54-567b-967c-6c4d8b7925ea",
+      "enabled": true
+    },
+    {
+      "id": "070d938c-8dc8-5a1a-a1d3-8bb5be52736e",
+      "name": "计算机网络",
+      "code": "CS03",
+      "parent_id": "96d7947d-1e54-567b-967c-6c4d8b7925ea",
+      "enabled": true
+    },
+    {
+      "id": "611b6f5e-656b-5c8a-ba3f-7c44082d6c93",
+      "name": "软件工程",
+      "code": "CS04",
+      "parent_id": "96d7947d-1e54-567b-967c-6c4d8b7925ea",
+      "enabled": true
+    }
+  ],
+  "scholars": [
+    {
+      "id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+      "name": "陈磊",
+      "is_public": true,
+      "affiliations": [
+        {
+          "id": "0b5b6f41-5ae5-5eb1-93a6-6678987482b1",
+          "institution_id": "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+          "start_on": "2019-01-01",
+          "evidence_ref": "https://scholars.example.invalid/1/1"
+        }
+      ]
+    },
+    {
+      "id": "332a35d0-929f-5d2b-b9fd-f96937ace1bd",
+      "name": "王宁",
+      "is_public": true,
+      "affiliations": [
+        {
+          "id": "c59b1921-f389-50f5-aa9c-5f441aeff498",
+          "institution_id": "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+          "start_on": "2019-01-01",
+          "evidence_ref": "https://scholars.example.invalid/2/2"
+        }
+      ]
+    },
+    {
+      "id": "7914ee1c-9744-5142-93f3-4169662db51a",
+      "name": "王宁",
+      "is_public": true,
+      "affiliations": [
+        {
+          "id": "e8bad93d-b2f2-5e2e-83ab-65766bf2d35b",
+          "institution_id": "e17dd39f-9a38-53ca-b41a-f4fab8781030",
+          "start_on": "2019-01-01",
+          "evidence_ref": "https://scholars.example.invalid/3/3"
+        }
+      ]
+    },
+    {
+      "id": "eba582b9-2850-5b5d-a894-d6654dfe8d15",
+      "name": "穆飞",
+      "is_public": true,
+      "affiliations": [
+        {
+          "id": "9da5c264-66f9-5ad0-8194-6dc1f7f003e7",
+          "institution_id": "ec688fc4-fe19-5a28-8bd4-8d308f848586",
+          "start_on": "2019-01-01",
+          "evidence_ref": "https://scholars.example.invalid/4/4"
+        },
+        {
+          "id": "aade61fa-1d58-59ec-87a7-aaee884af143",
+          "institution_id": "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+          "start_on": "2019-01-01",
+          "evidence_ref": "https://scholars.example.invalid/4/1"
+        }
+      ]
+    },
+    {
+      "id": "5df7c0c5-e145-5b3a-9056-71ea292285d2",
+      "name": "张建华",
+      "is_public": true,
+      "affiliations": [
+        {
+          "id": "fab8e2e1-c779-56af-a512-ec038516d3be",
+          "institution_id": "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+          "start_on": "2019-01-01",
+          "evidence_ref": "https://scholars.example.invalid/5/2"
+        }
+      ]
+    },
+    {
+      "id": "e169a81d-26c7-543d-ad4e-f08543ee2fce",
+      "name": "王畅",
+      "is_public": true,
+      "affiliations": [
+        {
+          "id": "7952dd88-b17d-5e8e-9beb-8a7c65c6ea5c",
+          "institution_id": "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+          "start_on": "2019-01-01",
+          "evidence_ref": "https://scholars.example.invalid/6/2"
+        }
+      ]
+    },
+    {
+      "id": "b361dabb-f4eb-5754-8093-74d5711aef28",
+      "name": "柯玉珍",
+      "is_public": true,
+      "affiliations": [
+        {
+          "id": "2e7ab085-d83f-5626-a8de-521245af0e12",
+          "institution_id": "e17dd39f-9a38-53ca-b41a-f4fab8781030",
+          "start_on": "2019-01-01",
+          "evidence_ref": "https://scholars.example.invalid/7/3"
+        }
+      ]
+    },
+    {
+      "id": "36c3dfb5-bee5-5b1f-a43f-6c5cc67f0a24",
+      "name": "郭华",
+      "is_public": true,
+      "affiliations": [
+        {
+          "id": "e9366b12-c8ba-5d8b-b768-002ce1764847",
+          "institution_id": "ec688fc4-fe19-5a28-8bd4-8d308f848586",
+          "start_on": "2019-01-01",
+          "evidence_ref": "https://scholars.example.invalid/8/4"
+        }
+      ]
+    },
+    {
+      "id": "4687a061-5802-507e-8741-91a4c3aade3d",
+      "name": "文建国",
+      "is_public": true,
+      "affiliations": [
+        {
+          "id": "ff1ff3af-94cd-5263-95a0-82113cd1bc3a",
+          "institution_id": "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+          "start_on": "2019-01-01",
+          "evidence_ref": "https://scholars.example.invalid/9/1"
+        }
+      ]
+    },
+    {
+      "id": "49159927-4c5a-5f81-bc2e-be60808ec789",
+      "name": "赵彬",
+      "is_public": true,
+      "affiliations": [
+        {
+          "id": "3100d47a-4a58-5d97-ab7b-f25cbc2a3395",
+          "institution_id": "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+          "start_on": "2019-01-01",
+          "evidence_ref": "https://scholars.example.invalid/10/2"
+        }
+      ]
+    },
+    {
+      "id": "86dc309b-e740-571e-b2de-21952b45523c",
+      "name": "黄玉梅",
+      "is_public": true,
+      "affiliations": [
+        {
+          "id": "73845020-4b65-5cb1-bc22-71304b6be6f6",
+          "institution_id": "e17dd39f-9a38-53ca-b41a-f4fab8781030",
+          "start_on": "2019-01-01",
+          "evidence_ref": "https://scholars.example.invalid/11/3"
+        }
+      ]
+    },
+    {
+      "id": "c05fc767-9781-5ba3-9afa-a74a0c5f24c8",
+      "name": "郑桂兰",
+      "is_public": true,
+      "affiliations": [
+        {
+          "id": "b8566b37-9183-5c7b-a500-b0af275e5b73",
+          "institution_id": "ec688fc4-fe19-5a28-8bd4-8d308f848586",
+          "start_on": "2019-01-01",
+          "evidence_ref": "https://scholars.example.invalid/12/4"
+        }
+      ]
+    }
+  ],
+  "portals": [
+    {
+      "id": "174b052e-1465-5c7a-bff8-003530067441",
+      "scholar_id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+      "owner_id": "e901e27c-0610-573b-a1b4-23099a528c3b",
+      "version": 2,
+      "items": [
+        {
+          "achievement_id": "b68abc1f-a094-5d45-87d5-ae470eb03d3a",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "4276017a-83bf-5603-8139-fda8d3f905bc",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "95eca758-e230-59fb-b3a8-8d40d2836d3a",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "07116f89-a647-54f6-886d-c15854ba3461",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "1e2d2a1c-b087-5339-9c6a-6e0f51cd4f2e",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "5e15d962-fdf4-52ba-aeef-c686ee2494e3",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "2e56e96c-6b57-59ff-9eb4-72756991e6a3",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "22ba7c34-73ae-53ee-8669-0595ca9af949",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "ff6dd0d7-112f-5484-b902-ed8da850e620",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "213b90e5-b9ee-5e57-91e3-5398b51af224",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "16dc73c1-552b-5f87-ae3f-ec59168a1429",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "5935aa3f-b2df-56c1-bc92-2722a78132f8",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "2b1d402d-fcc4-527a-8a0a-64f40d551475",
+          "visibility": "public",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "c3c2ad37-4107-5d72-8ce0-1ed2cc785b03",
+      "scholar_id": "332a35d0-929f-5d2b-b9fd-f96937ace1bd",
+      "owner_id": null,
+      "version": 1,
+      "items": [
+        {
+          "achievement_id": "e58ed527-5dba-5926-a4fe-4b83a2269ac6",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "95eca758-e230-59fb-b3a8-8d40d2836d3a",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "07116f89-a647-54f6-886d-c15854ba3461",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "f812de88-49cf-5eeb-b657-b7ecf7f597e0",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "b89b9259-e643-567b-a9e4-bbcc0c9e2124",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "526e0231-3b73-56ed-a044-ff6cad172426",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "2b1d402d-fcc4-527a-8a0a-64f40d551475",
+          "visibility": "public",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "237aac70-caf0-5969-922e-540927ade03b",
+      "scholar_id": "7914ee1c-9744-5142-93f3-4169662db51a",
+      "owner_id": null,
+      "version": 1,
+      "items": [
+        {
+          "achievement_id": "e58ed527-5dba-5926-a4fe-4b83a2269ac6",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "86fcce76-9edb-5135-8094-af5c978895d0",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "1e2d2a1c-b087-5339-9c6a-6e0f51cd4f2e",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "5e15d962-fdf4-52ba-aeef-c686ee2494e3",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "ce4e3981-6e11-574e-95eb-19c1a8545161",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "ff6dd0d7-112f-5484-b902-ed8da850e620",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "0ccd4d7a-8f0a-55df-8a92-af1f38d094fa",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "28e1106f-4b35-5720-b046-40f6c33a7368",
+          "visibility": "public",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "0a50f4b7-957a-5171-91f6-05fa0bb7934d",
+      "scholar_id": "eba582b9-2850-5b5d-a894-d6654dfe8d15",
+      "owner_id": null,
+      "version": 1,
+      "items": [
+        {
+          "achievement_id": "e58ed527-5dba-5926-a4fe-4b83a2269ac6",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "86fcce76-9edb-5135-8094-af5c978895d0",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "07116f89-a647-54f6-886d-c15854ba3461",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "194dc555-1216-5a66-89ce-d4ba46a0fd6f",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "ce4e3981-6e11-574e-95eb-19c1a8545161",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "b4c4a647-c7f5-53ac-ae4e-6e8f311b62d1",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "b89b9259-e643-567b-a9e4-bbcc0c9e2124",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "213b90e5-b9ee-5e57-91e3-5398b51af224",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "13b712d8-5bb9-550e-a45e-9ea814f4e23d",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "2b1d402d-fcc4-527a-8a0a-64f40d551475",
+          "visibility": "public",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "d2e3f54d-99e3-576e-a4de-49a721d2d248",
+      "scholar_id": "5df7c0c5-e145-5b3a-9056-71ea292285d2",
+      "owner_id": "a8e7d7b8-f9b8-53eb-8b61-9fb433f9ed2a",
+      "version": 2,
+      "items": [
+        {
+          "achievement_id": "b68abc1f-a094-5d45-87d5-ae470eb03d3a",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "86fcce76-9edb-5135-8094-af5c978895d0",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "fea37d15-2fea-5229-b17c-86ec2478ad35",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "b4c4a647-c7f5-53ac-ae4e-6e8f311b62d1",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "b89b9259-e643-567b-a9e4-bbcc0c9e2124",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "0ccd4d7a-8f0a-55df-8a92-af1f38d094fa",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "04ac27a0-2979-55b0-8778-517d0e097641",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "32637ee2-8175-5f72-82c8-e90d1b37ff2c",
+          "visibility": "public",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "26fea8d3-9481-567a-9f93-684de00795c1",
+      "scholar_id": "e169a81d-26c7-543d-ad4e-f08543ee2fce",
+      "owner_id": null,
+      "version": 1,
+      "items": [
+        {
+          "achievement_id": "e58ed527-5dba-5926-a4fe-4b83a2269ac6",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "fea37d15-2fea-5229-b17c-86ec2478ad35",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "194dc555-1216-5a66-89ce-d4ba46a0fd6f",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "2e56e96c-6b57-59ff-9eb4-72756991e6a3",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "22ba7c34-73ae-53ee-8669-0595ca9af949",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "13b712d8-5bb9-550e-a45e-9ea814f4e23d",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "c05899d3-071c-51c5-a8b0-5a2357a4759c",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "c6d14ff3-f11c-5697-ab1f-85ac2fc61cae",
+          "visibility": "public",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "74fe6390-c049-5b22-83fe-c9a1e9ea5459",
+      "scholar_id": "b361dabb-f4eb-5754-8093-74d5711aef28",
+      "owner_id": null,
+      "version": 1,
+      "items": [
+        {
+          "achievement_id": "f812de88-49cf-5eeb-b657-b7ecf7f597e0",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "16dc73c1-552b-5f87-ae3f-ec59168a1429",
+          "visibility": "public",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "186bd4d4-6968-5381-9726-6f10da949378",
+      "scholar_id": "36c3dfb5-bee5-5b1f-a43f-6c5cc67f0a24",
+      "owner_id": null,
+      "version": 1,
+      "items": [
+        {
+          "achievement_id": "4276017a-83bf-5603-8139-fda8d3f905bc",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "1e2d2a1c-b087-5339-9c6a-6e0f51cd4f2e",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "213b90e5-b9ee-5e57-91e3-5398b51af224",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "13b712d8-5bb9-550e-a45e-9ea814f4e23d",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "16dc73c1-552b-5f87-ae3f-ec59168a1429",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "1977a471-8f10-5f0e-97ab-ff468e82ea57",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "c05899d3-071c-51c5-a8b0-5a2357a4759c",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "526e0231-3b73-56ed-a044-ff6cad172426",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "28e1106f-4b35-5720-b046-40f6c33a7368",
+          "visibility": "public",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "02e80794-732e-5d1a-8d98-2c42605744b8",
+      "scholar_id": "4687a061-5802-507e-8741-91a4c3aade3d",
+      "owner_id": null,
+      "version": 1,
+      "items": [
+        {
+          "achievement_id": "fea37d15-2fea-5229-b17c-86ec2478ad35",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "f812de88-49cf-5eeb-b657-b7ecf7f597e0",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "5e15d962-fdf4-52ba-aeef-c686ee2494e3",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "0ccd4d7a-8f0a-55df-8a92-af1f38d094fa",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "1977a471-8f10-5f0e-97ab-ff468e82ea57",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "c05899d3-071c-51c5-a8b0-5a2357a4759c",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "5935aa3f-b2df-56c1-bc92-2722a78132f8",
+          "visibility": "public",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "4452786f-0648-52c7-ab57-ec87728a9b16",
+      "scholar_id": "49159927-4c5a-5f81-bc2e-be60808ec789",
+      "owner_id": null,
+      "version": 1,
+      "items": [
+        {
+          "achievement_id": "194dc555-1216-5a66-89ce-d4ba46a0fd6f",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "ce4e3981-6e11-574e-95eb-19c1a8545161",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "ff6dd0d7-112f-5484-b902-ed8da850e620",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "c6d14ff3-f11c-5697-ab1f-85ac2fc61cae",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "04ac27a0-2979-55b0-8778-517d0e097641",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "32637ee2-8175-5f72-82c8-e90d1b37ff2c",
+          "visibility": "public",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "9ca54fce-eef0-51e2-be8f-5df1774249f6",
+      "scholar_id": "86dc309b-e740-571e-b2de-21952b45523c",
+      "owner_id": null,
+      "version": 1,
+      "items": [
+        {
+          "achievement_id": "4276017a-83bf-5603-8139-fda8d3f905bc",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "2e56e96c-6b57-59ff-9eb4-72756991e6a3",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "22ba7c34-73ae-53ee-8669-0595ca9af949",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "1977a471-8f10-5f0e-97ab-ff468e82ea57",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "c6d14ff3-f11c-5697-ab1f-85ac2fc61cae",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "04ac27a0-2979-55b0-8778-517d0e097641",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "5935aa3f-b2df-56c1-bc92-2722a78132f8",
+          "visibility": "public",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "a2b09d4d-b8b1-5fca-a7e8-01beee9d3632",
+      "scholar_id": "c05fc767-9781-5ba3-9afa-a74a0c5f24c8",
+      "owner_id": null,
+      "version": 1,
+      "items": [
+        {
+          "achievement_id": "95eca758-e230-59fb-b3a8-8d40d2836d3a",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "b4c4a647-c7f5-53ac-ae4e-6e8f311b62d1",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "32637ee2-8175-5f72-82c8-e90d1b37ff2c",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "526e0231-3b73-56ed-a044-ff6cad172426",
+          "visibility": "public",
+          "version": 1
+        },
+        {
+          "achievement_id": "28e1106f-4b35-5720-b046-40f6c33a7368",
+          "visibility": "public",
+          "version": 1
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+      "source_name": "模拟学术目录1",
+      "endpoint": "https://catalog1.example.invalid",
+      "license_note": "虚构资料，仅供本地开发与测试",
+      "verified_at": "2026-11-16T00:00:00Z",
+      "enabled": true,
+      "config_version": "1",
+      "min_interval_ms": 1000
+    },
+    {
+      "id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+      "source_name": "模拟学术目录2",
+      "endpoint": "https://catalog2.example.invalid",
+      "license_note": "虚构资料，仅供本地开发与测试",
+      "verified_at": "2026-11-16T00:00:00Z",
+      "enabled": true,
+      "config_version": "1",
+      "min_interval_ms": 1000
+    }
+  ],
+  "tasks": [
+    {
+      "id": "eed6aafd-85ff-5c9e-904d-f623216f087d",
+      "name": "模拟目录采集 1",
+      "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+      "config_version": "1",
+      "created_by": "a572c4ed-7fcb-5ee9-9617-598d4721ff4a",
+      "request_key": "d6608a72-bea7-5028-a158-f6340d4bad01",
+      "mode": "full",
+      "scope": {
+        "record_ids": [
+          "minimal-paper-0001",
+          "minimal-paper-0003",
+          "minimal-paper-0005",
+          "minimal-paper-0007",
+          "minimal-paper-0009",
+          "minimal-paper-0011",
+          "minimal-paper-0013",
+          "minimal-paper-0015",
+          "minimal-paper-0017",
+          "minimal-patent-0001",
+          "minimal-patent-0003",
+          "minimal-project-0001",
+          "minimal-project-0003",
+          "minimal-award-0001",
+          "minimal-award-0003"
+        ]
+      },
+      "state": "success",
+      "retry_count": 0,
+      "created_at": "2026-11-29T00:00:00Z",
+      "started_at": "2026-12-01T00:00:00Z",
+      "finished_at": "2026-12-02T00:00:00Z",
+      "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5"
+    },
+    {
+      "id": "12f2223d-2b18-5d7e-9ce2-3acccc1efa6f",
+      "name": "模拟目录采集 2",
+      "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+      "config_version": "1",
+      "created_by": "a572c4ed-7fcb-5ee9-9617-598d4721ff4a",
+      "request_key": "df84d0a3-75bb-5fbf-acf6-5a458ba8705d",
+      "mode": "full",
+      "scope": {
+        "record_ids": [
+          "minimal-paper-0001",
+          "minimal-paper-0002",
+          "minimal-paper-0004",
+          "minimal-paper-0006",
+          "minimal-paper-0008",
+          "minimal-paper-0010",
+          "minimal-paper-0012",
+          "minimal-paper-0014",
+          "minimal-paper-0016",
+          "minimal-paper-0018",
+          "minimal-patent-0002",
+          "minimal-patent-0004",
+          "minimal-project-0002",
+          "minimal-project-0004",
+          "minimal-award-0002",
+          "minimal-award-0004"
+        ]
+      },
+      "state": "success",
+      "retry_count": 0,
+      "created_at": "2026-11-29T00:00:00Z",
+      "started_at": "2026-12-02T00:00:00Z",
+      "finished_at": "2026-12-03T00:00:00Z",
+      "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e"
+    }
+  ],
+  "achievements": [
+    {
+      "id": "b68abc1f-a094-5d45-87d5-ae470eb03d3a",
+      "type": "paper",
+      "title": "面向机器学习的评测方法研究（模拟0001）",
+      "year": 2022,
+      "title_normalized": "面向机器学习的评测方法研究(模拟0001)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0001",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "535a74b9-7c99-5f31-ad5d-aa67c1aa00fe",
+      "sources": [
+        {
+          "id": "535a74b9-7c99-5f31-ad5d-aa67c1aa00fe",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-paper-0001",
+          "source_url": "https://catalog1.example.invalid/minimal-paper-0001",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 1,
+          "raw_ref": "minimal/0/minimal-paper-0001.json",
+          "raw": {
+            "title": "面向机器学习的评测方法研究（模拟0001）",
+            "type": "paper",
+            "year": 2022,
+            "doi": "10.99999/sf.minimal-paper-0001",
+            "venue": "模拟计算机学报",
+            "domain": "机器学习",
+            "authors": [
+              {
+                "name": "陈磊",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "张建华",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              }
+            ]
+          },
+          "digest": "1cda8df5b3fdaa9abb100215aad88e1890881914ada135984d17793f8cd9202d"
+        },
+        {
+          "id": "4774c1f3-bcb5-541b-b39f-4209d1782ceb",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-paper-0001",
+          "source_url": "https://catalog2.example.invalid/minimal-paper-0001",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 1,
+          "raw_ref": "minimal/1/minimal-paper-0001.json",
+          "raw": {
+            "title": "面向机器学习的评测方法研究（模拟0001）",
+            "type": "paper",
+            "year": 2022,
+            "doi": " HTTPS://DOI.ORG/10.99999/SF.MINIMAL-PAPER-0001 ",
+            "venue": "模拟计算机学报",
+            "domain": "机器学习",
+            "authors": [
+              {
+                "name": "陈磊",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "张建华",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              }
+            ]
+          },
+          "digest": "a74ac083ad4e701846375fc44201ece0025ad6442a92d04638058ac5cbd87b9b"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "00fc51b5-9a3d-5e22-b45d-8aae01759806",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "a153f321-442e-5d65-9fb4-2b5c64ec60d4",
+          "position_no": 1,
+          "raw_name": "陈磊",
+          "scholar_id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        },
+        {
+          "id": "9d9b15e4-e0dd-5e39-b0b3-c7f498ebfa09",
+          "position_no": 2,
+          "raw_name": "张建华",
+          "scholar_id": "5df7c0c5-e145-5b3a-9056-71ea292285d2",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+      ]
+    },
+    {
+      "id": "e58ed527-5dba-5926-a4fe-4b83a2269ac6",
+      "type": "paper",
+      "title": "面向数据管理的评测方法研究（模拟0002）",
+      "year": 2022,
+      "title_normalized": "面向数据管理的评测方法研究(模拟0002)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0002",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "17f7f33b-5104-5356-a142-8e75ab816efc",
+      "sources": [
+        {
+          "id": "17f7f33b-5104-5356-a142-8e75ab816efc",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-paper-0002",
+          "source_url": "https://catalog2.example.invalid/minimal-paper-0002",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 2,
+          "raw_ref": "minimal/1/minimal-paper-0002.json",
+          "raw": {
+            "title": "面向数据管理的评测方法研究（模拟0002）",
+            "type": "paper",
+            "year": 2022,
+            "doi": "10.99999/sf.minimal-paper-0002",
+            "venue": "模拟计算机学报",
+            "domain": "数据管理",
+            "authors": [
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "穆飞",
+                "institutions": [
+                  "模拟理工大学04",
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "王畅",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              }
+            ]
+          },
+          "digest": "bbb92043674e0af420b97417d61121a52fd0c5b3899762feff4cad31a6e12431"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "ddd1df0d-1b1d-5400-b9ee-82510ef12867",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "cee9d351-9a77-5551-aac9-238e8fa8aee2",
+          "position_no": 1,
+          "raw_name": "王宁",
+          "scholar_id": "332a35d0-929f-5d2b-b9fd-f96937ace1bd",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "e8784289-e46c-5bed-b30d-168d5e2466df",
+          "position_no": 2,
+          "raw_name": "王宁",
+          "scholar_id": "7914ee1c-9744-5142-93f3-4169662db51a",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "2a7e6a44-ee24-596e-9c79-255e1f9eda78",
+          "position_no": 3,
+          "raw_name": "穆飞",
+          "scholar_id": "eba582b9-2850-5b5d-a894-d6654dfe8d15",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586",
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        },
+        {
+          "id": "f4aff7d9-c1f8-5d4e-9428-a539d4b6b35b",
+          "position_no": 4,
+          "raw_name": "王畅",
+          "scholar_id": "e169a81d-26c7-543d-ad4e-f08543ee2fce",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "4276017a-83bf-5603-8139-fda8d3f905bc",
+      "type": "paper",
+      "title": "面向计算机网络的评测方法研究（模拟0003）",
+      "year": 2025,
+      "title_normalized": "面向计算机网络的评测方法研究(模拟0003)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0003",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "6c6330c7-5bf2-50e7-9853-d90a99431fc2",
+      "sources": [
+        {
+          "id": "6c6330c7-5bf2-50e7-9853-d90a99431fc2",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-paper-0003",
+          "source_url": "https://catalog1.example.invalid/minimal-paper-0003",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 2,
+          "raw_ref": "minimal/0/minimal-paper-0003.json",
+          "raw": {
+            "title": "面向计算机网络的评测方法研究（模拟0003）",
+            "type": "paper",
+            "year": 2025,
+            "doi": "10.99999/sf.minimal-paper-0003",
+            "venue": "模拟计算机学报",
+            "domain": "计算机网络",
+            "authors": [
+              {
+                "name": "陈磊",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "黄玉梅",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "郭华",
+                "institutions": [
+                  "模拟理工大学04"
+                ]
+              }
+            ]
+          },
+          "digest": "045bbeb980e699abe8e18a415ba1de4b564c3498b90f56c02b13f97a0def7707"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "070d938c-8dc8-5a1a-a1d3-8bb5be52736e",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "a31caac2-1f26-5399-8a15-79145bd13059",
+          "position_no": 1,
+          "raw_name": "陈磊",
+          "scholar_id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        },
+        {
+          "id": "ac48c810-cceb-5417-a363-335a88463e94",
+          "position_no": 2,
+          "raw_name": "黄玉梅",
+          "scholar_id": "86dc309b-e740-571e-b2de-21952b45523c",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "8043faa4-3712-5ae7-86ba-6429e440f86a",
+          "position_no": 3,
+          "raw_name": "郭华",
+          "scholar_id": "36c3dfb5-bee5-5b1f-a43f-6c5cc67f0a24",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "95eca758-e230-59fb-b3a8-8d40d2836d3a",
+      "type": "paper",
+      "title": "面向软件工程的评测方法研究（模拟0004）",
+      "year": 2022,
+      "title_normalized": "面向软件工程的评测方法研究(模拟0004)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0004",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "42df469d-4a93-5f51-8349-fa13a36398b4",
+      "sources": [
+        {
+          "id": "42df469d-4a93-5f51-8349-fa13a36398b4",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-paper-0004",
+          "source_url": "https://catalog2.example.invalid/minimal-paper-0004",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 3,
+          "raw_ref": "minimal/1/minimal-paper-0004.json",
+          "raw": {
+            "title": "面向软件工程的评测方法研究（模拟0004）",
+            "type": "paper",
+            "year": 2022,
+            "doi": "10.99999/sf.minimal-paper-0004",
+            "venue": "模拟计算机学报",
+            "domain": "软件工程",
+            "authors": [
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "郑桂兰",
+                "institutions": [
+                  "模拟理工大学04"
+                ]
+              },
+              {
+                "name": "陈磊",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "bf4a6cb60f374007c09fa0710dd639ffa17df9f99f5a6a0f9aca55feae30644e"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "611b6f5e-656b-5c8a-ba3f-7c44082d6c93",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "6ac42640-f50c-598e-b382-007eb0681a77",
+          "position_no": 1,
+          "raw_name": "王宁",
+          "scholar_id": "332a35d0-929f-5d2b-b9fd-f96937ace1bd",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "e0499b10-e09c-542d-a357-58429ded04bd",
+          "position_no": 2,
+          "raw_name": "郑桂兰",
+          "scholar_id": "c05fc767-9781-5ba3-9afa-a74a0c5f24c8",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+          ]
+        },
+        {
+          "id": "60a2179b-8131-56c4-a3e1-b341adbc0f8c",
+          "position_no": 3,
+          "raw_name": "陈磊",
+          "scholar_id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "86fcce76-9edb-5135-8094-af5c978895d0",
+      "type": "paper",
+      "title": "面向机器学习的评测方法研究（模拟0005）",
+      "year": 2024,
+      "title_normalized": "面向机器学习的评测方法研究(模拟0005)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0005",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "7288174e-c3d3-5d81-a7c9-6b69c5e4f8e3",
+      "sources": [
+        {
+          "id": "7288174e-c3d3-5d81-a7c9-6b69c5e4f8e3",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-paper-0005",
+          "source_url": "https://catalog1.example.invalid/minimal-paper-0005",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 3,
+          "raw_ref": "minimal/0/minimal-paper-0005.json",
+          "raw": {
+            "title": "面向机器学习的评测方法研究（模拟0005）",
+            "type": "paper",
+            "year": 2024,
+            "doi": "10.99999/sf.minimal-paper-0005",
+            "venue": "模拟计算机学报",
+            "domain": "机器学习",
+            "authors": [
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "张建华",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "穆飞",
+                "institutions": [
+                  "模拟理工大学04",
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "e7702d59a0ed4134e4a740fd666f868cd4a6891ecc4f1cc5932307d64dc2c424"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "00fc51b5-9a3d-5e22-b45d-8aae01759806",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "1f149e80-be2a-5e96-a69d-c05cba5fada3",
+          "position_no": 1,
+          "raw_name": "王宁",
+          "scholar_id": "7914ee1c-9744-5142-93f3-4169662db51a",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "8a09f28c-8001-5c58-a893-a092f83c1838",
+          "position_no": 2,
+          "raw_name": "张建华",
+          "scholar_id": "5df7c0c5-e145-5b3a-9056-71ea292285d2",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "0511ef6a-7d62-5f74-82a1-a05ac02f878f",
+          "position_no": 3,
+          "raw_name": "穆飞",
+          "scholar_id": "eba582b9-2850-5b5d-a894-d6654dfe8d15",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586",
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "07116f89-a647-54f6-886d-c15854ba3461",
+      "type": "paper",
+      "title": "面向数据管理的评测方法研究（模拟0006）",
+      "year": 2021,
+      "title_normalized": "面向数据管理的评测方法研究(模拟0006)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0006",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "c9951904-2729-5ca8-b8b9-307d17ed0c99",
+      "sources": [
+        {
+          "id": "c9951904-2729-5ca8-b8b9-307d17ed0c99",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-paper-0006",
+          "source_url": "https://catalog2.example.invalid/minimal-paper-0006",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 4,
+          "raw_ref": "minimal/1/minimal-paper-0006.json",
+          "raw": {
+            "title": "面向数据管理的评测方法研究（模拟0006）",
+            "type": "paper",
+            "year": 2021,
+            "doi": "10.99999/sf.minimal-paper-0006",
+            "venue": "模拟计算机学报",
+            "domain": "数据管理",
+            "authors": [
+              {
+                "name": "穆飞",
+                "institutions": [
+                  "模拟理工大学04",
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "陈磊",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "83aa1d23753b0ff7fe2040d71436eaa152eab74e86badf403aae0f21f59ca06f"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "ddd1df0d-1b1d-5400-b9ee-82510ef12867",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "6d7b39e7-e8b4-50e3-8197-f3f7dba1b5b8",
+          "position_no": 1,
+          "raw_name": "穆飞",
+          "scholar_id": "eba582b9-2850-5b5d-a894-d6654dfe8d15",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586",
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        },
+        {
+          "id": "53b9c40a-d1bd-5f4c-b5ae-64d44eee0158",
+          "position_no": 2,
+          "raw_name": "王宁",
+          "scholar_id": "332a35d0-929f-5d2b-b9fd-f96937ace1bd",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "143254a0-9db8-59c9-9496-9818e9b81576",
+          "position_no": 3,
+          "raw_name": "陈磊",
+          "scholar_id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "fea37d15-2fea-5229-b17c-86ec2478ad35",
+      "type": "paper",
+      "title": "面向计算机网络的评测方法研究（模拟0007）",
+      "year": 2022,
+      "title_normalized": "面向计算机网络的评测方法研究(模拟0007)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0007",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "af2b2e7e-0e2b-588c-8a2a-5f66ab836dd2",
+      "sources": [
+        {
+          "id": "af2b2e7e-0e2b-588c-8a2a-5f66ab836dd2",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-paper-0007",
+          "source_url": "https://catalog1.example.invalid/minimal-paper-0007",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 4,
+          "raw_ref": "minimal/0/minimal-paper-0007.json",
+          "raw": {
+            "title": "面向计算机网络的评测方法研究（模拟0007）",
+            "type": "paper",
+            "year": 2022,
+            "doi": "10.99999/sf.minimal-paper-0007",
+            "venue": "模拟计算机学报",
+            "domain": "计算机网络",
+            "authors": [
+              {
+                "name": "张建华",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "王畅",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "文建国",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "0ea297667020a60ebd463ecfaf8b50943641f2fcc0e42c235087107940cea1d7"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "070d938c-8dc8-5a1a-a1d3-8bb5be52736e",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "e7e80086-270b-5abf-a06a-0664bf879965",
+          "position_no": 1,
+          "raw_name": "张建华",
+          "scholar_id": "5df7c0c5-e145-5b3a-9056-71ea292285d2",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "35ca5938-8d1a-5523-8942-eeda3e2a1d53",
+          "position_no": 2,
+          "raw_name": "王畅",
+          "scholar_id": "e169a81d-26c7-543d-ad4e-f08543ee2fce",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "ba0f3aa1-b749-5247-9841-f0a92f0a0bf1",
+          "position_no": 3,
+          "raw_name": "文建国",
+          "scholar_id": "4687a061-5802-507e-8741-91a4c3aade3d",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+      ]
+    },
+    {
+      "id": "194dc555-1216-5a66-89ce-d4ba46a0fd6f",
+      "type": "paper",
+      "title": "面向软件工程的评测方法研究（模拟0008）",
+      "year": 2024,
+      "title_normalized": "面向软件工程的评测方法研究(模拟0008)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0008",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "2d8fe9d1-59ee-56e4-987d-de5dbd2a8484",
+      "sources": [
+        {
+          "id": "2d8fe9d1-59ee-56e4-987d-de5dbd2a8484",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-paper-0008",
+          "source_url": "https://catalog2.example.invalid/minimal-paper-0008",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 5,
+          "raw_ref": "minimal/1/minimal-paper-0008.json",
+          "raw": {
+            "title": "面向软件工程的评测方法研究（模拟0008）",
+            "type": "paper",
+            "year": 2024,
+            "doi": "10.99999/sf.minimal-paper-0008",
+            "venue": "模拟计算机学报",
+            "domain": "软件工程",
+            "authors": [
+              {
+                "name": "王畅",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "赵彬",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "穆飞",
+                "institutions": [
+                  "模拟理工大学04",
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "5046880f608dc807e5797de809d45e80184e4acddb9929f158e63808e5aeac78"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "611b6f5e-656b-5c8a-ba3f-7c44082d6c93",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "2e19939e-9575-5de5-aa53-21b5e556849d",
+          "position_no": 1,
+          "raw_name": "王畅",
+          "scholar_id": "e169a81d-26c7-543d-ad4e-f08543ee2fce",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "55e847a6-9eaf-5037-b16b-2b7d70163620",
+          "position_no": 2,
+          "raw_name": "赵彬",
+          "scholar_id": "49159927-4c5a-5f81-bc2e-be60808ec789",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "d0551f7b-414a-54c1-93e1-ec258914d878",
+          "position_no": 3,
+          "raw_name": "穆飞",
+          "scholar_id": "eba582b9-2850-5b5d-a894-d6654dfe8d15",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586",
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "f812de88-49cf-5eeb-b657-b7ecf7f597e0",
+      "type": "paper",
+      "title": "面向机器学习的评测方法研究（模拟0009）",
+      "year": 2022,
+      "title_normalized": "面向机器学习的评测方法研究(模拟0009)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0009",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "106d67d3-65ce-5d6e-a88c-38f83fab9b1c",
+      "sources": [
+        {
+          "id": "106d67d3-65ce-5d6e-a88c-38f83fab9b1c",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-paper-0009",
+          "source_url": "https://catalog1.example.invalid/minimal-paper-0009",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 5,
+          "raw_ref": "minimal/0/minimal-paper-0009.json",
+          "raw": {
+            "title": "面向机器学习的评测方法研究（模拟0009）",
+            "type": "paper",
+            "year": 2022,
+            "doi": "10.99999/sf.minimal-paper-0009",
+            "venue": "模拟计算机学报",
+            "domain": "机器学习",
+            "authors": [
+              {
+                "name": "柯玉珍",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "文建国",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              }
+            ]
+          },
+          "digest": "e8f56f432f7a995bb273bb140f63537aa88b0364c5b7a1f6bf347ef3997359ce"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "00fc51b5-9a3d-5e22-b45d-8aae01759806",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "b0566f3f-07d9-5b63-88a7-75ca0b05b35e",
+          "position_no": 1,
+          "raw_name": "柯玉珍",
+          "scholar_id": "b361dabb-f4eb-5754-8093-74d5711aef28",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "2013d22b-6f39-536e-8ab2-bab034ec94ae",
+          "position_no": 2,
+          "raw_name": "文建国",
+          "scholar_id": "4687a061-5802-507e-8741-91a4c3aade3d",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        },
+        {
+          "id": "fa415b5a-5f32-5966-8c26-43bf7990aae2",
+          "position_no": 3,
+          "raw_name": "王宁",
+          "scholar_id": "332a35d0-929f-5d2b-b9fd-f96937ace1bd",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+      ]
+    },
+    {
+      "id": "1e2d2a1c-b087-5339-9c6a-6e0f51cd4f2e",
+      "type": "paper",
+      "title": "面向数据管理的评测方法研究（模拟0010）",
+      "year": 2024,
+      "title_normalized": "面向数据管理的评测方法研究(模拟0010)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0010",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "dabc49c5-a8a4-5cf2-933c-a2a6b7f6fab1",
+      "sources": [
+        {
+          "id": "dabc49c5-a8a4-5cf2-933c-a2a6b7f6fab1",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-paper-0010",
+          "source_url": "https://catalog2.example.invalid/minimal-paper-0010",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 6,
+          "raw_ref": "minimal/1/minimal-paper-0010.json",
+          "raw": {
+            "title": "面向数据管理的评测方法研究（模拟0010）",
+            "type": "paper",
+            "year": 2024,
+            "doi": "10.99999/sf.minimal-paper-0010",
+            "venue": "模拟计算机学报",
+            "domain": "数据管理",
+            "authors": [
+              {
+                "name": "郭华",
+                "institutions": [
+                  "模拟理工大学04"
+                ]
+              },
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "陈磊",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "1ead74b6728eedeb508790964cd7aaf03afb63485bfbf5c96a5fa12d6be1e3d4"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "ddd1df0d-1b1d-5400-b9ee-82510ef12867",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "8a0e4331-79a6-57e6-b9c3-69c64de9d33d",
+          "position_no": 1,
+          "raw_name": "郭华",
+          "scholar_id": "36c3dfb5-bee5-5b1f-a43f-6c5cc67f0a24",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+          ]
+        },
+        {
+          "id": "81d9964e-2ef5-5c13-b441-f76213ad8303",
+          "position_no": 2,
+          "raw_name": "王宁",
+          "scholar_id": "7914ee1c-9744-5142-93f3-4169662db51a",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "9261eec5-0ff3-598d-ba84-c33cc093f6cb",
+          "position_no": 3,
+          "raw_name": "陈磊",
+          "scholar_id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "5e15d962-fdf4-52ba-aeef-c686ee2494e3",
+      "type": "paper",
+      "title": "面向计算机网络的评测方法研究（模拟0011）",
+      "year": 2023,
+      "title_normalized": "面向计算机网络的评测方法研究(模拟0011)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0011",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "91097e26-7d1c-5352-ac46-567fd345a316",
+      "sources": [
+        {
+          "id": "91097e26-7d1c-5352-ac46-567fd345a316",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-paper-0011",
+          "source_url": "https://catalog1.example.invalid/minimal-paper-0011",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 6,
+          "raw_ref": "minimal/0/minimal-paper-0011.json",
+          "raw": {
+            "title": "面向计算机网络的评测方法研究（模拟0011）",
+            "type": "paper",
+            "year": 2023,
+            "doi": "10.99999/sf.minimal-paper-0011",
+            "venue": "模拟计算机学报",
+            "domain": "计算机网络",
+            "authors": [
+              {
+                "name": "文建国",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "陈磊",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "bf4522fb18a4e92531fbbe281b60fe6f73e37764a725d40362116160ecb761a2"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "070d938c-8dc8-5a1a-a1d3-8bb5be52736e",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "1cbb3449-d80a-5a11-9790-ef3f4917664f",
+          "position_no": 1,
+          "raw_name": "文建国",
+          "scholar_id": "4687a061-5802-507e-8741-91a4c3aade3d",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        },
+        {
+          "id": "0c8619f3-50e4-5ee3-ae31-922f394b1d40",
+          "position_no": 2,
+          "raw_name": "王宁",
+          "scholar_id": "7914ee1c-9744-5142-93f3-4169662db51a",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "7526233a-db9d-560f-84d4-89bdf3ef3e13",
+          "position_no": 3,
+          "raw_name": "陈磊",
+          "scholar_id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+      ]
+    },
+    {
+      "id": "ce4e3981-6e11-574e-95eb-19c1a8545161",
+      "type": "paper",
+      "title": "面向软件工程的评测方法研究（模拟0012）",
+      "year": 2023,
+      "title_normalized": "面向软件工程的评测方法研究(模拟0012)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0012",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "92395026-e5f6-56cd-85dd-d969113a106b",
+      "sources": [
+        {
+          "id": "92395026-e5f6-56cd-85dd-d969113a106b",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-paper-0012",
+          "source_url": "https://catalog2.example.invalid/minimal-paper-0012",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 7,
+          "raw_ref": "minimal/1/minimal-paper-0012.json",
+          "raw": {
+            "title": "面向软件工程的评测方法研究（模拟0012）",
+            "type": "paper",
+            "year": 2023,
+            "doi": "10.99999/sf.minimal-paper-0012",
+            "venue": "模拟计算机学报",
+            "domain": "软件工程",
+            "authors": [
+              {
+                "name": "赵彬",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "穆飞",
+                "institutions": [
+                  "模拟理工大学04",
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "48d1a0ff47f160bc4e1d5cdde948f3fd11b843e6fd07ae454f6ca4f82b56a980"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "611b6f5e-656b-5c8a-ba3f-7c44082d6c93",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "05aca7f6-f498-58ae-a285-2ed87951f465",
+          "position_no": 1,
+          "raw_name": "赵彬",
+          "scholar_id": "49159927-4c5a-5f81-bc2e-be60808ec789",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "d3a61509-fcbf-5f56-9d70-48495f589531",
+          "position_no": 2,
+          "raw_name": "王宁",
+          "scholar_id": "7914ee1c-9744-5142-93f3-4169662db51a",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "79aaf733-4e61-58d6-a43a-8145d9f4c844",
+          "position_no": 3,
+          "raw_name": "穆飞",
+          "scholar_id": "eba582b9-2850-5b5d-a894-d6654dfe8d15",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586",
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "2e56e96c-6b57-59ff-9eb4-72756991e6a3",
+      "type": "paper",
+      "title": "面向机器学习的评测方法研究（模拟0013）",
+      "year": 2022,
+      "title_normalized": "面向机器学习的评测方法研究(模拟0013)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0013",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "6ea14601-2c2b-576a-88ba-34186dda66e0",
+      "sources": [
+        {
+          "id": "6ea14601-2c2b-576a-88ba-34186dda66e0",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-paper-0013",
+          "source_url": "https://catalog1.example.invalid/minimal-paper-0013",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 7,
+          "raw_ref": "minimal/0/minimal-paper-0013.json",
+          "raw": {
+            "title": "面向机器学习的评测方法研究（模拟0013）",
+            "type": "paper",
+            "year": 2022,
+            "doi": "10.99999/sf.minimal-paper-0013",
+            "venue": "模拟计算机学报",
+            "domain": "机器学习",
+            "authors": [
+              {
+                "name": "黄玉梅",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "王畅",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "陈磊",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "2792e0a2b71a1a50b6dc5f67c28dd1ef32c2f8d71fd2e8fc8e40b570334affeb"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "00fc51b5-9a3d-5e22-b45d-8aae01759806",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "dfa1c06b-583a-52a0-8039-c116e27dc283",
+          "position_no": 1,
+          "raw_name": "黄玉梅",
+          "scholar_id": "86dc309b-e740-571e-b2de-21952b45523c",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "e9ffb512-14cd-5ed3-b42e-c6dc51a151c2",
+          "position_no": 2,
+          "raw_name": "王畅",
+          "scholar_id": "e169a81d-26c7-543d-ad4e-f08543ee2fce",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "730ef30b-0f3f-55e9-bbec-150c438285a0",
+          "position_no": 3,
+          "raw_name": "陈磊",
+          "scholar_id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+      ]
+    },
+    {
+      "id": "b4c4a647-c7f5-53ac-ae4e-6e8f311b62d1",
+      "type": "paper",
+      "title": "面向数据管理的评测方法研究（模拟0014）",
+      "year": 2024,
+      "title_normalized": "面向数据管理的评测方法研究(模拟0014)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0014",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "53869c05-ae35-5020-b072-cc0777577f7e",
+      "sources": [
+        {
+          "id": "53869c05-ae35-5020-b072-cc0777577f7e",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-paper-0014",
+          "source_url": "https://catalog2.example.invalid/minimal-paper-0014",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 8,
+          "raw_ref": "minimal/1/minimal-paper-0014.json",
+          "raw": {
+            "title": "面向数据管理的评测方法研究（模拟0014）",
+            "type": "paper",
+            "year": 2024,
+            "doi": "10.99999/sf.minimal-paper-0014",
+            "venue": "模拟计算机学报",
+            "domain": "数据管理",
+            "authors": [
+              {
+                "name": "郑桂兰",
+                "institutions": [
+                  "模拟理工大学04"
+                ]
+              },
+              {
+                "name": "张建华",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "穆飞",
+                "institutions": [
+                  "模拟理工大学04",
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "1ad2ea16fdd196208d7430293e818ee215f522effd9a5b449779ae46c07c9f50"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "ddd1df0d-1b1d-5400-b9ee-82510ef12867",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "7d78c70d-b539-5341-a39e-b3d4d81e4c4a",
+          "position_no": 1,
+          "raw_name": "郑桂兰",
+          "scholar_id": "c05fc767-9781-5ba3-9afa-a74a0c5f24c8",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+          ]
+        },
+        {
+          "id": "1d5bca60-cbdc-5545-bc54-80eb958d0477",
+          "position_no": 2,
+          "raw_name": "张建华",
+          "scholar_id": "5df7c0c5-e145-5b3a-9056-71ea292285d2",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "d3c9bcb1-e7bf-5ec5-9ef7-ba50ac3ac68a",
+          "position_no": 3,
+          "raw_name": "穆飞",
+          "scholar_id": "eba582b9-2850-5b5d-a894-d6654dfe8d15",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586",
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "22ba7c34-73ae-53ee-8669-0595ca9af949",
+      "type": "paper",
+      "title": "面向计算机网络的评测方法研究（模拟0015）",
+      "year": 2021,
+      "title_normalized": "面向计算机网络的评测方法研究(模拟0015)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0015",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "208f18bb-953d-5373-8edf-787f85296727",
+      "sources": [
+        {
+          "id": "208f18bb-953d-5373-8edf-787f85296727",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-paper-0015",
+          "source_url": "https://catalog1.example.invalid/minimal-paper-0015",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 8,
+          "raw_ref": "minimal/0/minimal-paper-0015.json",
+          "raw": {
+            "title": "面向计算机网络的评测方法研究（模拟0015）",
+            "type": "paper",
+            "year": 2021,
+            "doi": "10.99999/sf.minimal-paper-0015",
+            "venue": "模拟计算机学报",
+            "domain": "计算机网络",
+            "authors": [
+              {
+                "name": "陈磊",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "黄玉梅",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "王畅",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              }
+            ]
+          },
+          "digest": "d7ad11a28c760f7a575a3de44eb50d081f9936459e683074c52d813f439f5d3c"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "070d938c-8dc8-5a1a-a1d3-8bb5be52736e",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "c0ff6437-451f-5873-983f-b3cffb2cd590",
+          "position_no": 1,
+          "raw_name": "陈磊",
+          "scholar_id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        },
+        {
+          "id": "72dbd2e5-5dc7-5912-9c6d-25cf16ff3890",
+          "position_no": 2,
+          "raw_name": "黄玉梅",
+          "scholar_id": "86dc309b-e740-571e-b2de-21952b45523c",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "426bd38d-e80d-592a-a579-c82fbac8bb8d",
+          "position_no": 3,
+          "raw_name": "王畅",
+          "scholar_id": "e169a81d-26c7-543d-ad4e-f08543ee2fce",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+      ]
+    },
+    {
+      "id": "b89b9259-e643-567b-a9e4-bbcc0c9e2124",
+      "type": "paper",
+      "title": "面向软件工程的评测方法研究（模拟0016）",
+      "year": 2022,
+      "title_normalized": "面向软件工程的评测方法研究(模拟0016)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0016",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "b754737e-a77c-5c7a-8858-47205b26dc3b",
+      "sources": [
+        {
+          "id": "b754737e-a77c-5c7a-8858-47205b26dc3b",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-paper-0016",
+          "source_url": "https://catalog2.example.invalid/minimal-paper-0016",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 9,
+          "raw_ref": "minimal/1/minimal-paper-0016.json",
+          "raw": {
+            "title": "面向软件工程的评测方法研究（模拟0016）",
+            "type": "paper",
+            "year": 2022,
+            "doi": "10.99999/sf.minimal-paper-0016",
+            "venue": "模拟计算机学报",
+            "domain": "软件工程",
+            "authors": [
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "张建华",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "穆飞",
+                "institutions": [
+                  "模拟理工大学04",
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "5a26ee0be8487ec33b084179b6265e7c8b179950cc7af7c59412d24c870ada37"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "611b6f5e-656b-5c8a-ba3f-7c44082d6c93",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "4bb2e2bb-caab-5721-88b1-3f31552cc360",
+          "position_no": 1,
+          "raw_name": "王宁",
+          "scholar_id": "332a35d0-929f-5d2b-b9fd-f96937ace1bd",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "78161b7f-4140-59e7-858c-5416c61e05d2",
+          "position_no": 2,
+          "raw_name": "张建华",
+          "scholar_id": "5df7c0c5-e145-5b3a-9056-71ea292285d2",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "dc68e17b-5dbd-5030-b34d-2ce0bc8217d3",
+          "position_no": 3,
+          "raw_name": "穆飞",
+          "scholar_id": "eba582b9-2850-5b5d-a894-d6654dfe8d15",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586",
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "ff6dd0d7-112f-5484-b902-ed8da850e620",
+      "type": "paper",
+      "title": "面向机器学习的评测方法研究（模拟0017）",
+      "year": 2025,
+      "title_normalized": "面向机器学习的评测方法研究(模拟0017)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0017",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "ed71b48b-0f5e-5c44-9f70-9be389fb8d06",
+      "sources": [
+        {
+          "id": "ed71b48b-0f5e-5c44-9f70-9be389fb8d06",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-paper-0017",
+          "source_url": "https://catalog1.example.invalid/minimal-paper-0017",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 9,
+          "raw_ref": "minimal/0/minimal-paper-0017.json",
+          "raw": {
+            "title": "面向机器学习的评测方法研究（模拟0017）",
+            "type": "paper",
+            "year": 2025,
+            "doi": "10.99999/sf.minimal-paper-0017",
+            "venue": "模拟计算机学报",
+            "domain": "机器学习",
+            "authors": [
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "赵彬",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "陈磊",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "11421dcc81f4522ee230548eb0e946ffa4c3f62eb3a99e96b5a7e50a0d91dcda"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "00fc51b5-9a3d-5e22-b45d-8aae01759806",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "ab256de8-010c-547f-acc3-1b8d43824772",
+          "position_no": 1,
+          "raw_name": "王宁",
+          "scholar_id": "7914ee1c-9744-5142-93f3-4169662db51a",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "b44c3d39-ba35-539d-b49b-8cf7614aa7b3",
+          "position_no": 2,
+          "raw_name": "赵彬",
+          "scholar_id": "49159927-4c5a-5f81-bc2e-be60808ec789",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "ce2fbdd7-f1f7-5e3c-8abc-fd7053529b92",
+          "position_no": 3,
+          "raw_name": "陈磊",
+          "scholar_id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+      ]
+    },
+    {
+      "id": "213b90e5-b9ee-5e57-91e3-5398b51af224",
+      "type": "paper",
+      "title": "面向数据管理的评测方法研究（模拟0018）",
+      "year": 2022,
+      "title_normalized": "面向数据管理的评测方法研究(模拟0018)",
+      "detail": {
+        "doi": "10.99999/sf.minimal-paper-0018",
+        "venue": "模拟计算机学报"
+      },
+      "primary_source_id": "659a098a-f2b2-5569-ade9-f66a6086910d",
+      "sources": [
+        {
+          "id": "659a098a-f2b2-5569-ade9-f66a6086910d",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-paper-0018",
+          "source_url": "https://catalog2.example.invalid/minimal-paper-0018",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 10,
+          "raw_ref": "minimal/1/minimal-paper-0018.json",
+          "raw": {
+            "title": "面向数据管理的评测方法研究（模拟0018）",
+            "type": "paper",
+            "year": 2022,
+            "doi": "10.99999/sf.minimal-paper-0018",
+            "venue": "模拟计算机学报",
+            "domain": "数据管理",
+            "authors": [
+              {
+                "name": "穆飞",
+                "institutions": [
+                  "模拟理工大学04",
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "郭华",
+                "institutions": [
+                  "模拟理工大学04"
+                ]
+              },
+              {
+                "name": "陈磊",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "6566b02cc5f39fab55c0627456781e87e5481b30579948925945ac7e4fbc2eff"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "ddd1df0d-1b1d-5400-b9ee-82510ef12867",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "b7db5635-18bc-51e4-8c56-3c507776411e",
+          "position_no": 1,
+          "raw_name": "穆飞",
+          "scholar_id": "eba582b9-2850-5b5d-a894-d6654dfe8d15",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586",
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        },
+        {
+          "id": "b9c42650-6eaa-5559-bc6b-3c5fcfa29a00",
+          "position_no": 2,
+          "raw_name": "郭华",
+          "scholar_id": "36c3dfb5-bee5-5b1f-a43f-6c5cc67f0a24",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+          ]
+        },
+        {
+          "id": "6847a546-98a6-5396-aa2d-bfd2a73f1863",
+          "position_no": 3,
+          "raw_name": "陈磊",
+          "scholar_id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "0ccd4d7a-8f0a-55df-8a92-af1f38d094fa",
+      "type": "patent",
+      "title": "一种用于计算机网络的数据处理装置（模拟0001）",
+      "year": 2020,
+      "title_normalized": "一种用于计算机网络的数据处理装置(模拟0001)",
+      "detail": {
+        "country_code": "CN",
+        "application_no": "SF-minimal-patent-0001",
+        "documents": [
+          {
+            "kind_code": "A",
+            "publication_no": "CN-minimal-patent-0001",
+            "published_on": "2020-06-01"
+          }
+        ]
+      },
+      "primary_source_id": "4c3c54d9-c9a0-506a-b7c4-35236da1bdd5",
+      "sources": [
+        {
+          "id": "4c3c54d9-c9a0-506a-b7c4-35236da1bdd5",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-patent-0001",
+          "source_url": "https://catalog1.example.invalid/minimal-patent-0001",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 10,
+          "raw_ref": "minimal/0/minimal-patent-0001.json",
+          "raw": {
+            "title": "一种用于计算机网络的数据处理装置（模拟0001）",
+            "type": "patent",
+            "year": 2020,
+            "country_code": "CN",
+            "application_no": "SF-minimal-patent-0001",
+            "documents": [
+              {
+                "kind_code": "A",
+                "publication_no": "CN-minimal-patent-0001",
+                "published_on": "2020-06-01"
+              }
+            ],
+            "domain": "计算机网络",
+            "authors": [
+              {
+                "name": "张建华",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "文建国",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              }
+            ]
+          },
+          "digest": "ebeaa0e63d510dbc12e06ff9119806839803b1908b7cb678c145b9567a8c5b03"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "070d938c-8dc8-5a1a-a1d3-8bb5be52736e",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "ea3f8b34-8bac-5838-9eba-7b5c7a274d84",
+          "position_no": 1,
+          "raw_name": "张建华",
+          "scholar_id": "5df7c0c5-e145-5b3a-9056-71ea292285d2",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "bfc19d24-1740-519f-a0bb-14c8f66d359f",
+          "position_no": 2,
+          "raw_name": "文建国",
+          "scholar_id": "4687a061-5802-507e-8741-91a4c3aade3d",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        },
+        {
+          "id": "25e3d14e-94c1-5336-a944-72c8e5cb2dd5",
+          "position_no": 3,
+          "raw_name": "王宁",
+          "scholar_id": "7914ee1c-9744-5142-93f3-4169662db51a",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+      ]
+    },
+    {
+      "id": "13b712d8-5bb9-550e-a45e-9ea814f4e23d",
+      "type": "patent",
+      "title": "一种用于软件工程的数据处理装置（模拟0002）",
+      "year": 2021,
+      "title_normalized": "一种用于软件工程的数据处理装置(模拟0002)",
+      "detail": {
+        "country_code": "CN",
+        "application_no": "SF-minimal-patent-0002",
+        "documents": [
+          {
+            "kind_code": "A",
+            "publication_no": "CN-minimal-patent-0002",
+            "published_on": "2021-06-01"
+          }
+        ]
+      },
+      "primary_source_id": "aadf6095-daf9-512b-9c01-36bbac8b35f1",
+      "sources": [
+        {
+          "id": "aadf6095-daf9-512b-9c01-36bbac8b35f1",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-patent-0002",
+          "source_url": "https://catalog2.example.invalid/minimal-patent-0002",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 11,
+          "raw_ref": "minimal/1/minimal-patent-0002.json",
+          "raw": {
+            "title": "一种用于软件工程的数据处理装置（模拟0002）",
+            "type": "patent",
+            "year": 2021,
+            "country_code": "CN",
+            "application_no": "SF-minimal-patent-0002",
+            "documents": [
+              {
+                "kind_code": "A",
+                "publication_no": "CN-minimal-patent-0002",
+                "published_on": "2021-06-01"
+              }
+            ],
+            "domain": "软件工程",
+            "authors": [
+              {
+                "name": "王畅",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "郭华",
+                "institutions": [
+                  "模拟理工大学04"
+                ]
+              },
+              {
+                "name": "穆飞",
+                "institutions": [
+                  "模拟理工大学04",
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "5483e67c77ca8046bb781f33a7ce19789905f9cb66456cdafd9a9e19932aca36"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "611b6f5e-656b-5c8a-ba3f-7c44082d6c93",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "9b630974-f5cb-527d-a00d-0a48379c4b48",
+          "position_no": 1,
+          "raw_name": "王畅",
+          "scholar_id": "e169a81d-26c7-543d-ad4e-f08543ee2fce",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "1a6f667d-1da4-5520-9c47-3143afa7e90a",
+          "position_no": 2,
+          "raw_name": "郭华",
+          "scholar_id": "36c3dfb5-bee5-5b1f-a43f-6c5cc67f0a24",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+          ]
+        },
+        {
+          "id": "ffeb3ab6-d77c-5796-970b-a7381b6d7ce9",
+          "position_no": 3,
+          "raw_name": "穆飞",
+          "scholar_id": "eba582b9-2850-5b5d-a894-d6654dfe8d15",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586",
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "16dc73c1-552b-5f87-ae3f-ec59168a1429",
+      "type": "patent",
+      "title": "一种用于机器学习的数据处理装置（模拟0003）",
+      "year": 2020,
+      "title_normalized": "一种用于机器学习的数据处理装置(模拟0003)",
+      "detail": {
+        "country_code": "CN",
+        "application_no": "SF-minimal-patent-0003",
+        "documents": [
+          {
+            "kind_code": "A",
+            "publication_no": "CN-minimal-patent-0003",
+            "published_on": "2020-06-01"
+          }
+        ]
+      },
+      "primary_source_id": "98fda0ef-435d-5a45-aaf9-5d60a4381efc",
+      "sources": [
+        {
+          "id": "98fda0ef-435d-5a45-aaf9-5d60a4381efc",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-patent-0003",
+          "source_url": "https://catalog1.example.invalid/minimal-patent-0003",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 11,
+          "raw_ref": "minimal/0/minimal-patent-0003.json",
+          "raw": {
+            "title": "一种用于机器学习的数据处理装置（模拟0003）",
+            "type": "patent",
+            "year": 2020,
+            "country_code": "CN",
+            "application_no": "SF-minimal-patent-0003",
+            "documents": [
+              {
+                "kind_code": "A",
+                "publication_no": "CN-minimal-patent-0003",
+                "published_on": "2020-06-01"
+              }
+            ],
+            "domain": "机器学习",
+            "authors": [
+              {
+                "name": "柯玉珍",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "陈磊",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "郭华",
+                "institutions": [
+                  "模拟理工大学04"
+                ]
+              }
+            ]
+          },
+          "digest": "fedbf435a93622c0a4c3bfd9a09242a9239573ccb690edb2a033110becae2dc3"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "00fc51b5-9a3d-5e22-b45d-8aae01759806",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "e2f5edbc-e030-5fe6-a39e-2ff9de4c8c37",
+          "position_no": 1,
+          "raw_name": "柯玉珍",
+          "scholar_id": "b361dabb-f4eb-5754-8093-74d5711aef28",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "23253794-08b7-55e6-baaf-2a775f5e06b4",
+          "position_no": 2,
+          "raw_name": "陈磊",
+          "scholar_id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        },
+        {
+          "id": "5f2b54b3-8957-525e-955a-8b174420c773",
+          "position_no": 3,
+          "raw_name": "郭华",
+          "scholar_id": "36c3dfb5-bee5-5b1f-a43f-6c5cc67f0a24",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "1977a471-8f10-5f0e-97ab-ff468e82ea57",
+      "type": "patent",
+      "title": "一种用于数据管理的数据处理装置（模拟0004）",
+      "year": 2020,
+      "title_normalized": "一种用于数据管理的数据处理装置(模拟0004)",
+      "detail": {
+        "country_code": "CN",
+        "application_no": "SF-minimal-patent-0004",
+        "documents": [
+          {
+            "kind_code": "A",
+            "publication_no": "CN-minimal-patent-0004",
+            "published_on": "2020-06-01"
+          }
+        ]
+      },
+      "primary_source_id": "82e92273-4c85-5aa1-aaf8-1a5cf40a5f33",
+      "sources": [
+        {
+          "id": "82e92273-4c85-5aa1-aaf8-1a5cf40a5f33",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-patent-0004",
+          "source_url": "https://catalog2.example.invalid/minimal-patent-0004",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 12,
+          "raw_ref": "minimal/1/minimal-patent-0004.json",
+          "raw": {
+            "title": "一种用于数据管理的数据处理装置（模拟0004）",
+            "type": "patent",
+            "year": 2020,
+            "country_code": "CN",
+            "application_no": "SF-minimal-patent-0004",
+            "documents": [
+              {
+                "kind_code": "A",
+                "publication_no": "CN-minimal-patent-0004",
+                "published_on": "2020-06-01"
+              }
+            ],
+            "domain": "数据管理",
+            "authors": [
+              {
+                "name": "郭华",
+                "institutions": [
+                  "模拟理工大学04"
+                ]
+              },
+              {
+                "name": "黄玉梅",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "文建国",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "a06889a7d5d265abb10332ce48d136b82bc4967c7dd9518a368da29571b97b73"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "ddd1df0d-1b1d-5400-b9ee-82510ef12867",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "daac88da-b040-5025-ab93-022b4b1188e1",
+          "position_no": 1,
+          "raw_name": "郭华",
+          "scholar_id": "36c3dfb5-bee5-5b1f-a43f-6c5cc67f0a24",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+          ]
+        },
+        {
+          "id": "93eae0a1-51d8-516d-81aa-7ce1cd788cf1",
+          "position_no": 2,
+          "raw_name": "黄玉梅",
+          "scholar_id": "86dc309b-e740-571e-b2de-21952b45523c",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "9b1c512b-d157-5a20-986e-85642c611471",
+          "position_no": 3,
+          "raw_name": "文建国",
+          "scholar_id": "4687a061-5802-507e-8741-91a4c3aade3d",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "c05899d3-071c-51c5-a8b0-5a2357a4759c",
+      "type": "project",
+      "title": "计算机网络教学实验平台建设（模拟0001）",
+      "year": 2021,
+      "title_normalized": "计算机网络教学实验平台建设(模拟0001)",
+      "detail": {
+        "funder": "模拟科研基金",
+        "approval_no": "P-minimal-project-0001",
+        "start_on": "2021-01-01",
+        "end_on": "2022-12-31"
+      },
+      "primary_source_id": "e92a4a4a-4b0d-5f1a-89c9-0bb4158ee6e8",
+      "sources": [
+        {
+          "id": "e92a4a4a-4b0d-5f1a-89c9-0bb4158ee6e8",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-project-0001",
+          "source_url": "https://catalog1.example.invalid/minimal-project-0001",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 12,
+          "raw_ref": "minimal/0/minimal-project-0001.json",
+          "raw": {
+            "title": "计算机网络教学实验平台建设（模拟0001）",
+            "type": "project",
+            "year": 2021,
+            "funder": "模拟科研基金",
+            "approval_no": "P-minimal-project-0001",
+            "start_on": "2021-01-01",
+            "end_on": "2022-12-31",
+            "domain": "计算机网络",
+            "authors": [
+              {
+                "name": "文建国",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "郭华",
+                "institutions": [
+                  "模拟理工大学04"
+                ]
+              },
+              {
+                "name": "王畅",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              }
+            ]
+          },
+          "digest": "347f0695fdd1e9757403f081d60059ccb0aa7286d2997db9eedde901c2296dc0"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "070d938c-8dc8-5a1a-a1d3-8bb5be52736e",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "479b1bf0-b520-52f5-bb4e-ff11bba1b48f",
+          "position_no": 1,
+          "raw_name": "文建国",
+          "scholar_id": "4687a061-5802-507e-8741-91a4c3aade3d",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        },
+        {
+          "id": "aa0d4a8a-708c-5ca5-a5f4-0ded6e835e1d",
+          "position_no": 2,
+          "raw_name": "郭华",
+          "scholar_id": "36c3dfb5-bee5-5b1f-a43f-6c5cc67f0a24",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+          ]
+        },
+        {
+          "id": "bbd0ca8e-b04c-5ade-8d0a-c87ef0193caf",
+          "position_no": 3,
+          "raw_name": "王畅",
+          "scholar_id": "e169a81d-26c7-543d-ad4e-f08543ee2fce",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "c6d14ff3-f11c-5697-ab1f-85ac2fc61cae",
+      "type": "project",
+      "title": "软件工程教学实验平台建设（模拟0002）",
+      "year": 2020,
+      "title_normalized": "软件工程教学实验平台建设(模拟0002)",
+      "detail": {
+        "funder": "模拟科研基金",
+        "approval_no": "P-minimal-project-0002",
+        "start_on": "2020-01-01",
+        "end_on": "2021-12-31"
+      },
+      "primary_source_id": "18e8f580-7255-57d0-8950-e20e6752d41d",
+      "sources": [
+        {
+          "id": "18e8f580-7255-57d0-8950-e20e6752d41d",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-project-0002",
+          "source_url": "https://catalog2.example.invalid/minimal-project-0002",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 13,
+          "raw_ref": "minimal/1/minimal-project-0002.json",
+          "raw": {
+            "title": "软件工程教学实验平台建设（模拟0002）",
+            "type": "project",
+            "year": 2020,
+            "funder": "模拟科研基金",
+            "approval_no": "P-minimal-project-0002",
+            "start_on": "2020-01-01",
+            "end_on": "2021-12-31",
+            "domain": "软件工程",
+            "authors": [
+              {
+                "name": "赵彬",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "王畅",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "黄玉梅",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              }
+            ]
+          },
+          "digest": "dfa90895822e5d83373d72fa660c511cd5e989702b10e07e3f3fb8f28ddecfb2"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "611b6f5e-656b-5c8a-ba3f-7c44082d6c93",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "c21a6f81-456d-5eb4-b54d-2adafa35cc96",
+          "position_no": 1,
+          "raw_name": "赵彬",
+          "scholar_id": "49159927-4c5a-5f81-bc2e-be60808ec789",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "b247b91a-0e0d-55b2-b9ee-ffd61b4bf73c",
+          "position_no": 2,
+          "raw_name": "王畅",
+          "scholar_id": "e169a81d-26c7-543d-ad4e-f08543ee2fce",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "4220d321-18e1-5e6f-9564-436d4c574006",
+          "position_no": 3,
+          "raw_name": "黄玉梅",
+          "scholar_id": "86dc309b-e740-571e-b2de-21952b45523c",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+      ]
+    },
+    {
+      "id": "04ac27a0-2979-55b0-8778-517d0e097641",
+      "type": "project",
+      "title": "机器学习教学实验平台建设（模拟0003）",
+      "year": 2021,
+      "title_normalized": "机器学习教学实验平台建设(模拟0003)",
+      "detail": {
+        "funder": "模拟科研基金",
+        "approval_no": "P-minimal-project-0003",
+        "start_on": "2021-01-01",
+        "end_on": "2022-12-31"
+      },
+      "primary_source_id": "23348e21-f78f-589e-8d21-861cbe13588b",
+      "sources": [
+        {
+          "id": "23348e21-f78f-589e-8d21-861cbe13588b",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-project-0003",
+          "source_url": "https://catalog1.example.invalid/minimal-project-0003",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 13,
+          "raw_ref": "minimal/0/minimal-project-0003.json",
+          "raw": {
+            "title": "机器学习教学实验平台建设（模拟0003）",
+            "type": "project",
+            "year": 2021,
+            "funder": "模拟科研基金",
+            "approval_no": "P-minimal-project-0003",
+            "start_on": "2021-01-01",
+            "end_on": "2022-12-31",
+            "domain": "机器学习",
+            "authors": [
+              {
+                "name": "黄玉梅",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "赵彬",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "张建华",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              }
+            ]
+          },
+          "digest": "08de6ea5261ca87d9809f192f377a819ab826f5ffc106d1265464b3b2915d238"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "00fc51b5-9a3d-5e22-b45d-8aae01759806",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "db675d5b-4c0e-509e-af5f-824974237c8f",
+          "position_no": 1,
+          "raw_name": "黄玉梅",
+          "scholar_id": "86dc309b-e740-571e-b2de-21952b45523c",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "6cf78fa0-afb2-5469-bbad-22e3a0af76dd",
+          "position_no": 2,
+          "raw_name": "赵彬",
+          "scholar_id": "49159927-4c5a-5f81-bc2e-be60808ec789",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "5cf6bbe2-c503-504e-b73c-b392f3cd9320",
+          "position_no": 3,
+          "raw_name": "张建华",
+          "scholar_id": "5df7c0c5-e145-5b3a-9056-71ea292285d2",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+      ]
+    },
+    {
+      "id": "32637ee2-8175-5f72-82c8-e90d1b37ff2c",
+      "type": "project",
+      "title": "数据管理教学实验平台建设（模拟0004）",
+      "year": 2022,
+      "title_normalized": "数据管理教学实验平台建设(模拟0004)",
+      "detail": {
+        "funder": "模拟科研基金",
+        "approval_no": "P-minimal-project-0004",
+        "start_on": "2022-01-01",
+        "end_on": "2023-12-31"
+      },
+      "primary_source_id": "5f178258-2f86-54d3-a3a4-56ae4dda92b0",
+      "sources": [
+        {
+          "id": "5f178258-2f86-54d3-a3a4-56ae4dda92b0",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-project-0004",
+          "source_url": "https://catalog2.example.invalid/minimal-project-0004",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 14,
+          "raw_ref": "minimal/1/minimal-project-0004.json",
+          "raw": {
+            "title": "数据管理教学实验平台建设（模拟0004）",
+            "type": "project",
+            "year": 2022,
+            "funder": "模拟科研基金",
+            "approval_no": "P-minimal-project-0004",
+            "start_on": "2022-01-01",
+            "end_on": "2023-12-31",
+            "domain": "数据管理",
+            "authors": [
+              {
+                "name": "郑桂兰",
+                "institutions": [
+                  "模拟理工大学04"
+                ]
+              },
+              {
+                "name": "赵彬",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "张建华",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              }
+            ]
+          },
+          "digest": "a1a8a9182631f67f9e360b0a8bc8228cb56f0df4539f1b8ae55542be6b6343f0"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "ddd1df0d-1b1d-5400-b9ee-82510ef12867",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "fd8a0035-8c54-59dc-a595-a4951fe860e3",
+          "position_no": 1,
+          "raw_name": "郑桂兰",
+          "scholar_id": "c05fc767-9781-5ba3-9afa-a74a0c5f24c8",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+          ]
+        },
+        {
+          "id": "46eec3cf-285e-58bf-9938-283dfd03fe9e",
+          "position_no": 2,
+          "raw_name": "赵彬",
+          "scholar_id": "49159927-4c5a-5f81-bc2e-be60808ec789",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "29f4bd13-1df9-505b-a4f7-b4997a2f7522",
+          "position_no": 3,
+          "raw_name": "张建华",
+          "scholar_id": "5df7c0c5-e145-5b3a-9056-71ea292285d2",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "5935aa3f-b2df-56c1-bc92-2722a78132f8",
+      "type": "award",
+      "title": "计算机网络应用创新成果奖（模拟0001）",
+      "year": 2021,
+      "title_normalized": "计算机网络应用创新成果奖(模拟0001)",
+      "detail": {
+        "issuer": "模拟计算机学会",
+        "award_year": 2021,
+        "award_no": "A-minimal-award-0001",
+        "grade": "二等奖"
+      },
+      "primary_source_id": "aaaa83b1-9a65-5ec8-a016-aec08037802c",
+      "sources": [
+        {
+          "id": "aaaa83b1-9a65-5ec8-a016-aec08037802c",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-award-0001",
+          "source_url": "https://catalog1.example.invalid/minimal-award-0001",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 14,
+          "raw_ref": "minimal/0/minimal-award-0001.json",
+          "raw": {
+            "title": "计算机网络应用创新成果奖（模拟0001）",
+            "type": "award",
+            "year": 2021,
+            "issuer": "模拟计算机学会",
+            "award_year": 2021,
+            "award_no": "A-minimal-award-0001",
+            "grade": "二等奖",
+            "domain": "计算机网络",
+            "authors": [
+              {
+                "name": "陈磊",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "黄玉梅",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "文建国",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              }
+            ]
+          },
+          "digest": "a8ff2556752e28edd4cb48671330760b8221fb92d2a3e3a44f150aa583c531b9"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "070d938c-8dc8-5a1a-a1d3-8bb5be52736e",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "af87ee90-7311-521f-bb02-81f2bd8679aa",
+          "position_no": 1,
+          "raw_name": "陈磊",
+          "scholar_id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        },
+        {
+          "id": "6e65874b-6a4d-5938-aab4-9981a4a57d21",
+          "position_no": 2,
+          "raw_name": "黄玉梅",
+          "scholar_id": "86dc309b-e740-571e-b2de-21952b45523c",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "c40d6415-92e3-5646-bb5d-e69edd9aec5f",
+          "position_no": 3,
+          "raw_name": "文建国",
+          "scholar_id": "4687a061-5802-507e-8741-91a4c3aade3d",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+      ]
+    },
+    {
+      "id": "526e0231-3b73-56ed-a044-ff6cad172426",
+      "type": "award",
+      "title": "软件工程应用创新成果奖（模拟0002）",
+      "year": 2022,
+      "title_normalized": "软件工程应用创新成果奖(模拟0002)",
+      "detail": {
+        "issuer": "模拟计算机学会",
+        "award_year": 2022,
+        "award_no": "A-minimal-award-0002",
+        "grade": "二等奖"
+      },
+      "primary_source_id": "f1eadee0-78d9-5a41-8196-b4a09086a648",
+      "sources": [
+        {
+          "id": "f1eadee0-78d9-5a41-8196-b4a09086a648",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-award-0002",
+          "source_url": "https://catalog2.example.invalid/minimal-award-0002",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 15,
+          "raw_ref": "minimal/1/minimal-award-0002.json",
+          "raw": {
+            "title": "软件工程应用创新成果奖（模拟0002）",
+            "type": "award",
+            "year": 2022,
+            "issuer": "模拟计算机学会",
+            "award_year": 2022,
+            "award_no": "A-minimal-award-0002",
+            "grade": "二等奖",
+            "domain": "软件工程",
+            "authors": [
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              },
+              {
+                "name": "郭华",
+                "institutions": [
+                  "模拟理工大学04"
+                ]
+              },
+              {
+                "name": "郑桂兰",
+                "institutions": [
+                  "模拟理工大学04"
+                ]
+              }
+            ]
+          },
+          "digest": "e37945719c261866cb0d5c1860067547ce9a9189e5c92a895335b0044adf6fad"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "611b6f5e-656b-5c8a-ba3f-7c44082d6c93",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "6df52f3b-4229-5d91-bbfa-e06ba7a343d1",
+          "position_no": 1,
+          "raw_name": "王宁",
+          "scholar_id": "332a35d0-929f-5d2b-b9fd-f96937ace1bd",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        },
+        {
+          "id": "cafa58cf-2137-50ff-b2cc-b0f7b6789040",
+          "position_no": 2,
+          "raw_name": "郭华",
+          "scholar_id": "36c3dfb5-bee5-5b1f-a43f-6c5cc67f0a24",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+          ]
+        },
+        {
+          "id": "41d8edc9-caa5-5a13-9a4b-cd38e811f7b1",
+          "position_no": 3,
+          "raw_name": "郑桂兰",
+          "scholar_id": "c05fc767-9781-5ba3-9afa-a74a0c5f24c8",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "28e1106f-4b35-5720-b046-40f6c33a7368",
+      "type": "award",
+      "title": "机器学习应用创新成果奖（模拟0003）",
+      "year": 2024,
+      "title_normalized": "机器学习应用创新成果奖(模拟0003)",
+      "detail": {
+        "issuer": "模拟计算机学会",
+        "award_year": 2024,
+        "award_no": "A-minimal-award-0003",
+        "grade": "二等奖"
+      },
+      "primary_source_id": "9ad58f48-fff6-5968-b026-d1f8be66c934",
+      "sources": [
+        {
+          "id": "9ad58f48-fff6-5968-b026-d1f8be66c934",
+          "source_id": "65190504-837b-5ffa-a6ca-71521c9c4029",
+          "source_record_id": "minimal-award-0003",
+          "source_url": "https://catalog1.example.invalid/minimal-award-0003",
+          "collected_at": "2026-12-01T00:00:00Z",
+          "last_seen_at": "2026-12-01T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "f72044c1-39e3-5039-9186-d5455db475c5",
+          "row_no": 15,
+          "raw_ref": "minimal/0/minimal-award-0003.json",
+          "raw": {
+            "title": "机器学习应用创新成果奖（模拟0003）",
+            "type": "award",
+            "year": 2024,
+            "issuer": "模拟计算机学会",
+            "award_year": 2024,
+            "award_no": "A-minimal-award-0003",
+            "grade": "二等奖",
+            "domain": "机器学习",
+            "authors": [
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学03"
+                ]
+              },
+              {
+                "name": "郑桂兰",
+                "institutions": [
+                  "模拟理工大学04"
+                ]
+              },
+              {
+                "name": "郭华",
+                "institutions": [
+                  "模拟理工大学04"
+                ]
+              }
+            ]
+          },
+          "digest": "92774b34d3227dbdd5915cb74b838f7594607f04b27e3b66d83e395dcdb53949"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "00fc51b5-9a3d-5e22-b45d-8aae01759806",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "d799139b-b0f9-541d-be35-714b69162b39",
+          "position_no": 1,
+          "raw_name": "王宁",
+          "scholar_id": "7914ee1c-9744-5142-93f3-4169662db51a",
+          "confirmed": true,
+          "institution_ids": [
+            "e17dd39f-9a38-53ca-b41a-f4fab8781030"
+          ]
+        },
+        {
+          "id": "07379c19-a5fa-5ea5-b491-fa5c801a6d0b",
+          "position_no": 2,
+          "raw_name": "郑桂兰",
+          "scholar_id": "c05fc767-9781-5ba3-9afa-a74a0c5f24c8",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+          ]
+        },
+        {
+          "id": "cc12dcc7-a1c1-5e4c-a38b-4b60457050da",
+          "position_no": 3,
+          "raw_name": "郭华",
+          "scholar_id": "36c3dfb5-bee5-5b1f-a43f-6c5cc67f0a24",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "e17dd39f-9a38-53ca-b41a-f4fab8781030",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    },
+    {
+      "id": "2b1d402d-fcc4-527a-8a0a-64f40d551475",
+      "type": "award",
+      "title": "数据管理应用创新成果奖（模拟0004）",
+      "year": 2025,
+      "title_normalized": "数据管理应用创新成果奖(模拟0004)",
+      "detail": {
+        "issuer": "模拟计算机学会",
+        "award_year": 2025,
+        "award_no": "A-minimal-award-0004",
+        "grade": "二等奖"
+      },
+      "primary_source_id": "91294470-15aa-50c9-8812-0383434f37cb",
+      "sources": [
+        {
+          "id": "91294470-15aa-50c9-8812-0383434f37cb",
+          "source_id": "8ef80b0a-f68b-56c4-b250-8a6adbcef011",
+          "source_record_id": "minimal-award-0004",
+          "source_url": "https://catalog2.example.invalid/minimal-award-0004",
+          "collected_at": "2026-12-02T00:00:00Z",
+          "last_seen_at": "2026-12-02T00:00:00Z",
+          "license_note": "虚构资料，仅供本地开发与测试",
+          "batch_id": "aa774981-de8c-5074-87a6-e5751a8e5c8e",
+          "row_no": 16,
+          "raw_ref": "minimal/1/minimal-award-0004.json",
+          "raw": {
+            "title": "数据管理应用创新成果奖（模拟0004）",
+            "type": "award",
+            "year": 2025,
+            "issuer": "模拟计算机学会",
+            "award_year": 2025,
+            "award_no": "A-minimal-award-0004",
+            "grade": "二等奖",
+            "domain": "数据管理",
+            "authors": [
+              {
+                "name": "穆飞",
+                "institutions": [
+                  "模拟理工大学04",
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "陈磊",
+                "institutions": [
+                  "模拟理工大学01"
+                ]
+              },
+              {
+                "name": "王宁",
+                "institutions": [
+                  "模拟理工大学02"
+                ]
+              }
+            ]
+          },
+          "digest": "c8192c443804f1dcf3c81fd847d25c967722dcc53af53c700213d401ec335aa8"
+        }
+      ],
+      "review_status": "reviewed",
+      "visibility": "public",
+      "record_version": 1,
+      "updated_at": "2026-12-21T00:00:00Z",
+      "classified": true,
+      "domain_assignment": {
+        "domain_id": "ddd1df0d-1b1d-5400-b9ee-82510ef12867",
+        "is_primary": true,
+        "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+        "evidence": "根据模拟目录中的研究方向归类"
+      },
+      "contributions": [
+        {
+          "id": "2e1b14aa-c6d4-59e5-8c17-69be53feffb0",
+          "position_no": 1,
+          "raw_name": "穆飞",
+          "scholar_id": "eba582b9-2850-5b5d-a894-d6654dfe8d15",
+          "confirmed": true,
+          "institution_ids": [
+            "ec688fc4-fe19-5a28-8bd4-8d308f848586",
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        },
+        {
+          "id": "7a8713ce-2ee8-5741-b1cb-86e0b56e66d1",
+          "position_no": 2,
+          "raw_name": "陈磊",
+          "scholar_id": "6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+          "confirmed": true,
+          "institution_ids": [
+            "9f713d0d-b267-5a91-88e0-015e3d886b1d"
+          ]
+        },
+        {
+          "id": "be4c6c9f-abcc-5802-808a-58da08e4ef55",
+          "position_no": 3,
+          "raw_name": "王宁",
+          "scholar_id": "332a35d0-929f-5d2b-b9fd-f96937ace1bd",
+          "confirmed": true,
+          "institution_ids": [
+            "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8"
+          ]
+        }
+      ],
+      "institution_ids": [
+        "9f713d0d-b267-5a91-88e0-015e3d886b1d",
+        "d53a2ec4-b527-57f6-ba3a-4a5435c0d7e8",
+        "ec688fc4-fe19-5a28-8bd4-8d308f848586"
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "4efa6748-e7d3-5e01-8f78-7c3d8d1a44bd",
+      "portal_id": "174b052e-1465-5c7a-bff8-003530067441",
+      "applicant_id": "e901e27c-0610-573b-a1b4-23099a528c3b",
+      "state": "approved",
+      "version": 5,
+      "request_key": "77c95cd5-70b6-5e51-ab6f-12633f35096b",
+      "material_version": 1,
+      "statement": "申请认领本人学者门户，请核对模拟机构个人主页。",
+      "institution_url": "https://scholars.example.invalid/6f191d8d-62e2-5d16-90f1-959bc3ae75f5",
+      "evidence_refs": [
+        "https://scholars.example.invalid/6f191d8d-62e2-5d16-90f1-959bc3ae75f5"
+      ],
+      "consent": true,
+      "reviewer_id": "8d6d0138-fc9f-51f8-ba1c-3126a35b4d4d",
+      "decision_reason": "已核对模拟机构主页与申请人的身份。",
+      "audit_id": "4243d5f6-3c7b-522d-81d5-fbc0df006a6f",
+      "created_at": "2026-12-27T00:00:00Z",
+      "submitted_at": "2026-12-28T00:00:00Z",
+      "updated_at": "2026-12-29T00:00:00Z"
+    },
+    {
+      "id": "6938ed6f-b082-51ac-ae3c-27666e64ef2c",
+      "portal_id": "d2e3f54d-99e3-576e-a4de-49a721d2d248",
+      "applicant_id": "a8e7d7b8-f9b8-53eb-8b61-9fb433f9ed2a",
+      "state": "approved",
+      "version": 5,
+      "request_key": "68d5cb3c-c399-5d79-a5d1-530bbfec083e",
+      "material_version": 1,
+      "statement": "申请认领本人学者门户，请核对模拟机构个人主页。",
+      "institution_url": "https://scholars.example.invalid/5df7c0c5-e145-5b3a-9056-71ea292285d2",
+      "evidence_refs": [
+        "https://scholars.example.invalid/5df7c0c5-e145-5b3a-9056-71ea292285d2"
+      ],
+      "consent": true,
+      "reviewer_id": "a6eec467-a8a3-533f-9847-ba259f1b3130",
+      "decision_reason": "已核对模拟机构主页与申请人的身份。",
+      "audit_id": "bdebfff2-0e8e-56b5-96d8-72cb1920691e",
+      "created_at": "2026-12-27T00:00:00Z",
+      "submitted_at": "2026-12-28T00:00:00Z",
+      "updated_at": "2026-12-29T00:00:00Z"
+    },
+    {
+      "id": "cd1958f9-99cb-5e24-97e8-4f56b897343a",
+      "portal_id": "237aac70-caf0-5969-922e-540927ade03b",
+      "applicant_id": "0b86c90f-5a26-501c-a81c-d24f2b5a9a12",
+      "state": "reviewing",
+      "version": 4,
+      "request_key": "f9548791-d966-5fad-b838-e701b08a989d",
+      "material_version": 1,
+      "statement": "申请认领本人学者门户，请核对模拟机构个人主页。",
+      "institution_url": "https://scholars.example.invalid/7914ee1c-9744-5142-93f3-4169662db51a",
+      "evidence_refs": [
+        "https://scholars.example.invalid/7914ee1c-9744-5142-93f3-4169662db51a"
+      ],
+      "consent": true,
+      "reviewer_id": null,
+      "decision_reason": null,
+      "audit_id": "dfd0b747-dfcb-5140-9691-4393d73e0db1",
+      "created_at": "2026-12-27T00:00:00Z",
+      "submitted_at": "2026-12-28T00:00:00Z",
+      "updated_at": "2026-12-29T00:00:00Z"
+    },
+    {
+      "id": "ba558863-5c10-57da-8462-1c496cbd73f9",
+      "portal_id": "0a50f4b7-957a-5171-91f6-05fa0bb7934d",
+      "applicant_id": "09c3bbc6-4ec5-54f2-b3b4-01ca4d8e7a8e",
+      "state": "rejected",
+      "version": 5,
+      "request_key": "93c3afe4-a16b-50b6-8dd8-f34f17f7f6b3",
+      "material_version": 1,
+      "statement": "申请认领本人学者门户，请核对模拟机构个人主页。",
+      "institution_url": "https://scholars.example.invalid/eba582b9-2850-5b5d-a894-d6654dfe8d15",
+      "evidence_refs": [
+        "https://scholars.example.invalid/eba582b9-2850-5b5d-a894-d6654dfe8d15"
+      ],
+      "consent": true,
+      "reviewer_id": "a6eec467-a8a3-533f-9847-ba259f1b3130",
+      "decision_reason": "提供的机构主页无法核实本人身份，请补充证明。",
+      "audit_id": "87291737-5b06-5461-a153-337b37062dbd",
+      "created_at": "2026-12-27T00:00:00Z",
+      "submitted_at": "2026-12-28T00:00:00Z",
+      "updated_at": "2026-12-29T00:00:00Z"
+    }
+  ],
+  "corrections": [
+    {
+      "id": "5895580a-5e9b-50ce-95ef-8b336f9c4a90",
+      "receipt_no": "e3372c65-3d25-59c5-b23a-465c473cc7e5",
+      "request_key": "46abac7e-2163-5fae-8dc3-7bfd0f044a38",
+      "reporter_id": "e901e27c-0610-573b-a1b4-23099a528c3b",
+      "target_type": "achievement",
+      "target_id": "b68abc1f-a094-5d45-87d5-ae470eb03d3a",
+      "expected_version": 1,
+      "issue_type": "metadata",
+      "reason": "请对照来源核实《面向机器学习的评测方法研究（模拟0001）》的题名。",
+      "evidence_ref": "https://catalog1.example.invalid/minimal-paper-0001",
+      "state": "submitted",
+      "handler_id": null,
+      "decision_reason": null,
+      "audit_id": "84a01f35-5963-573f-a1e2-31af137082a1",
+      "created_at": "2026-12-27T00:00:00Z",
+      "updated_at": "2026-12-27T00:00:00Z"
+    },
+    {
+      "id": "ce730a97-ce0c-5e4b-a170-22dd057d874a",
+      "receipt_no": "633cd39e-1180-5fda-8746-7e171b26ce3c",
+      "request_key": "fbafd001-a2ad-5fbe-9333-481f9d8952b8",
+      "reporter_id": "3fa57985-cba0-5ddd-8569-5b7299562080",
+      "target_type": "achievement",
+      "target_id": "e58ed527-5dba-5926-a4fe-4b83a2269ac6",
+      "expected_version": 1,
+      "issue_type": "metadata",
+      "reason": "请对照来源核实《面向数据管理的评测方法研究（模拟0002）》的题名。",
+      "evidence_ref": "https://catalog2.example.invalid/minimal-paper-0002",
+      "state": "processing",
+      "handler_id": "82b97a83-b098-59f3-95bc-54d143869083",
+      "decision_reason": null,
+      "audit_id": "51ec12f3-1d33-5f69-8a0f-fe30c7f68b9c",
+      "created_at": "2026-12-27T00:00:00Z",
+      "updated_at": "2026-12-28T00:00:00Z"
+    }
+  ],
+  "notifications": [
+    {
+      "id": "a6c1abd2-4a70-56e7-8ef1-013f12ea922f",
+      "audit_id": "4243d5f6-3c7b-522d-81d5-fbc0df006a6f",
+      "recipient_id": "e901e27c-0610-573b-a1b4-23099a528c3b",
+      "target_id": "4efa6748-e7d3-5e01-8f78-7c3d8d1a44bd",
+      "status": "approved",
+      "created_at": "2026-12-29T00:00:00Z",
+      "read_at": null
+    },
+    {
+      "id": "e854a9b3-1a39-5f19-aa8a-46515b7f5002",
+      "audit_id": "bdebfff2-0e8e-56b5-96d8-72cb1920691e",
+      "recipient_id": "a8e7d7b8-f9b8-53eb-8b61-9fb433f9ed2a",
+      "target_id": "6938ed6f-b082-51ac-ae3c-27666e64ef2c",
+      "status": "approved",
+      "created_at": "2026-12-29T00:00:00Z",
+      "read_at": null
+    },
+    {
+      "id": "25962cad-1a8c-589a-b234-9d433bac1d64",
+      "audit_id": "dfd0b747-dfcb-5140-9691-4393d73e0db1",
+      "recipient_id": "0b86c90f-5a26-501c-a81c-d24f2b5a9a12",
+      "target_id": "cd1958f9-99cb-5e24-97e8-4f56b897343a",
+      "status": "reviewing",
+      "created_at": "2026-12-29T00:00:00Z",
+      "read_at": null
+    },
+    {
+      "id": "17986344-a4c9-5767-8098-7d5311518a9a",
+      "audit_id": "87291737-5b06-5461-a153-337b37062dbd",
+      "recipient_id": "09c3bbc6-4ec5-54f2-b3b4-01ca4d8e7a8e",
+      "target_id": "ba558863-5c10-57da-8462-1c496cbd73f9",
+      "status": "rejected",
+      "created_at": "2026-12-29T00:00:00Z",
+      "read_at": null
+    },
+    {
+      "id": "e35a131d-56af-5250-bfb1-b32f4f29cabd",
+      "audit_id": "84a01f35-5963-573f-a1e2-31af137082a1",
+      "recipient_id": "e901e27c-0610-573b-a1b4-23099a528c3b",
+      "target_id": "5895580a-5e9b-50ce-95ef-8b336f9c4a90",
+      "status": "submitted",
+      "created_at": "2026-12-27T00:00:00Z",
+      "read_at": null
+    },
+    {
+      "id": "47f43bdb-5f13-5c0e-9963-b5ffa728d4e0",
+      "audit_id": "51ec12f3-1d33-5f69-8a0f-fe30c7f68b9c",
+      "recipient_id": "3fa57985-cba0-5ddd-8569-5b7299562080",
+      "target_id": "ce730a97-ce0c-5e4b-a170-22dd057d874a",
+      "status": "processing",
+      "created_at": "2026-12-28T00:00:00Z",
+      "read_at": null
+    }
+  ]
+}
