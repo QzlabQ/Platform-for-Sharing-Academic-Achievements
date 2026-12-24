@@ -22,6 +22,7 @@
 跨模块测试可使用[模拟资料](../开发约定/数据来源、测试数据与账号.md#数据集规模与用途)。[DATA-02 / #29](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/29) 提供[生成脚本](../../scripts/data/generate.py)和[场景测试](../../scripts/data/test_generate.py)。[DATA-03 / #30](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/30) 为同一脚本增加性能集和独立异常样本，提供[校验脚本](../../scripts/data/validate.py)和[校验测试](../../scripts/data/test_validate.py)。样本检查只验证输入和预期，不计入上表的业务测试。
 
 [PROC-01 / #50](https://github.com/QzlabQ/ScholorFlow/issues/50) 已在 `backend/scholar-processing` 的 `org.scholarflow.processing.api` 包提供批次、规范记录、匹配候选与处理结果，以及四类成果示例。公开类型测试位于 `backend/scholar-processing/src/test/java/org/scholarflow/processing/api/`；具体清洗和匹配业务仍按 MOD-01、MOD-02 继续实现。
+[DEV-13 / #25](https://github.com/QzlabQ/ScholorFlow/issues/25) 为各模块提供前端接口类型。`frontend/scripts/api-types.ts` 从 [OpenAPI](../构件设计/接口设计/openapi.yaml) 生成 `frontend/src/api/generated/schema.ts`。`frontend/scripts/api-types.test.ts` 检查生成文件过期、可选项、文件传输和组合条件。[工作流测试](../../scripts/test_workflows.py)核对 `.github/workflows/ci.yml` 的前端检查入口。
 
 ## 共同约定
 
