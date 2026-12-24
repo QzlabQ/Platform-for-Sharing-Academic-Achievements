@@ -1,0 +1,9 @@
+{
+  "case": "T-01",
+  "repeat_record_id": "7031b41e-dacd-5628-8642-bffc5c908459",
+  "expected": {
+    "result": "duplicate",
+    "public_total": 500,
+    "record_version": 1
+  }
+}

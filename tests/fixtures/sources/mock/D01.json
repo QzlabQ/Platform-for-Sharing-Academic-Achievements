@@ -1,0 +1,65 @@
+{
+  "meta": {
+    "count": 2,
+    "per_page": 100,
+    "next_cursor": null
+  },
+  "results": [
+    {
+      "id": "https://data.invalid/W1",
+      "doi": "https://doi.org/10.1000/sf-sim-01",
+      "title": "模拟论文：增量查询的代价",
+      "publication_year": 2024,
+      "publication_date": "2024-04-01",
+      "authorships": [
+        {
+          "author_position": "first",
+          "author": {
+            "id": "https://data.invalid/A1",
+            "display_name": "模拟林甲"
+          },
+          "institutions": [
+            {
+              "id": "https://data.invalid/I1",
+              "display_name": "模拟青岚大学"
+            },
+            {
+              "id": "https://data.invalid/I2",
+              "display_name": "模拟云川研究院"
+            }
+          ]
+        },
+        {
+          "author_position": "last",
+          "author": {
+            "id": "https://data.invalid/A2",
+            "display_name": "模拟周乙"
+          },
+          "institutions": [
+            {
+              "id": "https://data.invalid/I2",
+              "display_name": "模拟云川研究院"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "https://data.invalid/W2",
+      "doi": null,
+      "title": "模拟论文：多版本索引",
+      "publication_year": 2025,
+      "publication_date": "2025-01-02",
+      "authorships": [
+        {
+          "author_position": "first",
+          "author": {
+            "id": null,
+            "display_name": "模拟周乙"
+          },
+          "institutions": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "approved_portal_ids": [
+    "174b052e-1465-5c7a-bff8-003530067441",
+    "d2e3f54d-99e3-576e-a4de-49a721d2d248"
+  ],
+  "rejected_application_id": "ba558863-5c10-57da-8462-1c496cbd73f9",
+  "competing_applicant": {
+    "actor": "researcher02",
+    "operation": "newClaim",
+    "request_key": "8df164ac-269c-5202-8bd5-d3e5f87f6248",
+    "body": {
+      "portal_id": "237aac70-caf0-5969-922e-540927ade03b"
+    },
+    "expected": {
+      "http": 409,
+      "new_claims": 0,
+      "disclose_applicant": false
+    }
+  },
+  "independent_runs": [
+    {
+      "case": "T-15",
+      "application_id": "cd1958f9-99cb-5e24-97e8-4f56b897343a",
+      "portal_id": "237aac70-caf0-5969-922e-540927ade03b",
+      "requests_in_commit_order": [
+        {
+          "actor": "reviewer01",
+          "operation": "decideClaim",
+          "request_key": "084e1080-0f7d-556a-aeff-2d2bffc2cda2",
+          "body": {
+            "expected_version": 4,
+            "decision": "approved",
+            "evidence_checked": true
+          }
+        },
+        {
+          "actor": "reviewer02",
+          "operation": "decideClaim",
+          "request_key": "31d11d40-f25c-517f-8311-0197f2d9c01d",
+          "body": {
+            "expected_version": 4,
+            "decision": "approved",
+            "evidence_checked": true
+          }
+        }
+      ],
+      "expected": {
+        "http": [
+          200,
+          409
+        ],
+        "version": 5,
+        "state": "approved",
+        "owner_id": "0b86c90f-5a26-501c-a81c-d24f2b5a9a12",
+        "new_notifications": 1
+      }
+    },
+    {
+      "case": "T-22-withdraw-first",
+      "application_id": "cd1958f9-99cb-5e24-97e8-4f56b897343a",
+      "portal_id": "237aac70-caf0-5969-922e-540927ade03b",
+      "requests_in_commit_order": [
+        {
+          "actor": "researcher03",
+          "operation": "withdraw",
+          "request_key": "1120a052-da97-53a0-8f23-597e3c915cc0",
+          "body": {
+            "expected_version": 4
+          }
+        },
+        {
+          "actor": "reviewer01",
+          "operation": "decideClaim",
+          "request_key": "1ce3ed85-49ff-543b-bc66-38f7050420cf",
+          "body": {
+            "expected_version": 4,
+            "decision": "approved",
+            "evidence_checked": true
+          }
+        }
+      ],
+      "expected": {
+        "http": [
+          200,
+          409
+        ],
+        "version": 5,
+        "state": "withdrawn",
+        "owner_id": null,
+        "new_notifications": 1
+      }
+    },
+    {
+      "case": "T-22-approve-first",
+      "application_id": "cd1958f9-99cb-5e24-97e8-4f56b897343a",
+      "portal_id": "237aac70-caf0-5969-922e-540927ade03b",
+      "requests_in_commit_order": [
+        {
+          "actor": "reviewer01",
+          "operation": "decideClaim",
+          "request_key": "ecd8094f-d6b3-5f32-b39f-990a61409982",
+          "body": {
+            "expected_version": 4,
+            "decision": "approved",
+            "evidence_checked": true
+          }
+        },
+        {
+          "actor": "researcher03",
+          "operation": "withdraw",
+          "request_key": "e92d15ca-3c33-5f28-91ef-a78885f7ec0d",
+          "body": {
+            "expected_version": 4
+          }
+        }
+      ],
+      "expected": {
+        "http": [
+          200,
+          409
+        ],
+        "version": 5,
+        "state": "approved",
+        "owner_id": "0b86c90f-5a26-501c-a81c-d24f2b5a9a12",
+        "new_notifications": 1
+      }
+    }
+  ]
+}

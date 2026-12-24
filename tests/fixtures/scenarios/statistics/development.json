@@ -1,0 +1,25 @@
+{
+  "case": "T-27",
+  "only_achievement_id": "107c2700-a5e8-5831-81cd-20bc66f0ddac",
+  "source_record_ids": [
+    "7031b41e-dacd-5628-8642-bffc5c908459",
+    "2afd288c-945e-529f-89e2-60eafac48601"
+  ],
+  "expected": {
+    "works": 1,
+    "scholars": 2,
+    "collaborations": 1,
+    "ranking": [
+      {
+        "institution_id": "68aacc0d-be79-5de3-9fc9-8745a3f23856",
+        "count": 1,
+        "place": 1
+      },
+      {
+        "institution_id": "ff9872c4-312a-5eaa-b172-f0032bb2c0a3",
+        "count": 1,
+        "place": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "case": "T-02",
+  "record_ids": [
+    "535a74b9-7c99-5f31-ad5d-aa67c1aa00fe",
+    "4774c1f3-bcb5-541b-b39f-4209d1782ceb"
+  ],
+  "doi_inputs": [
+    "10.99999/sf.minimal-paper-0001",
+    " HTTPS://DOI.ORG/10.99999/SF.MINIMAL-PAPER-0001 "
+  ],
+  "expected_doi": "10.99999/sf.minimal-paper-0001",
+  "after_review_id": "b68abc1f-a094-5d45-87d5-ae470eb03d3a",
+  "extra_inputs": [
+    {
+      "case": "T-02",
+      "doi": "10.1000/a b",
+      "expected_warning": "INVALID_DOI"
+    },
+    {
+      "case": "T-03",
+      "title": "",
+      "expected_result": "rejected"
+    },
+    {
+      "case": "T-03",
+      "source_url": "",
+      "expected_result": "rejected"
+    }
+  ]
+}
