@@ -1,0 +1,54 @@
+{
+  "files": {
+    "D05": {
+      "output": {
+        "bytes": 351,
+        "file": "D05-projects.jsonl",
+        "file_kind": "jsonl",
+        "record_count": 1,
+        "sha256": "4ad900695ce1087c2d7dcd8a2e0d682b846445bec794ad9c0c48440f5b41d098"
+      },
+      "raw_input": {
+        "file": "D05.jsonl",
+        "sha256": "c5409076b1ab2ede420f65d79acda70b84e0ab49049886855ec0f102a617f236"
+      },
+      "simulated": true,
+      "source_name": "模拟D05",
+      "source_version": "sim-v1"
+    },
+    "D06": {
+      "output": {
+        "bytes": 798,
+        "file": "D06-patents.jsonl",
+        "file_kind": "jsonl",
+        "record_count": 2,
+        "sha256": "a91816d2fbbe5c957d16624b2f2c0371a5dbbcf012f83c11bdbbf21053b9c839"
+      },
+      "raw_input": {
+        "file": "D06.jsonl",
+        "sha256": "e30433090a2b9696dce03c14c3f4179e65fc52df2a76941112572e1bdbbad6fd"
+      },
+      "simulated": true,
+      "source_name": "模拟D06",
+      "source_version": "sim-v1"
+    },
+    "D07": {
+      "output": {
+        "bytes": 470,
+        "file": "D07-awards.jsonl",
+        "file_kind": "jsonl",
+        "record_count": 1,
+        "sha256": "2c6b1774463e67025dd17bb2ad8c020edf76a9d3ede1281f6392631b13b1892e"
+      },
+      "raw_input": {
+        "file": "D07.jsonl",
+        "sha256": "78a4c44c6911a41ae04f13cf7049b349b2c1a967c92fef675b493ef1313f0d81"
+      },
+      "simulated": true,
+      "source_name": "模拟D07",
+      "source_version": "sim-v1"
+    }
+  },
+  "format_version": "1.0",
+  "scope": "simulated-only"
+}

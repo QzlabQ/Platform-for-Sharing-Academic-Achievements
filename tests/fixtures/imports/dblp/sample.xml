@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dblp SYSTEM "dblp.dtd">
+<dblp>
+  <inproceedings key="conf/fat/BenderGMS21">
+    <author>M&uuml;ller, Anna</author>
+    <author>Gebru, Timnit</author>
+    <title>On the Dangers of Stochastic Parrots</title>
+    <year>2021</year>
+    <booktitle>Proceedings of the 2021 ACM Conference on Fairness, Accountability, and Transparency</booktitle>
+    <ee type="oa">https://doi.org/10.1145/3442188.3445922</ee>
+  </inproceedings>
+  <article key="journals/not-selected">
+    <author>Example, Author</author>
+    <title>Unrelated paper</title>
+    <year>2022</year>
+    <journal>Example Journal</journal>
+    <ee>https://doi.org/10.1000/not-selected</ee>
+  </article>
+</dblp>
