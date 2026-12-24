@@ -19,6 +19,20 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <resource>
+        <directory>${project.basedir}/../../docs/构件设计/数据库设计/css</directory>
+        <targetPath>css</targetPath>
+        <includes>
+          <include>achievement.json</include>
+          <include>scholar.json</include>
+          <include>institution.json</include>
+        </includes>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

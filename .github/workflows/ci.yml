@@ -44,3 +44,37 @@ jobs:
 
       - name: Recalculate modeling examples
         run: python docs/构件设计/数据处理与查询/check_examples.py
+
+  frontend-checks:
+    name: frontend-checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 2
+
+      - name: Select frontend and API changes
+        id: scope
+        if: github.event_name == 'pull_request'
+        run: |
+          # PR 合并提交的第一父提交是目标分支。无法比较时仍运行检查。
+          if git diff --quiet HEAD^1 HEAD -- frontend/ docs/构件设计/接口设计/openapi.yaml .github/workflows/; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node.js
+        if: steps.scope.outputs.skip != 'true'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install locked dependencies and check frontend
+        if: steps.scope.outputs.skip != 'true'
+        working-directory: frontend
+        run: |
+          npm ci --engine-strict
+          npm run check
