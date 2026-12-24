@@ -11,10 +11,12 @@ python scripts/data/import_preparation.py dblp `
   --snapshot "$env:TEMP\dblp-2024-11-04.xml.gz" `
   --dtd "$env:TEMP\dblp-2023-06-28.dtd" `
   --papers tests/fixtures/sources/public.json `
-  --output-dir .local/imports/approved
+  --output-dir tests/fixtures/imports/approved
 ```
 
-脚本只接受 DOI 为 `10.4230/dblp.xml.2024-11-04` 的快照和 DOI 为 `10.4230/dblp.xml.dtd.2023-06-28` 的配套 DTD，并分别核对发布方给出的 MD5 `4704eba906c1eb8f745e655d9380ac05`、`96e4283e71886dec2173718957293648`。它流式读取压缩 XML，按论文样例规范化后的 DOI 筛选 `article` 和 `inproceedings`，保留书目键、题名、有序作者、出处、年份、DOI 和文件版本。输出和 `manifest.json` 写入 `.local/imports/approved/`，不提交到 Git。
+脚本只接受 DOI 为 `10.4230/dblp.xml.2024-11-04` 的快照和 DOI 为 `10.4230/dblp.xml.dtd.2023-06-28` 的配套 DTD，并分别核对发布方给出的 MD5 `4704eba906c1eb8f745e655d9380ac05`、`96e4283e71886dec2173718957293648`。它流式读取压缩 XML，按论文样例规范化后的 DOI 筛选 `article` 和 `inproceedings`，保留书目键、题名、有序作者、出处、年份、DOI 和文件版本。
+
+`approved/` 保存当前论文公开样例在完整 2024-11-04 快照中的实际筛选结果。扫描 7,243,151 条 DBLP 会议和期刊记录后得到 1 条重叠书目 `conf/fat/BenderGMS21`；`manifest.json` 记录完整快照的字节数、MD5、SHA-256，以及筛选输出的字节数、记录数和 SHA-256。完整 911 MB 原始快照不提交到 Git。
 
 增加真实论文样例时，`--papers` 文件可以是登记的 D01 摘录、OpenAlex `results` 响应或记录数组。清单记录样例摘要、匹配数量、被拒绝的命中书目键及输出摘要。
 

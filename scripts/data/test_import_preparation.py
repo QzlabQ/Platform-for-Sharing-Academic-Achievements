@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import gzip
 import hashlib
 import json
@@ -23,6 +24,14 @@ from import_preparation import (
 
 SOURCES = ROOT / "tests/fixtures/sources"
 IMPORTS = ROOT / "tests/fixtures/imports"
+
+
+def directory_snapshot(directory: Path) -> dict[str, bytes]:
+    return {
+        path.name: path.read_bytes()
+        for path in directory.iterdir()
+        if path.is_file()
+    }
 
 
 class DblpPreparationTests(unittest.TestCase):
@@ -139,8 +148,63 @@ class DblpPreparationTests(unittest.TestCase):
             output = (project / "output" / "D02-dblp.csv").read_text(encoding="utf-8")
             self.assertIn("Proceedings of the 2021 ACM Conference", output)
 
+    def test_committed_approved_output_has_full_snapshot_provenance(self):
+        approved = IMPORTS / "approved"
+        manifest = json.loads((approved / "manifest.json").read_text(encoding="utf-8"))
+        d02 = manifest["files"]["D02"]
+        output = approved / "D02-dblp.csv"
+        content = output.read_bytes()
+        with output.open(encoding="utf-8", newline="") as stream:
+            row, = list(csv.DictReader(stream))
+
+        self.assertEqual(manifest["scope"], "approved")
+        self.assertIs(d02["simulated"], False)
+        self.assertEqual(d02["source_version"], "10.4230/dblp.xml.2024-11-04")
+        self.assertEqual(d02["raw_input"]["bytes"], 911_652_042)
+        self.assertEqual(d02["raw_input"]["md5"], "4704eba906c1eb8f745e655d9380ac05")
+        self.assertEqual(
+            d02["raw_input"]["sha256"],
+            "5c9d58878909e99dd12f33e3f7be2108ffdf55cf46b8195f82055168a87fe314",
+        )
+        self.assertEqual(d02["dtd"]["md5"], "96e4283e71886dec2173718957293648")
+        self.assertEqual(d02["selection"]["records_scanned"], 7_243_151)
+        self.assertEqual(d02["selection"]["paper_doi_count"], 1)
+        self.assertEqual(d02["selection"]["rejected"], [])
+        self.assertEqual(d02["output"]["record_count"], 1)
+        self.assertEqual(len(content), d02["output"]["bytes"])
+        self.assertEqual(hashlib.sha256(content).hexdigest(), d02["output"]["sha256"])
+        self.assertNotIn(b"\r\n", content)
+        self.assertEqual(row["source_record_id"], "conf/fat/BenderGMS21")
+        self.assertEqual(
+            row["authors"],
+            "Emily M. Bender|Timnit Gebru|Angelina McMillan-Major|Shmargaret Shmitchell",
+        )
+        self.assertEqual(row["doi"], "10.1145/3442188.3445922")
+
 
 class SimulatedPreparationTests(unittest.TestCase):
+    def test_json_lines_and_manifest_use_lf_and_current_hashes(self):
+        attributes = (IMPORTS.parent / ".gitattributes").read_text(encoding="utf-8")
+        self.assertIn("*.jsonl text eol=lf", attributes)
+        self.assertIn("*.csv text eol=lf", attributes)
+        manifest = json.loads(
+            (IMPORTS / "simulated" / "manifest.json").read_text(encoding="utf-8")
+        )
+        for path in sorted((SOURCES / "mock").glob("*.jsonl")) + sorted(
+            (IMPORTS / "simulated").glob("*.jsonl")
+        ):
+            with self.subTest(path=path):
+                content = path.read_bytes()
+                self.assertNotIn(b"\r\n", content)
+                self.assertTrue(content.endswith(b"\n"))
+        for code, source_name in (("D05", "D05.jsonl"), ("D06", "D06.jsonl"), ("D07", "D07.jsonl")):
+            with self.subTest(code=code):
+                content = (SOURCES / "mock" / source_name).read_bytes()
+                self.assertEqual(
+                    manifest["files"][code]["raw_input"]["sha256"],
+                    hashlib.sha256(content).hexdigest(),
+                )
+
     def test_prepares_separate_simulated_files_with_checksums(self):
         with tempfile.TemporaryDirectory() as directory:
             output_dir = Path(directory)
@@ -181,6 +245,84 @@ class SimulatedPreparationTests(unittest.TestCase):
 
             with self.assertRaisesRegex(ValueError, "fictional person"):
                 prepare_simulated(source, Path(directory) / "output")
+
+    def test_rejects_wrong_structures_for_people_organizations_and_identifiers(self):
+        cases = (
+            ("D05", "principal", {"name": "未标记姓名"}),
+            ("D05", "institutions", "模拟大学"),
+            ("D06", "inventors", [{"name": "未标记姓名"}]),
+            ("D06", "application_no", {"value": "SIM-CN-01"}),
+            ("D07", "recipients", {"first": "未标记姓名"}),
+            ("D07", "nominator", ["模拟科学协会"]),
+        )
+        for code, field, value in cases:
+            with self.subTest(code=code, field=field), tempfile.TemporaryDirectory() as directory:
+                source = Path(directory) / "sources"
+                shutil.copytree(SOURCES / "mock", source)
+                path = source / f"{code}.jsonl"
+                rows = [
+                    json.loads(line)
+                    for line in path.read_text(encoding="utf-8").splitlines()
+                ]
+                rows[0][field] = value
+                path.write_text(
+                    "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
+                    encoding="utf-8",
+                )
+
+                with self.assertRaises((ValueError, TypeError)):
+                    prepare_simulated(source, Path(directory) / "output")
+
+    def test_rejects_unknown_nested_person_field(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "sources"
+            shutil.copytree(SOURCES / "mock", source)
+            path = source / "D05.jsonl"
+            project = json.loads(path.read_text(encoding="utf-8"))
+            project["collaborator"] = {"name": "未标记姓名"}
+            path.write_text(json.dumps(project, ensure_ascii=False) + "\n", encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "missing=.*extra=.*collaborator"):
+                prepare_simulated(source, Path(directory) / "output")
+
+    def test_late_validation_failure_preserves_existing_output_and_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "sources"
+            output = Path(directory) / "output"
+            shutil.copytree(SOURCES / "mock", source)
+            prepare_simulated(source, output)
+            before = directory_snapshot(output)
+            path = source / "D07.jsonl"
+            award = json.loads(path.read_text(encoding="utf-8"))
+            award["recipients"] = {"first": {"name": "未标记姓名"}}
+            path.write_text(json.dumps(award, ensure_ascii=False) + "\n", encoding="utf-8")
+
+            with self.assertRaises(ValueError):
+                prepare_simulated(source, output)
+
+            self.assertEqual(directory_snapshot(output), before)
+
+    def test_commit_failure_rolls_back_files_and_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "output"
+            prepare_simulated(SOURCES / "mock", output)
+            before = directory_snapshot(output)
+            original_replace = Path.replace
+
+            def replace_with_manifest_failure(source: Path, target: Path) -> Path:
+                if (
+                    target.name == "manifest.json"
+                    and source.name.startswith(".manifest.json.")
+                    and source.name.endswith(".tmp")
+                ):
+                    raise OSError("simulated manifest replacement failure")
+                return original_replace(source, target)
+
+            with patch.object(Path, "replace", new=replace_with_manifest_failure):
+                with self.assertRaisesRegex(OSError, "simulated manifest"):
+                    prepare_simulated(SOURCES / "mock", output)
+
+            self.assertEqual(directory_snapshot(output), before)
 
     def test_rejects_file_over_import_limit(self):
         with tempfile.TemporaryDirectory() as directory, patch(

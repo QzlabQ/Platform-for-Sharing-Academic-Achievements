@@ -9,10 +9,10 @@ import hashlib
 import json
 import re
 import sys
-from collections.abc import Iterable
 from io import BytesIO, TextIOWrapper
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import uuid4
 from xml.sax import SAXException, make_parser
 from xml.sax.handler import ContentHandler, EntityResolver
 from xml.sax.handler import feature_external_ges
@@ -49,6 +49,68 @@ SIMULATED_CATALOGS = {
     "D05": ("D05.jsonl", "D05-projects.jsonl", 1),
     "D06": ("D06.jsonl", "D06-patents.jsonl", 2),
     "D07": ("D07.jsonl", "D07-awards.jsonl", 1),
+}
+SIMULATED_SCHEMAS = {
+    "D05": {
+        "fields": {
+            "approval_no",
+            "completion_year",
+            "file_version",
+            "funder",
+            "institutions",
+            "principal",
+            "source_name",
+            "source_record_id",
+            "source_url",
+            "start_year",
+            "title",
+        },
+        "person_values": ("principal",),
+        "organization_values": ("funder",),
+        "organization_lists": ("institutions",),
+        "identifiers": ("source_record_id", "approval_no"),
+    },
+    "D06": {
+        "fields": {
+            "applicants",
+            "application_no",
+            "document_kind",
+            "file_version",
+            "inventors",
+            "publication_date",
+            "publication_no",
+            "region",
+            "source_name",
+            "source_record_id",
+            "source_url",
+            "title",
+        },
+        "person_lists": ("inventors",),
+        "organization_lists": ("applicants",),
+        "identifiers": ("source_record_id", "application_no", "publication_no"),
+    },
+    "D07": {
+        "fields": {
+            "award",
+            "award_no",
+            "award_year",
+            "awarding_body",
+            "file_version",
+            "institutions",
+            "level",
+            "nominator",
+            "publication_date",
+            "recipients",
+            "source_name",
+            "source_record_id",
+            "source_url",
+            "title",
+        },
+        "person_lists": ("recipients",),
+        "organization_values": ("awarding_body", "nominator"),
+        "organization_lists": ("institutions",),
+        "identifiers": ("source_record_id", "award_no"),
+    },
 }
 
 
@@ -225,18 +287,47 @@ def _xml_stream(path: Path):
     return gzip.open(path, "rb") if path.suffix == ".gz" else path.open("rb")
 
 
-def _write_limited(path: Path, content: bytes) -> None:
-    if not 0 < len(content) <= MAX_FILE_BYTES:
-        raise ValueError(f"{path.name} must be between 1 and {MAX_FILE_BYTES} bytes")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_bytes(content)
-    temporary.replace(path)
+def _manifest_bytes(manifest: dict[str, object]) -> bytes:
+    return (json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
 
 
-def _write_manifest(path: Path, manifest: dict[str, object]) -> None:
-    content = (json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
-    _write_limited(path, content)
+def _commit_files(output_dir: Path, contents: dict[str, bytes]) -> None:
+    for name, content in contents.items():
+        if not 0 < len(content) <= MAX_FILE_BYTES:
+            raise ValueError(f"{name} must be between 1 and {MAX_FILE_BYTES} bytes")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    token = uuid4().hex
+    staged: dict[Path, Path] = {}
+    backups: dict[Path, Path] = {}
+    installed: list[Path] = []
+    try:
+        for name, content in contents.items():
+            target = output_dir / name
+            temporary = output_dir / f".{name}.{token}.tmp"
+            staged[target] = temporary
+            temporary.write_bytes(content)
+        for target, temporary in staged.items():
+            backup = output_dir / f".{target.name}.{token}.bak"
+            if target.exists():
+                target.replace(backup)
+                backups[target] = backup
+            temporary.replace(target)
+            installed.append(target)
+    except Exception:
+        for target in installed:
+            if target.exists():
+                target.unlink()
+        for target, backup in backups.items():
+            if backup.exists():
+                backup.replace(target)
+        for temporary in staged.values():
+            if temporary.exists():
+                temporary.unlink()
+        raise
+    else:
+        for backup in backups.values():
+            if backup.exists():
+                backup.unlink()
 
 
 def prepare_dblp(
@@ -275,8 +366,7 @@ def prepare_dblp(
     writer.writerows(handler.rows)
     text.flush()
     content = stream.getvalue()
-    _write_limited(output, content)
-    _, _, output_sha256 = file_digests(output)
+    output_sha256 = hashlib.sha256(content).hexdigest()
 
     manifest: dict[str, object] = {
         "format_version": "1.0",
@@ -317,7 +407,8 @@ def prepare_dblp(
             }
         },
     }
-    _write_manifest(output_dir / "manifest.json", manifest)
+    contents = {output.name: content, "manifest.json": _manifest_bytes(manifest)}
+    _commit_files(output_dir, contents)
     return manifest
 
 
@@ -341,47 +432,81 @@ def _read_jsonl(path: Path) -> tuple[list[dict[str, object]], str, str]:
     return records, versions.pop(), hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _all_labels(value: object, path: str) -> Iterable[tuple[str, str]]:
-    if isinstance(value, str):
-        yield path, value
-    elif isinstance(value, list):
-        for index, item in enumerate(value):
-            yield from _all_labels(item, f"{path}[{index}]")
+def _required_text(value: object, path: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{path} must be a non-empty string")
+    return value
+
+
+def _required_text_list(value: object, path: str) -> list[str]:
+    if not isinstance(value, list) or not value:
+        raise ValueError(f"{path} must be a non-empty list of strings")
+    result = []
+    for index, item in enumerate(value):
+        result.append(_required_text(item, f"{path}[{index}]"))
+    return result
 
 
 def _validate_simulated(code: str, records: list[dict[str, object]]) -> None:
-    people = {"D05": ("principal",), "D06": ("inventors",), "D07": ("recipients",)}[code]
-    organizations = {
-        "D05": ("funder", "institutions"),
-        "D06": ("applicants",),
-        "D07": ("awarding_body", "institutions", "nominator"),
-    }[code]
+    schema = SIMULATED_SCHEMAS[code]
     seen: set[str] = set()
     for index, record in enumerate(records):
         label = f"{code}[{index}]"
-        record_id = record.get("source_record_id")
-        if not isinstance(record_id, str) or not record_id.startswith("SIM-"):
+        missing = schema["fields"] - record.keys()
+        extra = record.keys() - schema["fields"]
+        if missing or extra:
+            raise ValueError(
+                f"{label} fields differ from the simulated catalog schema; "
+                f"missing={sorted(missing)}, extra={sorted(extra)}"
+            )
+        record_id = _required_text(record["source_record_id"], f"{label}.source_record_id")
+        if not record_id.startswith("SIM-"):
             raise ValueError(f"{label}.source_record_id must use the SIM- prefix")
         if record_id in seen:
             raise ValueError(f"{label}.source_record_id is duplicated")
         seen.add(record_id)
-        if not str(record.get("source_name", "")).startswith("模拟"):
+        if not _required_text(record["source_name"], f"{label}.source_name").startswith("模拟"):
             raise ValueError(f"{label}.source_name must be marked as simulated")
-        url = urlsplit(str(record.get("source_url", "")))
+        url_text = _required_text(record["source_url"], f"{label}.source_url")
+        try:
+            url = urlsplit(url_text)
+        except ValueError as error:
+            raise ValueError(f"{label}.source_url is invalid") from error
         if url.scheme != "https" or not (url.hostname or "").endswith(".invalid"):
             raise ValueError(f"{label}.source_url must use an invalid test domain")
-        for field in people:
-            for path, value in _all_labels(record.get(field), f"{label}.{field}"):
+        for field in schema.get("person_values", ()):
+            value = _required_text(record[field], f"{label}.{field}")
+            if not value.startswith("模拟"):
+                raise ValueError(f"{label}.{field} must identify a fictional person")
+        for field in schema.get("person_lists", ()):
+            for position, value in enumerate(
+                _required_text_list(record[field], f"{label}.{field}")
+            ):
                 if not value.startswith("模拟"):
-                    raise ValueError(f"{path} must identify a fictional person")
-        for field in organizations:
-            for path, value in _all_labels(record.get(field), f"{label}.{field}"):
+                    raise ValueError(
+                        f"{label}.{field}[{position}] must identify a fictional person"
+                    )
+        for field in schema.get("organization_values", ()):
+            value = _required_text(record[field], f"{label}.{field}")
+            if not value.startswith("模拟"):
+                raise ValueError(f"{label}.{field} must identify a fictional organization")
+        for field in schema.get("organization_lists", ()):
+            for position, value in enumerate(
+                _required_text_list(record[field], f"{label}.{field}")
+            ):
                 if not value.startswith("模拟"):
-                    raise ValueError(f"{path} must identify a fictional organization")
+                    raise ValueError(
+                        f"{label}.{field}[{position}] must identify a fictional organization"
+                    )
+        for field in schema["identifiers"]:
+            value = _required_text(record[field], f"{label}.{field}")
+            if not value.startswith("SIM-"):
+                raise ValueError(f"{label}.{field} must use the SIM- prefix")
 
 
 def prepare_simulated(source_dir: Path, output_dir: Path) -> dict[str, object]:
     files: dict[str, object] = {}
+    contents: dict[str, bytes] = {}
     for code, (source_name, output_name, expected_count) in SIMULATED_CATALOGS.items():
         source = source_dir / source_name
         if not source.is_file():
@@ -394,9 +519,11 @@ def prepare_simulated(source_dir: Path, output_dir: Path) -> dict[str, object]:
             json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
             for record in records
         ).encode("utf-8")
-        output = output_dir / output_name
-        _write_limited(output, content)
-        _, _, output_sha256 = file_digests(output)
+        if not 0 < len(content) <= MAX_FILE_BYTES:
+            raise ValueError(
+                f"{output_name} must be between 1 and {MAX_FILE_BYTES} bytes"
+            )
+        contents[output_name] = content
         files[code] = {
             "source_name": str(records[0]["source_name"]),
             "source_version": file_version,
@@ -406,10 +533,10 @@ def prepare_simulated(source_dir: Path, output_dir: Path) -> dict[str, object]:
                 "sha256": input_sha256,
             },
             "output": {
-                "file": output.name,
+                "file": output_name,
                 "file_kind": "jsonl",
                 "bytes": len(content),
-                "sha256": output_sha256,
+                "sha256": hashlib.sha256(content).hexdigest(),
                 "record_count": len(records),
             },
         }
@@ -418,7 +545,8 @@ def prepare_simulated(source_dir: Path, output_dir: Path) -> dict[str, object]:
         "scope": "simulated-only",
         "files": files,
     }
-    _write_manifest(output_dir / "manifest.json", manifest)
+    contents["manifest.json"] = _manifest_bytes(manifest)
+    _commit_files(output_dir, contents)
     return manifest
 
 
