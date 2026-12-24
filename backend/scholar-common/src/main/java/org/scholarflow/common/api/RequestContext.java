@@ -4,13 +4,13 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Request metadata shared by services without depending on HTTP types. */
-public record RequestContext(UUID requestId, int schemaVersion, Optional<Operator> operator) {
+/** 请求版本与 OpenAPI 的 X-Schema-Version 一致。 */
+public record RequestContext(UUID requestId, String schemaVersion, Optional<Operator> operator) {
     public RequestContext {
         Objects.requireNonNull(requestId, "requestId");
         Objects.requireNonNull(operator, "operator");
-        if (schemaVersion < 1) {
-            throw new IllegalArgumentException("schemaVersion must be positive");
+        if (!"1.0".equals(schemaVersion)) {
+            throw new IllegalArgumentException("unsupported schemaVersion");
         }
     }
 }

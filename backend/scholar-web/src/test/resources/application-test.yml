@@ -1,10 +1,17 @@
 spring:
   datasource:
-    url: jdbc:postgresql://127.0.0.1:15432/scholarflow_test?currentSchema=scholar
+    url: ${SF_TEST_DB_URL}
+    hikari:
+      schema: scholar
     username: sf_web_test
-    password: web-test-only
+    password: ${SF_TEST_DB_WEB_PASSWORD}
 
 scholarflow:
+  request-hmac-key: ${SF_TEST_REQUEST_HMAC_KEY}
   storage:
     type: local
-    root: ./.local/test-storage/web
+    root: ${SF_TEST_STORAGE_ROOT}
+
+logging:
+  level:
+    root: WARN

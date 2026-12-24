@@ -1,4 +1,4 @@
-package org.scholarflow.common.storage;
+package org.scholarflow.common.api;
 
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 

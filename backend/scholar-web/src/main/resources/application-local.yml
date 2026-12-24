@@ -1,10 +1,23 @@
 spring:
   datasource:
-    url: jdbc:postgresql://${SF_DB_HOST}:${SF_DB_PORT}/${SF_DB_NAME}?currentSchema=${SF_DB_SCHEMA}
+    url: jdbc:postgresql://${SF_DB_HOST}:${SF_DB_PORT}/${SF_DB_NAME}
+    hikari:
+      schema: ${SF_DB_SCHEMA}
     username: ${SF_DB_WEB_USER}
     password: ${SF_DB_WEB_PASSWORD}
 
 scholarflow:
+  request-hmac-key: ${SF_REQUEST_HMAC_KEY}
   storage:
     type: ${SF_STORAGE_TYPE:local}
     root: ${SF_STORAGE_ROOT:./.local/storage}
+  search:
+    url: ${SF_SEARCH_URL}
+    username: ${SF_SEARCH_USERNAME:}
+    password: ${SF_SEARCH_PASSWORD:}
+
+logging:
+  level:
+    org.scholarflow: DEBUG
+  file:
+    name: .local/logs/web/application.log
