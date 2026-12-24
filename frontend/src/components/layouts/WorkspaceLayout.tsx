@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import type { ReactNode } from 'react'
 
 export type LayoutNavigationItem = {
@@ -14,6 +14,7 @@ type WorkspaceLayoutProps = {
 }
 
 export function WorkspaceLayout({ children, items, kind, title }: WorkspaceLayoutProps) {
+  const { pathname } = useLocation()
   const workspaceName = kind === 'admin' ? '管理工作区' : '个人工作区'
 
   return (
@@ -28,7 +29,8 @@ export function WorkspaceLayout({ children, items, kind, title }: WorkspaceLayou
         <nav aria-label={`${workspaceName}导航`} className="grid gap-1">
           {items.map((item) => (
             <Link
-              className="rounded-(--radius-sm) px-3 py-2 text-sm text-white/85 hover:bg-white/10 hover:text-white"
+              aria-current={pathname === item.to ? 'page' : undefined}
+              className={`rounded-(--radius-sm) px-3 py-2 text-sm hover:bg-white/10 hover:text-white ${pathname === item.to ? 'bg-white/15 font-semibold text-white' : 'text-white/85'}`}
               key={item.to}
               to={item.to}
             >
@@ -50,7 +52,13 @@ export function WorkspaceLayout({ children, items, kind, title }: WorkspaceLayou
   )
 }
 
-export function ResearcherLayout({ children }: { children: ReactNode }) {
+export function ResearcherLayout({
+  children,
+  title = '个人工作区',
+}: {
+  children: ReactNode
+  title?: string
+}) {
   return (
     <WorkspaceLayout
       items={[
@@ -60,14 +68,20 @@ export function ResearcherLayout({ children }: { children: ReactNode }) {
         { label: '账号安全', to: '/researcher/account' },
       ]}
       kind="researcher"
-      title="个人工作区"
+      title={title}
     >
       {children}
     </WorkspaceLayout>
   )
 }
 
-export function AdminLayout({ children }: { children: ReactNode }) {
+export function AdminLayout({
+  children,
+  title = '管理工作区',
+}: {
+  children: ReactNode
+  title?: string
+}) {
   return (
     <WorkspaceLayout
       items={[
@@ -77,7 +91,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         { label: '账号管理', to: '/admin/accounts' },
       ]}
       kind="admin"
-      title="管理工作区"
+      title={title}
     >
       {children}
     </WorkspaceLayout>
