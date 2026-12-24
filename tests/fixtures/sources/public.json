@@ -1,0 +1,46 @@
+{
+  "D01": {
+    "source_name": "D01 OpenAlex 作品",
+    "source_record_id": "W3133702157",
+    "source_url": "https://api.openalex.org/works/https://doi.org/10.1145/3442188.3445922?select=id,doi,title,publication_year,publication_date",
+    "collected_at": "2026-12-24T12:21:32Z",
+    "license_note": "CC0，OpenAlex 作品元数据",
+    "raw": {
+      "id": "https://openalex.org/W3133702157",
+      "doi": "https://doi.org/10.1145/3442188.3445922",
+      "title": "On the Dangers of Stochastic Parrots: Can Language Models Be Too Big? 🦜",
+      "publication_year": 2021,
+      "publication_date": "2021-03-01"
+    }
+  },
+  "D03": {
+    "source_name": "D03 Crossref 出版登记",
+    "source_record_id": "10.1145/3442188.3445922",
+    "source_url": "https://api.crossref.org/works/10.1145/3442188.3445922",
+    "collected_at": "2026-12-24T12:21:32Z",
+    "license_note": "Crossref 公开书目事实，仅摘录出版登记信息",
+    "raw": {
+      "message": {
+        "DOI": "10.1145/3442188.3445922",
+        "title": [
+          "On the Dangers of Stochastic Parrots"
+        ],
+        "published": {
+          "date-parts": [
+            [
+              2021,
+              3
+            ]
+          ]
+        },
+        "created": {
+          "date-time": "2021-03-02T20:26:24Z"
+        },
+        "container-title": [
+          "Proceedings of the 2021 ACM Conference on Fairness, Accountability, and Transparency"
+        ],
+        "type": "proceedings-article"
+      }
+    }
+  }
+}

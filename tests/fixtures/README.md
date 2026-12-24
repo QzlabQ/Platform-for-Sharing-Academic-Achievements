@@ -1,5 +1,7 @@
 # ScholarFlow 模拟资料
 
+[DATA-01 来源接入样本](sources/README.md)单独保存公开书目摘录和模拟输入，供核对来源许可、文件格式与人工核验流程。下列业务快照的数量仅统计 DATA-02。
+
 [DATA-02 / #29](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/29) 提供两套独立的业务快照。打开 [最小集](minimal/data.json) 即可阅读。日常开发集在本机生成，Git 只保存[开发集清单](development/manifest.json)及对应场景。
 
 | 数据集 | 论文 | 专利 | 项目 | 奖励 | 公开成果 | 来源原件 | 署名位置 |

@@ -1,0 +1,58 @@
+{
+  "D01": {
+    "source_name": "D01 OpenAlex 作品",
+    "endpoint": "https://api.openalex.org/works",
+    "license_note": "自动读取 CC0 书目元数据，引用量附查询日期。核对账户与额度，更新时间筛选另核方案权限。排除全文。",
+    "enabled": false,
+    "min_interval_ms": 1000
+  },
+  "D02": {
+    "source_name": "D02 DBLP 计算机书目",
+    "endpoint": "文件导入，快照 DOI 10.4230/dblp.xml.2024-11-04 转换为 CSV 或 JSON Lines",
+    "license_note": "仅该快照的 CC0 书目元数据，导入前核对版本和转换记录。新版另核许可。",
+    "enabled": false,
+    "min_interval_ms": 1000
+  },
+  "D03": {
+    "source_name": "D03 Crossref 出版登记",
+    "endpoint": "https://api.crossref.org/works",
+    "license_note": "自动读取，按 DOI 逐条核对公开书目事实。遵守 Public 单条限额，排除摘要和全文。",
+    "enabled": false,
+    "min_interval_ms": 1000
+  },
+  "D04": {
+    "source_name": "D04 ORCID 公开档案",
+    "endpoint": "人工核验申请人提供的 ORCID iD",
+    "license_note": "仅审核人按申请查看 Everyone 公开资料，核实本人关系。停用采集。",
+    "enabled": false,
+    "min_interval_ms": 1000
+  },
+  "D05": {
+    "source_name": "D05 国家自然科学基金项目",
+    "endpoint": "文件导入，按资助机构与批准号核对获准的结题目录",
+    "license_note": "停用，缺少目录导入和展示许可。排除个人登录区。",
+    "enabled": false,
+    "min_interval_ms": 1000
+  },
+  "D06": {
+    "source_name": "D06 专利公布公告",
+    "endpoint": "文件导入，按地区与申请号核对公布公告目录",
+    "license_note": "停用，查询说明未授予批量导入及展示许可。逐份核对文献种类。",
+    "enabled": false,
+    "min_interval_ms": 1000
+  },
+  "D07": {
+    "source_name": "D07 科技奖励目录",
+    "endpoint": "文件导入，按颁奖机构、年度与版本核对名单及更正",
+    "license_note": "停用，缺少具体名单的导入和展示许可。按颁奖机构分别核实。",
+    "enabled": false,
+    "min_interval_ms": 1000
+  },
+  "D08": {
+    "source_name": "D08 高校与科研机构公开主页",
+    "endpoint": "人工核验申请人提供的机构主页",
+    "license_note": "停用，缺少具体网址和站点条款。仅在核准后由审核人查阅公开任职和方向，排除联系方式。",
+    "enabled": false,
+    "min_interval_ms": 1000
+  }
+}

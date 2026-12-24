@@ -19,7 +19,7 @@
 | [MOD-07 纠错与通知](MOD-07.md) | 纠错、申诉、通知与办理记录 | [修订与投递](../构件设计/数据库设计/sql/04_contract.sql) · `revision_guard`、`check_delivery` | 待实现 | 待编写 |
 | [会话与权限](会话与权限.md) | 注册、会话、账号管理与对象权限 | [账号规则](../构件设计/数据库设计/sql/05_accounts.sql) · [有效会话](../构件设计/数据库设计/sql/04_contract.sql) · `valid_session` | 待实现 | 待编写 |
 
-跨模块测试可使用 [DATA-02 模拟资料](../开发约定/数据来源、测试数据与账号.md#数据集规模与用途)。[生成脚本](../../scripts/data/generate.py)和[样本测试](../../scripts/data/test_generate.py)按 [#29](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/29) 管理。样本检查只验证输入和预期，不计入上表的业务测试。
+[DATA-01 / #28](https://github.com/QzlabQ/ScholorFlow/issues/28) 提供 [MOD-05 来源核验记录](../需求/资料来源与接入.md#来源核验记录)和[接入样本检查](../../scripts/data/test_sources.py)。跨模块测试可使用 [DATA-02 模拟资料](../开发约定/数据来源、测试数据与账号.md#数据集规模与用途)。[生成脚本](../../scripts/data/generate.py)和[样本测试](../../scripts/data/test_generate.py)按 [#29](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/29) 管理。样本检查只验证输入和预期，不计入上表的业务测试。
 
 ## 共同约定
 
