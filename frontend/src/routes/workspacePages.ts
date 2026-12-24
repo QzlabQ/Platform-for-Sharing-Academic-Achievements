@@ -1,0 +1,60 @@
+export const workspacePages = [
+  {
+    to: '/researcher',
+    kind: 'researcher',
+    title: '个人门户',
+    description: '管理本人门户的公开资料和展示设置。',
+    status: '门户已连接',
+  },
+  {
+    to: '/researcher/works',
+    kind: 'researcher',
+    title: '成果展示',
+    description: '检查已选成果的展示状态，并调整本人门户中的排列。',
+    status: '展示设置已保存',
+  },
+  {
+    to: '/researcher/claims',
+    kind: 'researcher',
+    title: '认领进度',
+    description: '查看申请编号、当前状态和下一步办理提示。',
+    status: '等待核验',
+  },
+  {
+    to: '/researcher/account',
+    kind: 'researcher',
+    title: '账号安全',
+    description: '维护个人资料并检查当前账号安全设置。',
+    status: '账号正常',
+  },
+  {
+    to: '/admin',
+    kind: 'admin',
+    title: '管理工作台',
+    description: '汇总待办理任务和服务运行状态。',
+    status: '服务正常',
+  },
+  {
+    to: '/admin/tasks',
+    kind: 'admin',
+    title: '采集任务',
+    description: '查看任务队列、执行状态与最近一次进度。',
+    status: '待运行',
+  },
+  {
+    to: '/admin/review',
+    kind: 'admin',
+    title: '成果审核',
+    description: '核对成果当前版本和审核状态。',
+    status: '待审核',
+  },
+  {
+    to: '/admin/accounts',
+    kind: 'admin',
+    title: '账号管理',
+    description: '按账号标识查看状态和角色信息。',
+    status: '账号已核验',
+  },
+] as const
+
+export type WorkspacePage = (typeof workspacePages)[number]

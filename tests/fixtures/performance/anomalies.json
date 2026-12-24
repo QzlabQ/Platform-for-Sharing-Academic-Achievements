@@ -1,0 +1,202 @@
+{
+  "dataset": "performance",
+  "simulated": true,
+  "batch_id": "8d7fda31-fa39-5315-9333-2f6d7f3aea6d",
+  "source_id": "4c76da33-fc95-56dc-ad0c-e936d4de4d86",
+  "collected_at": "2026-12-25T00:00:00Z",
+  "license_note": "虚构资料，仅供本地开发与测试",
+  "rows": [
+    {
+      "case": "missing_title",
+      "row_no": 1,
+      "source_record_id": "performance-missing_title",
+      "source_url": "https://catalog1.example.invalid/performance-missing_title",
+      "raw_ref": "performance/anomalies/performance-missing_title.json",
+      "raw": {
+        "title": "",
+        "type": "paper",
+        "year": 2022,
+        "doi": "10.99999/sf.performance-missing_title",
+        "venue": "模拟计算机学报",
+        "domain": "机器学习",
+        "authors": [
+          {
+            "name": "陈磊",
+            "institutions": [
+              "模拟理工大学01"
+            ]
+          },
+          {
+            "name": "张建华",
+            "institutions": [
+              "模拟理工大学02"
+            ]
+          }
+        ]
+      },
+      "digest": "767ff22f44cd22c0a5433a422a27e001654b35fd97953bb33479bb70227584e6",
+      "expected": {
+        "result": "rejected",
+        "errors": [
+          "SCHEMA_INVALID"
+        ]
+      }
+    },
+    {
+      "case": "missing_source_url",
+      "row_no": 2,
+      "source_record_id": "performance-missing_source_url",
+      "source_url": "",
+      "raw_ref": "performance/anomalies/performance-missing_source_url.json",
+      "raw": {
+        "title": "模拟论文（missing_source_url）",
+        "type": "paper",
+        "year": 2022,
+        "doi": "10.99999/sf.performance-missing_source_url",
+        "venue": "模拟计算机学报",
+        "domain": "机器学习",
+        "authors": [
+          {
+            "name": "陈磊",
+            "institutions": [
+              "模拟理工大学01"
+            ]
+          },
+          {
+            "name": "张建华",
+            "institutions": [
+              "模拟理工大学02"
+            ]
+          }
+        ]
+      },
+      "digest": "f8ec37bc3334ab3d5065991d48243b89d378bd43d8babff2164bdbfadd62be3d",
+      "expected": {
+        "result": "rejected",
+        "errors": [
+          "SCHEMA_INVALID"
+        ]
+      }
+    },
+    {
+      "case": "duplicate",
+      "row_no": 3,
+      "source_record_id": "performance-paper-0001",
+      "source_url": "https://catalog1.example.invalid/performance-paper-0001",
+      "raw_ref": "performance/anomalies/performance-paper-0001.json",
+      "raw": {
+        "title": "面向机器学习的评测方法研究（模拟0001）",
+        "type": "paper",
+        "year": 2022,
+        "doi": "10.99999/sf.performance-paper-0001",
+        "venue": "模拟计算机学报",
+        "domain": "机器学习",
+        "authors": [
+          {
+            "name": "陈磊",
+            "institutions": [
+              "模拟理工大学01"
+            ]
+          },
+          {
+            "name": "张建华",
+            "institutions": [
+              "模拟理工大学02"
+            ]
+          }
+        ]
+      },
+      "digest": "7c28e2df33079029f4a48d49e8b6f8d4d9c126ff4c8b9232047c9c76deeff0df",
+      "expected": {
+        "result": "duplicate",
+        "record_id": "e893195e-6a40-5e1c-81a9-62f50e518595",
+        "last_seen_at": "2026-12-25T00:00:00Z",
+        "achievement_id": "795704c9-39f9-5f28-87f5-54672b23834b",
+        "record_version": 1
+      }
+    },
+    {
+      "case": "pending",
+      "row_no": 4,
+      "source_record_id": "performance-pending",
+      "source_url": "https://catalog1.example.invalid/performance-pending",
+      "raw_ref": "performance/anomalies/performance-pending.json",
+      "raw": {
+        "title": "模拟论文（pending）",
+        "type": "paper",
+        "year": 2022,
+        "doi": "10.99999/sf.performance-pending",
+        "venue": "模拟计算机学报",
+        "domain": "机器学习",
+        "authors": [
+          {
+            "name": "陈磊",
+            "institutions": [
+              "模拟理工大学01"
+            ]
+          },
+          {
+            "name": "张建华",
+            "institutions": [
+              "模拟理工大学02"
+            ]
+          }
+        ]
+      },
+      "digest": "860cb4565c0859919da745e0e3bb38aaa0c0e8dd2981abd319fb787f158d3f2f",
+      "achievement": {
+        "id": "f28ba031-3742-58e4-b6f9-fa31afe0a24f",
+        "visibility": "private",
+        "review_status": "pending",
+        "record_version": 1
+      },
+      "expected": {
+        "result": "accepted",
+        "record_id": "f75b3c9e-86fa-5a53-a0e5-e2bc07036762",
+        "searchable": false
+      }
+    },
+    {
+      "case": "withdrawn",
+      "row_no": 5,
+      "source_record_id": "performance-withdrawn",
+      "source_url": "https://catalog1.example.invalid/performance-withdrawn",
+      "raw_ref": "performance/anomalies/performance-withdrawn.json",
+      "raw": {
+        "title": "模拟论文（withdrawn）",
+        "type": "paper",
+        "year": 2022,
+        "doi": "10.99999/sf.performance-withdrawn",
+        "venue": "模拟计算机学报",
+        "domain": "机器学习",
+        "authors": [
+          {
+            "name": "陈磊",
+            "institutions": [
+              "模拟理工大学01"
+            ]
+          },
+          {
+            "name": "张建华",
+            "institutions": [
+              "模拟理工大学02"
+            ]
+          }
+        ]
+      },
+      "digest": "b04d3bc9b4cc9d6b72c89c37f1a2bd5f2ac84b7419d6af2f1d3407d046383d7b",
+      "achievement": {
+        "id": "deaa4dde-b8b4-5d37-b85c-48e7f0d506cc",
+        "visibility": "private",
+        "review_status": "reviewed",
+        "record_version": 2
+      },
+      "expected": {
+        "result": "accepted",
+        "record_id": "fe236fe6-2f1e-583e-8c1d-d12eb16341c4",
+        "searchable": false
+      }
+    }
+  ],
+  "expected_public_total": 10000
+}

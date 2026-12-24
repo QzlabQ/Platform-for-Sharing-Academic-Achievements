@@ -40,3 +40,59 @@ it('从未知地址可以返回检索页', () => {
   fireEvent.click(screen.getByRole('link', { name: '返回成果检索' }))
   expect(screen.getByRole('search')).toBeTruthy()
 })
+
+it.each([
+  ['/researcher', '个人门户'],
+  ['/researcher/works', '成果展示'],
+  ['/researcher/claims', '认领进度'],
+  ['/researcher/account', '账号安全'],
+  ['/admin', '管理工作台'],
+  ['/admin/tasks', '采集任务'],
+  ['/admin/review', '成果审核'],
+  ['/admin/accounts', '账号管理'],
+])('工作区地址 %s 加载共享页面与可交互组件', (path, title) => {
+  openPage(path)
+  expect(screen.getByRole('heading', { name: title })).toBeTruthy()
+  expect(screen.getByRole('table')).toBeTruthy()
+  expect(screen.getByRole('button', { name: '应用筛选' })).toBeTruthy()
+})
+
+it.each([
+  ['/admin/', '管理工作台'],
+  ['/Admin', '管理工作台'],
+  ['/admin/tasks/', '采集任务'],
+  ['/RESEARCHER/Works/?tab=1', '成果展示'],
+])('路由 %s 的标题与当前导航一致', (path, title) => {
+  openPage(path)
+  expect(screen.getByRole('heading', { name: title })).toBeTruthy()
+  expect(screen.getByRole('link', { name: title, current: 'page' })).toBeTruthy()
+})
+
+it('从首页进入工作区，切换功能时清空筛选和页码', () => {
+  openPage('/?kind=论文')
+  fireEvent.click(screen.getByRole('link', { name: '管理工作区预览' }))
+  fireEvent.click(screen.getByRole('link', { name: '采集任务' }))
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'SF-2026' } })
+  fireEvent.click(screen.getByRole('button', { name: '应用筛选' }))
+  fireEvent.click(screen.getByRole('button', { name: '下一页' }))
+  expect(screen.getByText('SF-2026-004')).toBeTruthy()
+  fireEvent.click(screen.getByRole('link', { name: '账号管理' }))
+  expect(screen.getByDisplayValue('')).toBeTruthy()
+  expect(screen.getByText('SF-2026-001')).toBeTruthy()
+  expect(screen.getByText(/第 1 页/)).toBeTruthy()
+})
+
+it('个人工作区支持空结果、加载和重试，重试后保留本页筛选', () => {
+  openPage()
+  fireEvent.click(screen.getByRole('link', { name: '个人工作区预览' }))
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '不存在' } })
+  fireEvent.click(screen.getByRole('button', { name: '应用筛选' }))
+  expect(screen.getByText('当前条件下没有记录。')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '预览加载' }))
+  expect(screen.getByText('正在读取示例记录')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '预览错误' }))
+  expect(screen.getByRole('alert')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(screen.getByDisplayValue('不存在')).toBeTruthy()
+  expect(screen.getByText('当前条件下没有记录。')).toBeTruthy()
+})

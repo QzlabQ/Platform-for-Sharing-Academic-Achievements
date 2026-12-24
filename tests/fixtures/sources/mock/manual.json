@@ -1,0 +1,22 @@
+{
+  "application": "模拟申请-01",
+  "applicant": "模拟林甲",
+  "checked_at": "2026-12-20T09:00:00Z",
+  "D04": {
+    "source_name": "模拟D04",
+    "source_url": "https://data.invalid/D04/person-1",
+    "name": "模拟林甲",
+    "affiliation": "模拟青岚大学",
+    "work_title": "模拟论文：增量查询的代价"
+  },
+  "D08": {
+    "source_name": "模拟D08",
+    "source_url": "https://data.invalid/D08/person-1",
+    "name": "模拟林甲",
+    "affiliation": "模拟青岚大学",
+    "position": "讲师",
+    "research": "数据库"
+  },
+  "identity_proof_verified": false,
+  "expected": "身份待核实"
+}

@@ -1,0 +1,40 @@
+{
+  "status": "ok",
+  "message-type": "work",
+  "message": {
+    "DOI": "10.1000/sf-sim-01",
+    "title": [
+      "模拟论文：增量查询的代价"
+    ],
+    "author": [
+      {
+        "family": "模拟林",
+        "given": "甲"
+      },
+      {
+        "family": "模拟周",
+        "given": "乙"
+      }
+    ],
+    "container-title": [
+      "模拟会议, 第一期"
+    ],
+    "published-online": {
+      "date-parts": [
+        [
+          2024,
+          3,
+          28
+        ]
+      ]
+    },
+    "published": {
+      "date-parts": [
+        [
+          2024,
+          4
+        ]
+      ]
+    }
+  }
+}

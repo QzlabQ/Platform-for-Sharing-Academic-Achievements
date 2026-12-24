@@ -25,5 +25,15 @@ dfca5a4b34e7223131cf9d6113d202f818bcbe3d:tests/fixtures/minimal/data.json:generi
 dfca5a4b34e7223131cf9d6113d202f818bcbe3d:tests/fixtures/minimal/data.json:generic-api-key:4283
 dfca5a4b34e7223131cf9d6113d202f818bcbe3d:tests/fixtures/minimal/data.json:generic-api-key:4301
 
+# Synthetic request identifiers in performance fixtures.
+6b14f636f2a572b3a04d67d1d361b3646c3983da:tests/fixtures/scenarios/search/performance.json:generic-api-key:13
+6b14f636f2a572b3a04d67d1d361b3646c3983da:tests/fixtures/scenarios/search/performance.json:generic-api-key:31
+6b14f636f2a572b3a04d67d1d361b3646c3983da:tests/fixtures/scenarios/claim/performance.json:generic-api-key:10
+6b14f636f2a572b3a04d67d1d361b3646c3983da:tests/fixtures/scenarios/claim/performance.json:generic-api-key:29
+6b14f636f2a572b3a04d67d1d361b3646c3983da:tests/fixtures/scenarios/claim/performance.json:generic-api-key:39
+6b14f636f2a572b3a04d67d1d361b3646c3983da:tests/fixtures/scenarios/claim/performance.json:generic-api-key:66
+6b14f636f2a572b3a04d67d1d361b3646c3983da:tests/fixtures/scenarios/claim/performance.json:generic-api-key:74
+6b14f636f2a572b3a04d67d1d361b3646c3983da:tests/fixtures/scenarios/claim/performance.json:generic-api-key:101
+
 # The original template left the optional OpenAlex key empty.
 c83ad51ac828c991e1b1e9c138f45895a9d4d7e3:.env.example:generic-api-key:30
