@@ -2,7 +2,7 @@
   "D01": {
     "source_name": "D01 OpenAlex 作品",
     "endpoint": "https://api.openalex.org/works",
-    "license_note": "自动读取 CC0 书目元数据，引用量附查询日期。核对账户与额度，更新时间筛选另核方案权限。排除全文。",
+    "license_note": "自动读取 CC0 书目元数据，引用量附查询日期。核对账户与额度，更新时间筛选另核方案权限。游标分页首个请求（cursor=*）可匿名读取，使用 next_cursor 读取第二页及后续页面须提供 API Key（免费密钥即可）。排除全文。",
     "enabled": false,
     "min_interval_ms": 1000
   },
