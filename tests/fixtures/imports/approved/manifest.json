@@ -1,0 +1,39 @@
+{
+  "files": {
+    "D02": {
+      "dtd": {
+        "bytes": 13134,
+        "file": "dblp-2023-06-28.dtd",
+        "md5": "96e4283e71886dec2173718957293648",
+        "sha256": "03ec35cb34a4227572a0e89da407b06b6e44a6cc23e19cabc3b49b702a5f897d",
+        "version": "10.4230/dblp.xml.dtd.2023-06-28"
+      },
+      "license_note": "CC0，仅使用 2024-11-04 DBLP XML 快照的书目元数据",
+      "output": {
+        "bytes": 366,
+        "file": "D02-dblp.csv",
+        "file_kind": "csv",
+        "record_count": 1,
+        "sha256": "2c9be542d057fc42cf543ef1198888cad54a09fcc2e06ccf5658115ba36f053e"
+      },
+      "raw_input": {
+        "bytes": 911652042,
+        "file": "dblp-2024-11-04-complete.xml.gz",
+        "md5": "4704eba906c1eb8f745e655d9380ac05",
+        "sha256": "5c9d58878909e99dd12f33e3f7be2108ffdf55cf46b8195f82055168a87fe314"
+      },
+      "selection": {
+        "paper_doi_count": 1,
+        "paper_sample": "public.json",
+        "paper_sample_sha256": "40cdf909bf97bff70b2292f858cca9ad8e0f306513a95dd19c7d342911f33df9",
+        "records_scanned": 7243151,
+        "rejected": []
+      },
+      "simulated": false,
+      "source_name": "D02 DBLP 计算机书目",
+      "source_version": "10.4230/dblp.xml.2024-11-04"
+    }
+  },
+  "format_version": "1.0",
+  "scope": "approved"
+}
