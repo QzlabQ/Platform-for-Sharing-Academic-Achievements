@@ -1,0 +1,188 @@
+package org.scholarflow.common.infrastructure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import com.obs.services.IObsClient;
+import com.obs.services.ObsClient;
+import com.obs.services.ObsConfiguration;
+import com.obs.services.exception.ObsException;
+import com.obs.services.model.AccessControlList;
+import com.obs.services.model.AuthTypeEnum;
+import com.obs.services.model.ObjectMetadata;
+import com.obs.services.model.ObsObject;
+import com.obs.services.model.PutObjectRequest;
+import com.sun.net.httpserver.HttpServer;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.InetSocketAddress;
+import java.net.SocketTimeoutException;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Test;
+import org.scholarflow.common.api.ObjectReference;
+import org.scholarflow.common.api.ObjectReference.Area;
+import org.springframework.mock.env.MockEnvironment;
+
+class HuaweiObsStorageTest {
+    private final IObsClient client = mock(IObsClient.class);
+    private final HuaweiObsStorage storage = new HuaweiObsStorage(client, Area.SOURCE, "sources");
+    private final ObjectReference reference = new ObjectReference(Area.SOURCE, "batch/1");
+
+    private static ObsException failure(int status) {
+        var error = new ObsException("private response");
+        error.setResponseCode(status);
+        return error;
+    }
+
+    private static ObsObject stored() {
+        var obj = new ObsObject();
+        obj.setObjectContent(new ByteArrayInputStream(new byte[] {1, 2, 3}));
+        return obj;
+    }
+
+    @Test
+    void sdkSendsProtectionHeadersAndBytesToLoopback() throws IOException {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var received = new AtomicReference<byte[]>();
+        var encryption = new AtomicReference<String>();
+        var noOverwrite = new AtomicReference<String>();
+        server.createContext(
+                "/sources/batch/1",
+                exchange -> {
+                    try (exchange) {
+                        var headers = exchange.getRequestHeaders();
+                        encryption.set(headers.getFirst("x-obs-server-side-encryption"));
+                        noOverwrite.set(headers.getFirst("x-obs-forbid-overwrite"));
+                        received.set(exchange.getRequestBody().readAllBytes());
+                        exchange.sendResponseHeaders(200, -1);
+                    }
+                });
+        server.start();
+        try {
+            var config = new ObsConfiguration();
+            config.setEndPoint("http://127.0.0.1:" + server.getAddress().getPort());
+            config.setPathStyle(true);
+            config.setHttpsOnly(false);
+            config.setAuthTypeNegotiation(false);
+            config.setAuthType(AuthTypeEnum.OBS);
+            config.setMaxErrorRetry(0);
+            var sdk =
+                    new ObsClient(
+                            UUID.randomUUID().toString(), UUID.randomUUID().toString(), config);
+            try (var adapter = new HuaweiObsStorage(sdk, Area.SOURCE, "sources")) {
+                adapter.put(reference.key(), stored().getObjectContent(), "text/csv");
+            }
+            assertThat(received.get()).containsExactly(1, 2, 3);
+            assertThat(encryption.get()).isEqualTo("AES256");
+            assertThat(noOverwrite.get()).isEqualTo("true");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void sendsPrivateEncryptedObjectsAndClosesClient() throws IOException {
+        when(client.putObject(any(PutObjectRequest.class)))
+                .thenAnswer(
+                        call -> {
+                            PutObjectRequest request = call.getArgument(0);
+                            assertThat(request.getBucketName()).isEqualTo("sources");
+                            assertThat(request.getObjectKey()).isEqualTo(reference.key());
+                            assertThat(request.getMetadata().getContentType())
+                                    .isEqualTo("text/csv");
+                            assertThat(request.getMetadata().getContentLength()).isEqualTo(3);
+                            assertThat(request.getAcl())
+                                    .isSameAs(AccessControlList.REST_CANNED_PRIVATE);
+                            assertThat(request.getSseKmsHeader()).isNull();
+                            assertThat(request.getUserHeaders())
+                                    .containsEntry("x-obs-server-side-encryption", "AES256");
+                            assertThat(request.getUserHeaders())
+                                    .containsEntry("x-obs-forbid-overwrite", "true");
+                            assertThat(Files.readAllBytes(request.getFile().toPath()))
+                                    .containsExactly(1, 2, 3);
+                            return null;
+                        });
+        when(client.getObjectMetadata("sources", reference.key()))
+                .thenReturn(new ObjectMetadata())
+                .thenThrow(failure(404));
+        when(client.getObject("sources", reference.key())).thenReturn(stored());
+        try (storage) {
+            assertThat(storage.put(reference.key(), stored().getObjectContent(), "text/csv"))
+                    .isEqualTo(reference);
+            assertThat(storage.exists(reference)).isTrue();
+            try (var content = storage.open(reference)) {
+                assertThat(content.readAllBytes()).containsExactly(1, 2, 3);
+            }
+            storage.delete(reference);
+            verify(client).deleteObject("sources", reference.key());
+            assertThat(storage.exists(reference)).isFalse();
+        }
+        verify(client).close();
+    }
+
+    @Test
+    void crossAreaAccessNeverCallsClient() {
+        var proof = new ObjectReference(Area.PROOF, reference.key());
+        assertThatThrownBy(() -> storage.exists(proof)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> storage.open(proof)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> storage.delete(proof)).isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(client);
+    }
+
+    @Test
+    void checksDuplicateContentBeforeReuse() throws IOException {
+        when(client.putObject(any(PutObjectRequest.class))).thenThrow(failure(409));
+        when(client.getObject("sources", reference.key())).thenAnswer(call -> stored());
+        assertThat(storage.put(reference.key(), stored().getObjectContent(), "text/csv"))
+                .isEqualTo(reference);
+        assertThatThrownBy(
+                        () ->
+                                storage.put(
+                                        reference.key(), InputStream.nullInputStream(), "text/csv"))
+                .isInstanceOf(FileAlreadyExistsException.class);
+        verify(client, never()).deleteObject("sources", reference.key());
+    }
+
+    @Test
+    void timeoutDoesNotDeleteUnconfirmedUploadAndErrorsStayRedacted() {
+        when(client.putObject(any(PutObjectRequest.class)))
+                .thenThrow(new ObsException("private response", new SocketTimeoutException()));
+        assertThatThrownBy(
+                        () ->
+                                storage.put(
+                                        reference.key(), InputStream.nullInputStream(), "text/csv"))
+                .isInstanceOf(IOException.class)
+                .hasMessageNotContaining("private")
+                .hasNoCause();
+        verify(client, never()).deleteObject("sources", reference.key());
+        when(client.deleteObject("sources", reference.key())).thenThrow(failure(503));
+        assertThatThrownBy(() -> storage.delete(reference))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("503");
+        when(client.getObjectMetadata("sources", reference.key())).thenThrow(failure(403));
+        assertThatThrownBy(() -> storage.exists(reference))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void rejectsSharedBucketAndPlaintextEndpointBeforeClientCreation() {
+        MockEnvironment env =
+                new MockEnvironment()
+                        .withProperty("scholarflow.storage.type", "obs")
+                        .withProperty("SF_OBS_SOURCE_BUCKET", "sources")
+                        .withProperty("SF_OBS_PROOF_BUCKET", "sources")
+                        .withProperty("SF_OBS_ENDPOINT", "http://example.invalid");
+        env.setActiveProfiles("demo");
+        assertThatThrownBy(() -> StorageConfiguration.create(env, Area.PROOF))
+                .hasMessage("SF_OBS_PROOF_BUCKET");
+        assertThatThrownBy(() -> StorageConfiguration.create(env, Area.SOURCE))
+                .hasMessage("SF_OBS_ENDPOINT");
+    }
+}

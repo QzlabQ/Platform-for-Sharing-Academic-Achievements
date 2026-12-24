@@ -9,6 +9,9 @@ public record ObjectReference(Area area, String key) {
         Objects.requireNonNull(key, "key");
         if (key.isBlank()
                 || key.startsWith("/")
+                || java.util.Arrays.stream(key.split("/", -1))
+                        .anyMatch(part -> part.isBlank() || part.equals("."))
+                || key.chars().anyMatch(Character::isISOControl)
                 || key.contains("..")
                 || key.contains("\\")
                 || key.contains(":")) {

@@ -8,6 +8,7 @@ import java.sql.SQLException;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.scholarflow.common.api.ObjectStorage;
 import org.scholarflow.common.testing.RoleDatabase;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
@@ -20,6 +21,8 @@ class WorkerApplicationTest {
                         database.start(
                                 WorkerApplication.class, storage, RoleDatabase.Role.WORKER)) {
             assertThat(context.isActive()).isTrue();
+            assertThat(context.getBeansOfType(ObjectStorage.class))
+                    .containsOnlyKeys("sourceStorage");
             assertThat(context.getEnvironment().getProperty("local.server.port")).isNull();
             RoleDatabase.verifyRole(
                     context,

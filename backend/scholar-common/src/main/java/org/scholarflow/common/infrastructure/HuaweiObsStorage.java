@@ -1,0 +1,144 @@
+package org.scholarflow.common.infrastructure;
+
+import com.obs.services.IObsClient;
+import com.obs.services.exception.ObsException;
+import com.obs.services.model.AccessControlList;
+import com.obs.services.model.ObjectMetadata;
+import com.obs.services.model.PutObjectRequest;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import org.scholarflow.common.api.ObjectReference;
+import org.scholarflow.common.api.ObjectReference.Area;
+import org.scholarflow.common.api.ObjectStorage;
+
+final class HuaweiObsStorage implements ObjectStorage, AutoCloseable {
+    private final IObsClient client;
+    private final Area area;
+    private final String bucket;
+
+    HuaweiObsStorage(IObsClient client, Area area, String bucket) {
+        this.client = client;
+        this.area = area;
+        this.bucket = bucket;
+    }
+
+    private String key(ObjectReference reference) throws IOException {
+        if (area != reference.area()) {
+            throw new AccessDeniedException("Wrong storage area");
+        }
+        return reference.key();
+    }
+
+    @Override
+    public ObjectReference put(String key, InputStream content, String contentType)
+            throws IOException {
+        ObjectReference reference = new ObjectReference(area, key);
+        Path staged = Files.createTempFile("sf-upload-", ".part");
+        try {
+            try (var output = Files.newOutputStream(staged)) {
+                content.transferTo(output);
+            }
+            var request = new PutObjectRequest(bucket, key, staged.toFile());
+            var metadata = new ObjectMetadata();
+            metadata.setContentType(contentType);
+            metadata.setContentLength(Files.size(staged));
+            request.setMetadata(metadata);
+            request.setAcl(AccessControlList.REST_CANNED_PRIVATE);
+            // SSE-OBS 使用 OBS 托管密钥，不能改用 SSE-KMS。
+            request.addUserHeaders("x-obs-server-side-encryption", "AES256");
+            request.addUserHeaders("x-obs-forbid-overwrite", "true");
+            try {
+                client.putObject(request);
+            } catch (ObsException error) {
+                if (error.getResponseCode() != 409 && error.getResponseCode() != 412) {
+                    throw failure(error);
+                }
+                // 并发上传或上次响应丢失时核对实际对象。禁止删除或覆盖已提交的版本。
+                try (InputStream previous = open(reference);
+                        InputStream current = Files.newInputStream(staged)) {
+                    if (!sameContent(previous, current)) {
+                        throw new FileAlreadyExistsException(
+                                "Object key already has different content");
+                    }
+                }
+            }
+            return reference;
+        } finally {
+            Files.deleteIfExists(staged);
+        }
+    }
+
+    private static boolean sameContent(InputStream previous, InputStream current)
+            throws IOException {
+        byte[] left = new byte[8192];
+        byte[] right = new byte[8192];
+        while (true) {
+            int size = previous.readNBytes(left, 0, left.length);
+            if (size != current.readNBytes(right, 0, right.length)
+                    || !java.util.Arrays.equals(left, 0, size, right, 0, size)) {
+                return false;
+            }
+            if (size < left.length) {
+                return true;
+            }
+        }
+    }
+
+    @Override
+    public InputStream open(ObjectReference reference) throws IOException {
+        try {
+            return client.getObject(bucket, key(reference)).getObjectContent();
+        } catch (ObsException error) {
+            throw failure(error);
+        }
+    }
+
+    @Override
+    public boolean exists(ObjectReference reference) throws IOException {
+        try {
+            client.getObjectMetadata(bucket, key(reference));
+            return true;
+        } catch (ObsException error) {
+            if (missing(error)) {
+                return false;
+            }
+            throw failure(error);
+        }
+    }
+
+    @Override
+    public void delete(ObjectReference reference) throws IOException {
+        try {
+            client.deleteObject(bucket, key(reference));
+        } catch (ObsException error) {
+            if (!missing(error)) {
+                throw failure(error);
+            }
+        }
+    }
+
+    @Override
+    public void close() throws IOException {
+        client.close();
+    }
+
+    private static boolean missing(ObsException error) {
+        return error.getResponseCode() == 404 && !"NoSuchBucket".equals(error.getErrorCode());
+    }
+
+    private static IOException failure(ObsException error) {
+        // SDK 异常可能包含签名、路径和响应正文，不向业务日志传递。
+        if (missing(error)) {
+            return new NoSuchFileException("OBS object not found");
+        }
+        if (error.getResponseCode() == 403) {
+            return new AccessDeniedException("OBS access denied");
+        }
+        return new IOException("OBS request failed (HTTP " + error.getResponseCode() + ")");
+    }
+}
