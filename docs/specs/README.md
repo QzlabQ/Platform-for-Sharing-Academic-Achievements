@@ -21,6 +21,8 @@
 
 跨模块测试可使用[模拟资料](../开发约定/数据来源、测试数据与账号.md#数据集规模与用途)。[DATA-02 / #29](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/29) 提供[生成脚本](../../scripts/data/generate.py)和[场景测试](../../scripts/data/test_generate.py)。[DATA-03 / #30](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/30) 为同一脚本增加性能集和独立异常样本，提供[校验脚本](../../scripts/data/validate.py)和[校验测试](../../scripts/data/test_validate.py)。样本检查只验证输入和预期，不计入上表的业务测试。
 
+[DEV-13 / #25](https://github.com/QzlabQ/ScholorFlow/issues/25) 为各模块提供前端接口类型。`frontend/scripts/api-types.ts` 从 [OpenAPI](../构件设计/接口设计/openapi.yaml) 生成 `frontend/src/api/generated/schema.ts`。`frontend/scripts/api-types.test.ts` 检查生成文件过期、可选项、文件传输和组合条件。[工作流测试](../../scripts/test_workflows.py)核对 `.github/workflows/ci.yml` 的前端检查入口。
+
 ## 共同约定
 
 - [SRS](../需求/SRS.md) 规定用例和权限，[批次数据类型](../构件设计/数据处理与查询/清洗与匹配.md#批次数据类型)定义清洗和比对程序交换的内容。[验收场景](验收场景.md)按 T 编号记录输入与预期结果。请求与响应按 OpenAPI 声明的类型、必填项、可空性和枚举校验。数据库约束按 [SQL 初始化顺序](../构件设计/数据库设计/README.md#初始化)核对。设计相互冲突时列出具体差异，交负责人确认受影响的行为。
