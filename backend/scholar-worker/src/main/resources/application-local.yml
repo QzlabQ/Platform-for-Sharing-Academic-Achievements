@@ -1,0 +1,28 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${SF_DB_HOST}:${SF_DB_PORT}/${SF_DB_NAME}
+    hikari:
+      schema: ${SF_DB_SCHEMA}
+    username: ${SF_DB_WORKER_USER}
+    password: ${SF_DB_WORKER_PASSWORD}
+
+scholarflow:
+  collection:
+    max-concurrency: ${SF_COLLECTION_MAX_CONCURRENCY:2}
+    openalex-api-key: ${SF_OPENALEX_API_KEY:}
+    enabled: ${SF_COLLECTION_ENABLED:false}
+  storage:
+    type: ${SF_STORAGE_TYPE:local}
+    root: ${SF_STORAGE_ROOT:./.local/storage}
+  notification:
+    mode: ${SF_NOTIFICATION_MODE:mock}
+  search:
+    url: ${SF_SEARCH_URL}
+    username: ${SF_SEARCH_USERNAME:}
+    password: ${SF_SEARCH_PASSWORD:}
+
+logging:
+  level:
+    org.scholarflow: DEBUG
+  file:
+    name: .local/logs/worker/application.log
