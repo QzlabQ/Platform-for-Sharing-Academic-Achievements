@@ -21,6 +21,10 @@ class DatabaseConfiguration {
                             "SF_DB_WEB_PASSWORD",
                             "SF_SEARCH_URL",
                             "SF_REQUEST_HMAC_KEY")) {
+                // 演示环境先开通网站和数据库，检索集群单独接入。
+                if (variable.equals("SF_SEARCH_URL") && environment.matchesProfiles("demo")) {
+                    continue;
+                }
                 if (environment.getProperty(variable, "").isBlank()) {
                     throw new IllegalStateException(variable);
                 }

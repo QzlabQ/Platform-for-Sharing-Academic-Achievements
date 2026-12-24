@@ -1,7 +1,24 @@
 spring:
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    deserialization:
+      fail-on-unknown-properties: true
+      fail-on-trailing-tokens: true
+      accept-float-as-int: false
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 52MB
   application:
     name: scholar-web
 
 server:
   address: 127.0.0.1
   port: 8080
+
+management:
+  endpoint:
+    health:
+      status:
+        order: down,out-of-service,degraded,up,unknown
+      show-details: never
