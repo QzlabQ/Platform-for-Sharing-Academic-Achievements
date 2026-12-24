@@ -128,14 +128,17 @@ class BatchIndex:
             label = f"sources[{i}] (id={source['id']})"
             url = urlsplit(source.get("endpoint", ""))
             check(url.scheme in ("http", "https") and bool(url.hostname), f"{label}.endpoint", "无效来源网址")
-            for field in ("source_name", "license_note"):
+            for field in ("source_name", "license_note", "config_version"):
                 value = source.get(field)
                 check(isinstance(value, str) and bool(value.strip()), f"{label}.{field}", "不能为空")
         for i, task in enumerate(data["tasks"]):
             label = f"tasks[{i}] (id={task['id']})"
             register(task.get("batch_id"), f"{label}.batch_id", seen)
             register(task.get("request_key"), f"{label}.request_key", seen)
-            reference(task, "source_id", tables["sources"], label)
+            source = reference(task, "source_id", self.sources, label)
+            # 初始样本为每个来源只保存一份配置，版本号只在该来源内有效。
+            check(task.get("config_version") == source["config_version"], f"{label}.config_version",
+                  f"与来源 {source['id']} 的配置版本不符")
             reference(task, "created_by", tables["accounts"], label)
             codes = child(task, "scope", label).get("record_ids")
             check(isinstance(codes, list) and 1 <= len(codes) <= 100, f"{label}.scope.record_ids",
@@ -188,9 +191,15 @@ def check_sources(
 
 def check_workflows(data: Row, tables: dict[str, dict[str, Row]], seen: set[str]) -> None:
     accounts = tables["accounts"]
+    receipts: set[str] = set()
+    targets = {
+        "achievement": tables["achievements"], "scholar": tables["scholars"],
+        "institution": tables["institutions"], "portal": tables["portals"], "contribution": {},
+    }
     items = defaultdict(list)
     for work in data["achievements"]:
         for credit in work["contributions"]:
+            targets["contribution"][credit["id"]] = credit
             items[credit["scholar_id"]].append(work["id"])
     owners = {}
     events = {}
@@ -207,7 +216,11 @@ def check_workflows(data: Row, tables: dict[str, dict[str, Row]], seen: set[str]
                 if row.get("reviewer_id") is not None:
                     reference(row, "reviewer_id", accounts, label)
             else:
-                reference(row, "target_id", tables["achievements"], label)
+                register(row.get("receipt_no"), f"{label}.receipt_no", receipts)
+                target_type = row.get("target_type")
+                check(isinstance(target_type, str) and target_type in targets,
+                      f"{label}.target_type", "缺少有效的纠错目标类型")
+                reference(row, "target_id", targets[target_type], f"{label} (target_type={target_type})")
                 recipient = reference(row, "reporter_id", accounts, label)
                 if row.get("handler_id") is not None:
                     reference(row, "handler_id", accounts, label)

@@ -85,6 +85,57 @@ class ValidationTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
 
+    def write_with_digest(self, root: Path, relative: str, payload: dict) -> None:
+        content = encode(payload)
+        (root / relative).write_bytes(content)
+        manifest = json.loads(self.files["minimal/manifest.json"])
+        manifest["sha256"][relative] = sha256(content).hexdigest()
+        (root / "minimal/manifest.json").write_bytes(encode(manifest))
+
+    def assert_invalid_record(self, table: str, index: int, field: str, value: object) -> None:
+        row = self.data[table][index]
+        with tempfile.TemporaryDirectory() as output, patch.dict(row, {field: value}):
+            root = Path(output)
+            self.write_sample(root)
+            self.write_with_digest(root, "minimal/data.json", self.data)
+            with self.assertRaises(ValueError) as failure:
+                validate_dataset(root, "minimal")
+            for detail in (f"{table}[{index}]", row["id"], field):
+                self.assertIn(detail, str(failure.exception))
+
+    def test_task_config_version_belongs_to_its_source(self):
+        # 两个来源使用不同版本时，另一来源已有的版本也不能用于本任务。
+        self.data["sources"][0]["config_version"] = "2"
+        self.data["tasks"][0]["config_version"] = "2"
+        validate_data("minimal", self.data)
+        for version in ("2", "missing", None):
+            with self.subTest(version=version):
+                self.assert_invalid_record("tasks", 1, "config_version", version)
+        self.assert_invalid_record("sources", 0, "config_version", "  ")
+
+    def test_receipt_numbers_are_unique_uuids(self):
+        duplicate = self.data["corrections"][0]["receipt_no"]
+        for receipt in (duplicate, "invalid", None):
+            with self.subTest(receipt=receipt):
+                self.assert_invalid_record("corrections", 1, "receipt_no", receipt)
+
+    def test_correction_target_type_matches_target_id(self):
+        for kind in ("scholar", "institution", "portal", "contribution", "unknown", None):
+            with self.subTest(kind=kind):
+                self.assert_invalid_record("corrections", 0, "target_type", kind)
+        self.assert_invalid_record("corrections", 0, "target_id", self.data["scholars"][0]["id"])
+
+    def test_supported_correction_targets(self):
+        work = self.data["achievements"][0]
+        for kind, target in (
+            ("achievement", work), ("scholar", self.data["scholars"][0]),
+            ("institution", self.data["institutions"][0]), ("portal", self.data["portals"][1]),
+            ("contribution", work["contributions"][0]),
+        ):
+            with self.subTest(kind=kind), patch.dict(self.data["corrections"][0],
+                                                     target_type=kind, target_id=target["id"]):
+                validate_data("minimal", self.data)
+
     def test_invalid_identifiers_positions_and_links(self):
         first, second = self.data["achievements"][:2]
         author, coauthor = first["contributions"]
@@ -157,11 +208,7 @@ class ValidationTests(unittest.TestCase):
             relative = "scenarios/search/minimal.json"
             case = json.loads(self.files[relative])
             case["steps"][1]["expected"]["public_total"] = 30
-            content = encode(case)
-            (root / relative).write_bytes(content)
-            manifest = json.loads(self.files["minimal/manifest.json"])
-            manifest["sha256"][relative] = sha256(content).hexdigest()
-            (root / "minimal/manifest.json").write_bytes(encode(manifest))
+            self.write_with_digest(root, relative, case)
             with self.assertRaises(ValueError):
                 validate_dataset(root, "minimal")
 
