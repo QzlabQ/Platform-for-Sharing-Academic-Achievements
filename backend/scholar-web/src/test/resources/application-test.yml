@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    url: ${SF_TEST_DB_URL}
+    hikari:
+      schema: scholar
+    username: sf_web_test
+    password: ${SF_TEST_DB_WEB_PASSWORD}
+
+scholarflow:
+  request-hmac-key: ${SF_TEST_REQUEST_HMAC_KEY}
+  storage:
+    type: local
+    root: ${SF_TEST_STORAGE_ROOT}
+
+logging:
+  level:
+    root: WARN

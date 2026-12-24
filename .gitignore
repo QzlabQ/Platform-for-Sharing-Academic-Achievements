@@ -6,10 +6,32 @@
 !frontend/.env.production
 web.env
 worker.env
-/.local/
+.local/
+/.aws/credentials
 *.key
 *.p12
 *.pfx
+*.jks
+*.keystore
+
+# 编辑器、IDE 和操作系统生成的本地文件
+.vscode/
+.idea/
+*.iml
+/backend/**/.classpath
+/backend/**/.project
+/backend/**/.settings/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# 运行日志、诊断文件和安全扫描报告
+*.log
+*.hprof
+/security-reports/
 
 # 本地依赖和构建结果
 /frontend/node_modules/
@@ -17,9 +39,12 @@ worker.env
 /frontend/coverage/
 /frontend/playwright-report/
 /frontend/test-results/
+/frontend/*.tsbuildinfo
 /backend/**/target/
+/backend/**/*.class
 /tests/fixtures/development/data.json
 /tests/fixtures/performance/data.json
 .venv/
+.pytest_cache/
 __pycache__/
 *.py[cod]
