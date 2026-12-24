@@ -32,7 +32,8 @@ import org.springframework.mock.env.MockEnvironment;
 
 class HuaweiObsStorageTest {
     private final IObsClient client = mock(IObsClient.class);
-    private final HuaweiObsStorage storage = new HuaweiObsStorage(client, Area.SOURCE, "sources");
+    private final HuaweiObsStorage storage =
+            new HuaweiObsStorage(() -> client, Area.SOURCE, "sources");
     private final ObjectReference reference = new ObjectReference(Area.SOURCE, "batch/1");
 
     private static ObsException failure(int status) {
@@ -76,7 +77,7 @@ class HuaweiObsStorageTest {
             var sdk =
                     new ObsClient(
                             UUID.randomUUID().toString(), UUID.randomUUID().toString(), config);
-            try (var adapter = new HuaweiObsStorage(sdk, Area.SOURCE, "sources")) {
+            try (var adapter = new HuaweiObsStorage(() -> sdk, Area.SOURCE, "sources")) {
                 adapter.put(reference.key(), stored().getObjectContent(), "text/csv");
             }
             assertThat(received.get()).containsExactly(1, 2, 3);
@@ -123,6 +124,33 @@ class HuaweiObsStorageTest {
             storage.delete(reference);
             verify(client).deleteObject("sources", reference.key());
             assertThat(storage.exists(reference)).isFalse();
+        }
+        verify(client).close();
+    }
+
+    @Test
+    void initializationCanRetryWithoutExposingCredentials() throws IOException {
+        var attempts = new java.util.concurrent.atomic.AtomicInteger();
+        try (var lazy =
+                new HuaweiObsStorage(
+                        () -> {
+                            if (attempts.getAndIncrement() == 0) {
+                                throw new IllegalStateException("private");
+                            }
+                            return client;
+                        },
+                        Area.SOURCE,
+                        "sources")) {
+            assertThatThrownBy(() -> lazy.open(new ObjectReference(Area.PROOF, "key")))
+                    .isInstanceOf(AccessDeniedException.class);
+            assertThat(attempts.get()).isZero();
+            assertThatThrownBy(() -> lazy.exists(reference))
+                    .isInstanceOf(IOException.class)
+                    .hasMessageNotContaining("private")
+                    .hasNoCause();
+            assertThat(lazy.exists(reference)).isTrue();
+            assertThat(lazy.exists(reference)).isTrue();
+            assertThat(attempts.get()).isEqualTo(2);
         }
         verify(client).close();
     }

@@ -1,9 +1,9 @@
 package org.scholarflow.common.infrastructure;
 
 import com.obs.services.EcsObsCredentialsProvider;
-import com.obs.services.IObsClient;
 import com.obs.services.ObsClient;
 import com.obs.services.ObsConfiguration;
+import com.obs.services.model.AuthTypeEnum;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
@@ -48,8 +48,9 @@ public final class StorageConfiguration {
                     throw new IllegalStateException("SF_OBS_PROOF_BUCKET");
                 }
             }
+            var config = configuration(env.getProperty("SF_OBS_ENDPOINT", ""));
             return new HuaweiObsStorage(
-                    client(env.getProperty("SF_OBS_ENDPOINT", "")), area, selected);
+                    () -> new ObsClient(new EcsObsCredentialsProvider(0), config), area, selected);
         }
         if (!type.equals("local") || !env.matchesProfiles("local", "test")) {
             throw new IllegalStateException("SF_STORAGE_TYPE");
@@ -83,7 +84,7 @@ public final class StorageConfiguration {
         return value;
     }
 
-    private static IObsClient client(String endpoint) {
+    private static ObsConfiguration configuration(String endpoint) {
         URI uri;
         try {
             uri = URI.create(endpoint);
@@ -106,6 +107,8 @@ public final class StorageConfiguration {
         config.setConnectionTimeout(10000);
         config.setSocketTimeout(30000);
         config.setMaxErrorRetry(0);
-        return new ObsClient(new EcsObsCredentialsProvider(), config);
+        config.setAuthTypeNegotiation(false);
+        config.setAuthType(AuthTypeEnum.OBS);
+        return config;
     }
 }

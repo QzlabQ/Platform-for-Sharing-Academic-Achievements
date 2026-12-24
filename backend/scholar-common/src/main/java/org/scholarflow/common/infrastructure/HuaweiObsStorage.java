@@ -12,19 +12,33 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.function.Supplier;
 import org.scholarflow.common.api.ObjectReference;
 import org.scholarflow.common.api.ObjectReference.Area;
 import org.scholarflow.common.api.ObjectStorage;
 
 final class HuaweiObsStorage implements ObjectStorage, AutoCloseable {
-    private final IObsClient client;
+    private final Supplier<IObsClient> factory;
+    private IObsClient client;
     private final Area area;
     private final String bucket;
 
-    HuaweiObsStorage(IObsClient client, Area area, String bucket) {
-        this.client = client;
+    HuaweiObsStorage(Supplier<IObsClient> factory, Area area, String bucket) {
+        this.factory = factory;
         this.area = area;
         this.bucket = bucket;
+    }
+
+    // SDK 初始化会访问 ECS 元数据。先验证配置和对象区域，实际读写时才获取委托。
+    private synchronized IObsClient client() throws IOException {
+        if (client == null) {
+            try {
+                client = factory.get();
+            } catch (RuntimeException failure) {
+                throw new IOException("OBS client initialization failed");
+            }
+        }
+        return client;
     }
 
     private String key(ObjectReference reference) throws IOException {
@@ -53,7 +67,7 @@ final class HuaweiObsStorage implements ObjectStorage, AutoCloseable {
             request.addUserHeaders("x-obs-server-side-encryption", "AES256");
             request.addUserHeaders("x-obs-forbid-overwrite", "true");
             try {
-                client.putObject(request);
+                client().putObject(request);
             } catch (ObsException error) {
                 if (error.getResponseCode() != 409 && error.getResponseCode() != 412) {
                     throw failure(error);
@@ -91,8 +105,9 @@ final class HuaweiObsStorage implements ObjectStorage, AutoCloseable {
 
     @Override
     public InputStream open(ObjectReference reference) throws IOException {
+        String name = key(reference);
         try {
-            return client.getObject(bucket, key(reference)).getObjectContent();
+            return client().getObject(bucket, name).getObjectContent();
         } catch (ObsException error) {
             throw failure(error);
         }
@@ -100,8 +115,9 @@ final class HuaweiObsStorage implements ObjectStorage, AutoCloseable {
 
     @Override
     public boolean exists(ObjectReference reference) throws IOException {
+        String name = key(reference);
         try {
-            client.getObjectMetadata(bucket, key(reference));
+            client().getObjectMetadata(bucket, name);
             return true;
         } catch (ObsException error) {
             if (missing(error)) {
@@ -113,8 +129,9 @@ final class HuaweiObsStorage implements ObjectStorage, AutoCloseable {
 
     @Override
     public void delete(ObjectReference reference) throws IOException {
+        String name = key(reference);
         try {
-            client.deleteObject(bucket, key(reference));
+            client().deleteObject(bucket, name);
         } catch (ObsException error) {
             if (!missing(error)) {
                 throw failure(error);
@@ -123,8 +140,10 @@ final class HuaweiObsStorage implements ObjectStorage, AutoCloseable {
     }
 
     @Override
-    public void close() throws IOException {
-        client.close();
+    public synchronized void close() throws IOException {
+        if (client != null) {
+            client.close();
+        }
     }
 
     private static boolean missing(ObsException error) {
