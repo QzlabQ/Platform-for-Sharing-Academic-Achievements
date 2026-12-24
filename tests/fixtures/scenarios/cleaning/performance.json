@@ -1,0 +1,30 @@
+{
+  "case": "T-02",
+  "record_ids": [
+    "e893195e-6a40-5e1c-81a9-62f50e518595",
+    "d0444bd9-3599-5d2f-8302-056d89a23968"
+  ],
+  "doi_inputs": [
+    "10.99999/sf.performance-paper-0001",
+    " HTTPS://DOI.ORG/10.99999/SF.PERFORMANCE-PAPER-0001 "
+  ],
+  "expected_doi": "10.99999/sf.performance-paper-0001",
+  "after_review_id": "795704c9-39f9-5f28-87f5-54672b23834b",
+  "extra_inputs": [
+    {
+      "case": "T-02",
+      "doi": "10.1000/a b",
+      "expected_warning": "INVALID_DOI"
+    },
+    {
+      "case": "T-03",
+      "title": "",
+      "expected_result": "rejected"
+    },
+    {
+      "case": "T-03",
+      "source_url": "",
+      "expected_result": "rejected"
+    }
+  ]
+}
