@@ -16,6 +16,6 @@ scholarflow:
   notification:
     mode: ${SF_NOTIFICATION_MODE:mock}
   search:
-    url: ${SF_SEARCH_URL}
+    url: ${SF_SEARCH_URL:}
     username: ${SF_SEARCH_USERNAME:}
     password: ${SF_SEARCH_PASSWORD:}

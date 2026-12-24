@@ -1,0 +1,56 @@
+name: scholarflow-web
+services:
+  frontend:
+    image: scholarflow/frontend:${SF_IMAGE_TAG:?SF_IMAGE_TAG}
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    ports:
+      - "${SF_BIND_IP:?SF_BIND_IP}:${SF_HTTPS_PORT:-443}:8443"
+    volumes:
+      - ${SF_TLS_CERT:?SF_TLS_CERT}:/etc/scholarflow/site.crt:ro
+      - ${SF_TLS_KEY:?SF_TLS_KEY}:/etc/scholarflow/site.key:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD-SHELL", "nginx -t && curl -kfSs --max-time 4 https://127.0.0.1:8443/ -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging: &logs
+      driver: local
+      options: {max-size: "10m", max-file: "3"}
+  web:
+    image: scholarflow/web:${SF_IMAGE_TAG:?SF_IMAGE_TAG}
+    pull_policy: never
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - ${SF_DB_CA:?SF_DB_CA}:/app/.postgresql/root.crt:ro
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SF_DB_HOST: ${SF_DB_HOST:?SF_DB_HOST}
+      SF_DB_PORT: ${SF_DB_PORT:-5432}
+      SF_DB_NAME: ${SF_DB_NAME:?SF_DB_NAME}
+      SF_DB_SCHEMA: ${SF_DB_SCHEMA:-scholar}
+      SF_DB_WEB_USER: ${SF_DB_WEB_USER:?SF_DB_WEB_USER}
+      SF_DB_WEB_PASSWORD: ${SF_DB_WEB_PASSWORD:?SF_DB_WEB_PASSWORD}
+      SF_REQUEST_HMAC_KEY: ${SF_REQUEST_HMAC_KEY:?SF_REQUEST_HMAC_KEY}
+      SF_SEARCH_URL: ${SF_SEARCH_URL:-}
+      SF_SEARCH_USERNAME: ${SF_SEARCH_USERNAME:-}
+      SF_SEARCH_PASSWORD: ${SF_SEARCH_PASSWORD:-}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging: *logs
