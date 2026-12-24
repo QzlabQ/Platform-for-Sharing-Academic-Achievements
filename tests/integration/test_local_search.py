@@ -33,6 +33,38 @@ class LocalSearchTest(unittest.TestCase):
             "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow",
         ], check=True, capture_output=True, timeout=75)
 
+    def setUp(self):
+        # 只清理本测试类随机端口容器中由测试创建的索引。
+        for name in self.node.request("GET", "/sf-*?expand_wildcards=all"):
+            self.node.request("DELETE", f"/{name}")
+
+    def assert_stops_before_writing(self, message):
+        with patch.object(self.node, "request", wraps=self.node.request) as calls:
+            with self.assertRaisesRegex(SearchError, message):
+                self.node.prepare()
+            self.assertTrue(all(call.args[0] == "GET" for call in calls.call_args_list))
+
+    def test_closed_index_is_not_ready(self):
+        self.node.prepare()
+        self.node.request("POST", "/sf-scholar-v1/_close")
+        self.assert_stops_before_writing("sf-scholar-v1")
+
+    def test_unassigned_primary_prevents_alias_creation(self):
+        spec = json.loads((MAPPINGS / "institution.json").read_text(encoding="utf-8"))
+        spec["settings"]["index.routing.allocation.require._name"] = "absent-node"
+        self.node.request("PUT", "/sf-institution-v1?wait_for_active_shards=0", spec)
+        health = self.node.request("GET", "/_cluster/health/sf-institution-v1")
+        self.assertEqual(health["active_primary_shards"], 0)
+        self.assert_stops_before_writing("sf-institution-v1")
+
+    def test_missing_alias_with_two_versions_needs_review(self):
+        self.node.prepare()
+        spec = json.loads((MAPPINGS / "achievement.json").read_text(encoding="utf-8"))
+        self.node.request("PUT", "/sf-achievement-v2", spec)
+        self.node.prepare()
+        self.node.request("DELETE", "/sf-achievement-v1/_alias/sf-achievement")
+        self.assert_stops_before_writing("review.*sf-achievement")
+
     def test_aliases_queries_and_restart(self):
         node = self.node
         node.prepare()

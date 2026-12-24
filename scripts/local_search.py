@@ -46,6 +46,20 @@ class LocalSearch:
         finally:
             connection.close()
 
+    def check_ready(self, name: str) -> None:
+        # 已关闭的索引仍保留映射，必须单独核对开启状态和实际可用的主分片。
+        state = self.request(
+            "GET", f"/_cluster/state/metadata/{name}?expand_wildcards=all&filter_path=metadata.indices.*.state"
+        )
+        metadata = state.get("metadata", {}).get("indices", {}).get(name, {})
+        if metadata.get("state") != "open":
+            raise SearchError(f"Index is not open: {name}")
+        health = self.request("GET", f"/_cluster/health/{name}?level=indices")
+        index = health.get("indices", {}).get(name, {})
+        if (health.get("timed_out") or index.get("status") not in ("green", "yellow")
+                or index.get("active_primary_shards") != 1):
+            raise SearchError(f"Primary shard unavailable for {name}")
+
     def prepare(self) -> None:
         info = self.request("GET", "/")
         if info.get("cluster_name") != self.cluster or info.get("version", {}).get("number") != "7.10.2":
@@ -67,12 +81,13 @@ class LocalSearch:
                        if alias in data["aliases"]}
             if alias in existing or (targets and targets != {name: {}}):
                 raise SearchError(f"Unexpected alias configuration for {alias}")
+            if not targets and any(k != name and k.startswith(alias + "-v") for k in existing):
+                raise SearchError(f"Manual review required for {alias}: check index versions")
             if name not in existing:
-                if any(key.startswith(alias + "-v") for key in existing):
-                    raise SearchError(f"Existing version requires review for {alias}")
                 missing[name] = spec
             else:
                 check_mapping(name, existing[name], spec)
+                self.check_ready(name)
             if not targets:
                 actions.append({"add": {"index": name, "alias": alias}})
 
@@ -80,6 +95,7 @@ class LocalSearch:
             if not self.request("PUT", f"/{name}", spec).get("acknowledged"):
                 raise SearchError(f"Creation of {name} not acknowledged")
             check_mapping(name, self.request("GET", f"/{name}")[name], spec)
+            self.check_ready(name)
         if actions and not self.request("POST", "/_aliases", {"actions": actions}).get("acknowledged"):
             raise SearchError("Alias update not acknowledged")
 
