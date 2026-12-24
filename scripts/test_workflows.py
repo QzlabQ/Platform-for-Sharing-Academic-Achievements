@@ -1,0 +1,157 @@
+"""Verify that required workflow checks fail on damaged inputs and redact secrets."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = ROOT / ".github" / "workflows"
+GITLEAKS = os.environ.get("GITLEAKS_PATH")
+
+
+def run_script(script: Path, cwd: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(script)],
+        cwd=cwd,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+
+class WorkflowTests(unittest.TestCase):
+    def test_ci_runs_all_design_checks_on_pull_requests(self):
+        workflow = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+
+        self.assertIn("pull_request:", workflow)
+        for script in (
+            "scripts/check_design.py",
+            "docs/构件设计/接口设计/check.py",
+            "docs/构件设计/数据处理与查询/check_examples.py",
+        ):
+            self.assertIn(script, workflow)
+
+    def test_security_scan_uses_redacted_sarif_report(self):
+        workflow = (WORKFLOWS / "security.yml").read_text(encoding="utf-8")
+
+        self.assertIn("pull_request:", workflow)
+        self.assertIn("--redact=100", workflow)
+        self.assertIn("--report-format sarif", workflow)
+        self.assertIn("actions/upload-artifact", workflow)
+
+    def test_damaged_design_copy_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            shutil.copytree(ROOT / "docs", project / "docs")
+            shutil.copy2(ROOT / "README.md", project / "README.md")
+            shutil.copytree(ROOT / "scripts", project / "scripts")
+            (project / "docs" / "需求" / "diagrams" / "unexpected.svg").write_text(
+                "<svg/>",
+                encoding="utf-8",
+            )
+
+            result = run_script(project / "scripts" / "check_design.py", project)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("需求图源文件与预览图不同", result.stderr)
+
+    def test_damaged_api_copy_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            api = project / "docs" / "构件设计" / "接口设计"
+            shutil.copytree(ROOT / "docs" / "构件设计" / "接口设计", api)
+            (api / "examples" / "success.json").unlink()
+
+            result = run_script(api / "check.py", project)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("success.json", result.stderr)
+
+    def test_damaged_modeling_examples_copy_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            examples_dir = project / "docs" / "构件设计" / "数据处理与查询"
+            shutil.copytree(
+                ROOT / "docs" / "构件设计" / "数据处理与查询",
+                examples_dir,
+            )
+            examples_path = examples_dir / "examples.json"
+            examples = json.loads(examples_path.read_text(encoding="utf-8-sig"))
+            examples["batches"]["before_failure"] += 1
+            examples_path.write_text(
+                json.dumps(examples, ensure_ascii=False),
+                encoding="utf-8",
+            )
+
+            result = run_script(examples_dir / "check_examples.py", project)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("提交前", result.stderr)
+
+    @unittest.skipUnless(GITLEAKS, "GITLEAKS_PATH is required")
+    def test_gitleaks_detects_synthetic_secret_without_reporting_value(self):
+        executable = Path(GITLEAKS or "").resolve()
+        self.assertTrue(executable.is_file(), executable)
+        fixture_access = "".join(("AKIA", "Z7Y8", "X9W2", "V3U4", "T5S6"))
+        fixture_credential = "".join(
+            ("Ab3d", "Ef7h", "Ij9k", "Lm2n", "Op5q", "Rs8t", "Uv1w", "Xy4z", "Ab7c", "De9f")
+        )
+
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            repository = project / "repository"
+            repository.mkdir()
+            (repository / "fixture.txt").write_text(
+                f"aws_access_key_id={fixture_access}\naws_secret_access_key={fixture_credential}\n",
+                encoding="utf-8",
+            )
+            for command in (
+                ["git", "-C", str(repository), "init", "--quiet", "-b", "main"],
+                ["git", "-C", str(repository), "config", "user.name", "CI Test"],
+                ["git", "-C", str(repository), "config", "user.email", "ci-test@example.invalid"],
+                ["git", "-C", str(repository), "add", "fixture.txt"],
+                ["git", "-C", str(repository), "commit", "--quiet", "-m", "add synthetic secret"],
+            ):
+                subprocess.run(command, check=True, capture_output=True, text=True, timeout=15)
+
+            report = project / "gitleaks.sarif"
+            result = subprocess.run(
+                [
+                    str(executable),
+                    "git",
+                    "--redact=100",
+                    "--no-banner",
+                    "--no-color",
+                    "--report-format",
+                    "sarif",
+                    "--report-path",
+                    str(report),
+                    str(repository),
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            report_text = report.read_text(encoding="utf-8")
+
+        self.assertEqual(result.returncode, 1, result.stderr)
+        output = result.stdout + result.stderr
+        self.assertNotIn(fixture_access, output)
+        self.assertNotIn(fixture_credential, output)
+        self.assertNotIn(fixture_access, report_text)
+        self.assertNotIn(fixture_credential, report_text)
+        self.assertIn("REDACTED", report_text)
+
+
+if __name__ == "__main__":
+    unittest.main()
