@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -103,7 +104,10 @@ def init_environment(root: Path = ROOT) -> tuple[bool, list[str]]:
     if not template_path.is_file():
         raise ConfigError(".env.example is missing")
 
-    template_text = template_path.read_text(encoding="utf-8")
+    try:
+        template_text = template_path.read_text(encoding="utf-8")
+    except UnicodeError as error:
+        raise ConfigError(".env.example must use UTF-8") from error
     template_values = parse_env_text(template_text)
     created = not local_path.exists()
 
@@ -115,14 +119,18 @@ def init_environment(root: Path = ROOT) -> tuple[bool, list[str]]:
             pass
         added = list(template_values)
     else:
-        local_text = local_path.read_text(encoding="utf-8")
+        try:
+            local_text = local_path.read_bytes().decode("utf-8")
+        except UnicodeError as error:
+            raise ConfigError(".env.local must use UTF-8") from error
         existing_values = parse_env_text(local_text)
         added = [name for name in template_values if name not in existing_values]
         if added:
+            newline = "\r\n" if "\r\n" in local_text else "\n"
             if local_text and not local_text.endswith(("\n", "\r")):
-                local_text += "\n"
-            new_lines = "".join(f"{name}={template_values[name]}\n" for name in added)
-            local_path.write_text(local_text + new_lines, encoding="utf-8", newline="\n")
+                local_text += newline
+            new_lines = "".join(f"{name}={template_values[name]}{newline}" for name in added)
+            local_path.write_bytes((local_text + new_lines).encode("utf-8"))
 
     for relative_path in LOCAL_DIRECTORIES:
         (root / relative_path).mkdir(parents=True, exist_ok=True)
@@ -130,9 +138,13 @@ def init_environment(root: Path = ROOT) -> tuple[bool, list[str]]:
 
 
 def _run(command: list[str], timeout: float = 8) -> tuple[int, str]:
+    resolved_command = list(command)
+    executable = shutil.which(resolved_command[0])
+    if executable:
+        resolved_command[0] = executable
     try:
         result = subprocess.run(
-            command,
+            resolved_command,
             check=False,
             capture_output=True,
             text=True,

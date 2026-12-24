@@ -1,4 +1,7 @@
+import os
+import shutil
 import socket
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -15,7 +18,10 @@ from dev_env import (
     parse_env_text,
     port_available,
     doctor,
+    _run,
 )
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class ConfigTests(unittest.TestCase):
@@ -41,6 +47,24 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaises(ConfigError) as raised:
             parse_env_text("secret-value-without-assignment\n")
         self.assertNotIn("secret-value", str(raised.exception))
+
+    def test_command_uses_resolved_windows_shim(self):
+        completed = subprocess.CompletedProcess(["npm", "--version"], 0, "11.0.0\n", "")
+        with (
+            patch("dev_env.shutil.which", return_value=r"C:\Program Files\nodejs\npm.cmd"),
+            patch("dev_env.subprocess.run", return_value=completed) as run,
+        ):
+            code, output = _run(["npm", "--version"])
+
+        self.assertEqual(code, 0)
+        self.assertEqual(output, "11.0.0")
+        run.assert_called_once_with(
+            [r"C:\Program Files\nodejs\npm.cmd", "--version"],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=8,
+        )
 
     def test_missing_required_values_returns_names_only(self):
         missing = missing_required({"SF_DB_WEB_PASSWORD": "set"})
@@ -111,6 +135,35 @@ class InitTests(unittest.TestCase):
             self.assertEqual(added, [])
             self.assertEqual(local.read_bytes(), before)
 
+    def test_existing_windows_line_endings_are_preserved_when_adding_names(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.make_project(root)
+            local = root / ".env.local"
+            original = b"SF_DB_NAME=personal\r\nSF_DB_WEB_PASSWORD=custom-secret\r\n"
+            local.write_bytes(original)
+
+            _, added = init_environment(root)
+
+            self.assertEqual(added, ["SF_REQUEST_HMAC_KEY"])
+            self.assertEqual(
+                local.read_bytes(),
+                original + b"SF_REQUEST_HMAC_KEY=\r\n",
+            )
+
+    def test_invalid_existing_config_is_preserved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.make_project(root)
+            local = root / ".env.local"
+            original = b"\xff\xfeinvalid"
+            local.write_bytes(original)
+
+            with self.assertRaisesRegex(ConfigError, r"\.env\.local must use UTF-8"):
+                init_environment(root)
+
+            self.assertEqual(local.read_bytes(), original)
+
 
 class PortTests(unittest.TestCase):
     def test_occupied_local_port_is_not_available(self):
@@ -129,6 +182,51 @@ class PortTests(unittest.TestCase):
         port = listener.getsockname()[1]
         listener.close()
         self.assertTrue(port_available(port))
+
+
+class WindowsLauncherTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt", "Windows launcher test")
+    def test_powershell_launcher_runs_init_in_project_root(self):
+        powershell = shutil.which("pwsh") or shutil.which("powershell")
+        if not powershell:
+            self.skipTest("PowerShell is unavailable")
+
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            scripts = project / "scripts"
+            scripts.mkdir()
+            sources = (
+                ROOT / ".env.example",
+                ROOT / "scripts" / "dev.ps1",
+                ROOT / "scripts" / "dev_env.py",
+            )
+            for source in sources:
+                destination = project / source.name if source.parent == ROOT else scripts / source.name
+                shutil.copy2(source, destination)
+
+            result = subprocess.run(
+                [
+                    powershell,
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(scripts / "dev.ps1"),
+                    "init",
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Created .env.local", result.stdout)
+            self.assertEqual(
+                (project / ".env.local").read_text(encoding="utf-8"),
+                (project / ".env.example").read_text(encoding="utf-8"),
+            )
+            self.assertTrue((project / ".local" / "storage" / "source").is_dir())
 
 
 if __name__ == "__main__":
