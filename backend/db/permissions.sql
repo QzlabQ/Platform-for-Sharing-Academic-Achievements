@@ -27,8 +27,7 @@ GRANT USAGE ON SCHEMA scholar TO :"web", :"worker";
 GRANT SELECT, INSERT, UPDATE ON institution, institution_alias, scholar, affiliation,
     domain, achievement, achievement_source, paper, patent, patent_document,
     research_project, award, contribution, contribution_institution,
-    achievement_institution, domain_assignment, profile_source,
-    delivery_attempt TO :"web", :"worker";
+    achievement_institution, domain_assignment, profile_source TO :"web", :"worker";
 GRANT SELECT, INSERT ON audit_log, update_record, update_source, index_task,
     notification_event, annual_coverage TO :"web", :"worker";
 GRANT SELECT, UPDATE ON cache_epoch TO :"web", :"worker";
@@ -45,6 +44,7 @@ GRANT SELECT ON valid_session, public_portal_item, institution_ranking, collabor
 GRANT INSERT ON source_import, source_config TO :"web";
 GRANT INSERT, UPDATE ON data_source, scholar_portal TO :"web";
 GRANT UPDATE ON match_candidate TO :"web";
+GRANT UPDATE (rollback_log_id) ON merge_event TO :"web";
 GRANT UPDATE (read_at) ON notification_event TO :"web";
 GRANT INSERT, UPDATE (next_run_at, stop_requested, state, finished_at, retry_count)
     ON collection_task TO :"web";
@@ -54,6 +54,19 @@ GRANT EXECUTE ON FUNCTION decide_claim(uuid,bigint,uuid,text,text,uuid),
 
 -- 采集端只读取投递需要的账号字段，不读会话、密码或认领材料。
 GRANT SELECT (id, enabled, email) ON user_account TO :"worker";
+-- PostgreSQL 行锁要求至少一列 UPDATE。只授权不可改写的来源编号，配置仍由网站管理。
+CREATE OR REPLACE TRIGGER source_id_readonly BEFORE UPDATE OF id ON data_source
+    FOR EACH ROW EXECUTE FUNCTION prevent_rewrite();
+GRANT UPDATE (id) ON data_source TO :"worker";
+
+-- 由触发器在受限搜索路径内锁定通知、校验重试和人工重发资格。
+-- 不向 worker 开放通知修改、账号角色读取或指定人工重发人的权限。
+ALTER FUNCTION scholar.check_delivery() SET search_path = pg_catalog, scholar, pg_temp;
+ALTER FUNCTION scholar.check_delivery() SECURITY DEFINER;
+GRANT SELECT, INSERT ON delivery_attempt TO :"web";
+GRANT SELECT, INSERT (event_id, channel, attempt_no, state, scheduled_at),
+    UPDATE (state, attempted_at, error_code, scheduled_at) ON delivery_attempt TO :"worker";
+
 GRANT INSERT ON processing_batch, processing_entry, match_candidate TO :"worker";
 GRANT INSERT, UPDATE ON source_record, task_attempt TO :"worker";
 GRANT UPDATE ON collection_task, index_task TO :"worker";

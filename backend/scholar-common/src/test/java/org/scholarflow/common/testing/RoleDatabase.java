@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -80,6 +81,20 @@ public final class RoleDatabase implements AutoCloseable {
                 };
         app.addInitializers(settings::applyTo);
         return app.run("--spring.profiles.active=test", "--server.port=0");
+    }
+
+    public Connection openConnection(Role role) throws SQLException {
+        Connection connection =
+                switch (role) {
+                    case WEB ->
+                            DriverManager.getConnection(
+                                    database.getJdbcUrl(), "sf_web_test", webPassword);
+                    case WORKER ->
+                            DriverManager.getConnection(
+                                    database.getJdbcUrl(), "sf_worker_test", workerPassword);
+                };
+        connection.setSchema("scholar");
+        return connection;
     }
 
     public static void verifyRole(
