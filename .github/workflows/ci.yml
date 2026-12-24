@@ -1,0 +1,46 @@
+name: CI
+
+'on':
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  design-checks:
+    name: design-checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.11.9"
+
+      - name: Install check dependencies
+        run: python -m pip install --requirement docs/构件设计/接口设计/requirements.txt
+
+      - name: Verify workflow failure and redaction fixtures
+        run: python -m unittest discover -s scripts -p "test_workflows.py" -v
+
+      - name: Check design consistency
+        run: python scripts/check_design.py
+
+      - name: Validate API definition and examples
+        run: python docs/构件设计/接口设计/check.py
+
+      - name: Recalculate modeling examples
+        run: python docs/构件设计/数据处理与查询/check_examples.py
