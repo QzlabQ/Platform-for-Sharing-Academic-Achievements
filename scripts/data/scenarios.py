@@ -1,6 +1,49 @@
 """按场景另存输入与预期，避免把操作后的状态混入初始公开成果。"""
 
-from catalog import Catalog, Row
+from hashlib import sha256
+
+from catalog import Catalog, Row, at, raw_bytes
+
+
+def anomalies(catalog: Catalog, data: Row) -> Row:
+    """独立批次保留被拒的输入和重复行，另列两项非公开成果的状态。"""
+    work = data["achievements"][0]
+    original = work["sources"][0]
+    endpoint = next(s["endpoint"] for s in data["sources"] if s["id"] == original["source_id"])
+    rows = []
+    for case in ("missing_title", "missing_source_url", "duplicate", "pending", "withdrawn"):
+        code = f"{catalog.name}-{case}"
+        raw = {**original["raw"], "title": f"模拟论文（{case}）", "doi": f"10.99999/sf.{code}"}
+        if case == "duplicate":
+            code, raw = original["source_record_id"], original["raw"]
+        if case == "missing_title":
+            raw["title"] = ""
+        row: Row = {
+            "case": case, "row_no": len(rows) + 1, "source_record_id": code,
+            "source_url": "" if case == "missing_source_url" else f"{endpoint}/{code}",
+            "raw_ref": f"{catalog.name}/anomalies/{code}.json",
+            "raw": raw, "digest": sha256(raw_bytes(raw)).hexdigest(),
+        }
+        if case in ("missing_title", "missing_source_url"):
+            row["expected"] = {"result": "rejected", "errors": ["SCHEMA_INVALID"]}
+        elif case == "duplicate":
+            row["expected"] = {"result": "duplicate", "record_id": original["id"], "last_seen_at": at(6),
+                               "achievement_id": work["id"], "record_version": work["record_version"]}
+        else:
+            row["achievement"] = {
+                "id": catalog.uid("achievement", code), "visibility": "private",
+                "review_status": "pending" if case == "pending" else "reviewed",
+                "record_version": 1 if case == "pending" else 2,
+            }
+            row["expected"] = {"result": "accepted", "record_id": catalog.uid("record", code),
+                               "searchable": False}
+        rows.append(row)
+    return {
+        "dataset": catalog.name, "simulated": True, "batch_id": catalog.uid("batch", "anomalies"),
+        "source_id": original["source_id"], "collected_at": at(6),
+        "license_note": original["license_note"], "rows": rows,
+        "expected_public_total": len(data["achievements"]),
+    }
 
 
 def claim_race(catalog: Catalog, claim: Row, scenario: str, actors: tuple[str, str]) -> Row:

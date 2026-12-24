@@ -19,6 +19,7 @@ worker.env
 /frontend/test-results/
 /backend/**/target/
 /tests/fixtures/development/data.json
+/tests/fixtures/performance/data.json
 .venv/
 __pycache__/
 *.py[cod]

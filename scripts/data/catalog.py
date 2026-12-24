@@ -1,4 +1,4 @@
-"""DATA-02 的离线样本。编号按业务对象生成，和生成顺序、运行时间无关。"""
+"""离线模拟资料。编号按业务对象生成，和生成顺序、运行时间无关。"""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -35,6 +35,9 @@ class Size:
 SIZES = {
     "minimal": Size(dict(paper=18, patent=4, project=4, award=4), 12, 4, 5, 2, 4, 2),
     "development": Size(dict(paper=300, patent=80, project=80, award=40), 150, 20, 25, 10, 30, 20),
+    # 按任务轮流分配原件。102 个批次各有 98 或 99 项，加上第二份出处仍不超过 100 条。
+    "performance": Size(dict(paper=7000, patent=1200, project=1200, award=600),
+                        1500, 100, 25, 102, 30, 20),
 }
 TOPICS = (
     "机器学习", "数据管理", "计算机网络", "软件工程", "自然语言处理", "计算机视觉",
@@ -48,8 +51,8 @@ TITLES = {
 }
 
 
-def at(days: int) -> str:
-    return (REFERENCE - timedelta(days=days)).isoformat().replace("+00:00", "Z")
+def at(days: int, hours: int = 0) -> str:
+    return (REFERENCE - timedelta(days=days) + timedelta(hours=hours)).isoformat().replace("+00:00", "Z")
 
 
 def raw_bytes(raw: Row) -> bytes:
@@ -100,7 +103,7 @@ class Catalog:
         self.org_names = {org["id"]: org["name"] for org in self.institutions}
 
     def uid(self, kind: str, key: str | int) -> str:
-        # 两套样本中的同一预置账号保持相同编号，其他对象按数据集区分。
+        # 各套样本中的同一预置账号保持相同编号，其他对象按数据集区分。
         namespace = "shared" if kind == "account" else self.name
         return str(uuid5(NAMESPACE_URL, f"https://scholarflow.invalid/{namespace}/{kind}/{key}"))
 
@@ -137,12 +140,14 @@ class Catalog:
 
     def make_task(self, i: int) -> Row:
         source = self.sources[i % 2]
+        # 采集从参考日前 30 天开始，所有批次须在 20 天内完成，之后才有正式成果。
+        hours = min(24, 20 * 24 // self.size.tasks)
         return {
             "id": self.uid("task", i), "name": f"模拟目录采集 {i + 1}",
             "source_id": source["id"], "config_version": source["config_version"],
             "created_by": self.accounts["collector01"]["id"], "request_key": self.uid("task-key", i),
             "mode": "full", "scope": {"record_ids": []}, "state": "success", "retry_count": 0,
-            "created_at": at(32), "started_at": at(30 - i), "finished_at": at(29 - i),
+            "created_at": at(32), "started_at": at(30, i * hours), "finished_at": at(30, (i + 1) * hours),
             "batch_id": self.uid("batch", i),
         }
 
