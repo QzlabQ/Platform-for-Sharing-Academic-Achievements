@@ -1,19 +1,19 @@
 import { Link, Route, Routes } from 'react-router'
 import { ExamplePage } from './ExamplePage'
+import { workspacePages } from './workspacePages'
 import { WorkspacePreview } from './WorkspacePreview'
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<ExamplePage />} />
-      <Route path="/researcher" element={<WorkspacePreview />} />
-      <Route path="/researcher/works" element={<WorkspacePreview />} />
-      <Route path="/researcher/claims" element={<WorkspacePreview />} />
-      <Route path="/researcher/account" element={<WorkspacePreview />} />
-      <Route path="/admin" element={<WorkspacePreview />} />
-      <Route path="/admin/tasks" element={<WorkspacePreview />} />
-      <Route path="/admin/review" element={<WorkspacePreview />} />
-      <Route path="/admin/accounts" element={<WorkspacePreview />} />
+      {workspacePages.map((page) => (
+        <Route
+          key={page.to}
+          path={page.to}
+          element={<WorkspacePreview key={page.to} page={page} />}
+        />
+      ))}
       <Route
         path="*"
         element={

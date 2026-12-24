@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router'
-import { PublicLayout } from '@/components/layouts/PublicLayout'
+import { PublicLayout } from '@/layouts/PublicLayout'
 import './ExamplePage.css'
 
 const samples = [

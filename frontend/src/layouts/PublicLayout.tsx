@@ -34,7 +34,18 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               成果检索
             </Link>
           </nav>
-          <span className="ml-auto text-muted">学术成果共享平台</span>
+          <nav aria-label="示例工作区" className="ml-auto flex items-center gap-5">
+            <span className="text-xs text-muted">示例数据</span>
+            <Link to="/researcher" className="font-semibold text-ink hover:text-primary">
+              个人工作区预览
+            </Link>
+            <Link
+              to="/admin"
+              className="rounded-(--radius-sm) border border-line px-4 py-2 font-semibold text-primary hover:bg-(--primary-soft)"
+            >
+              管理工作区预览
+            </Link>
+          </nav>
         </div>
       </header>
       {children}

@@ -1,27 +1,23 @@
-import { Link, useLocation } from 'react-router'
+import { workspacePages } from '@/routes/workspacePages'
+import { Link, useLocation, matchPath } from 'react-router'
 import type { ReactNode } from 'react'
-
-export type LayoutNavigationItem = {
-  label: string
-  to: string
-}
 
 type WorkspaceLayoutProps = {
   children: ReactNode
-  items: LayoutNavigationItem[]
   kind: 'researcher' | 'admin'
   title: string
 }
 
-export function WorkspaceLayout({ children, items, kind, title }: WorkspaceLayoutProps) {
+export function WorkspaceLayout({ children, kind, title }: WorkspaceLayoutProps) {
   const { pathname } = useLocation()
+  const items = workspacePages.filter((page) => page.kind === kind)
   const workspaceName = kind === 'admin' ? '管理工作区' : '个人工作区'
 
   return (
     <div className="min-h-screen bg-(--canvas)">
       <aside
         aria-label={workspaceName}
-        className="fixed inset-y-0 left-0 flex w-60 flex-col bg-ink px-4 py-6 text-white"
+        className="fixed inset-y-0 left-0 flex w-60 flex-col overflow-y-auto bg-ink px-4 py-6 text-white"
       >
         <Link className="mb-8 px-3 text-xl font-bold" to="/">
           ScholarFlow
@@ -29,12 +25,12 @@ export function WorkspaceLayout({ children, items, kind, title }: WorkspaceLayou
         <nav aria-label={`${workspaceName}导航`} className="grid gap-1">
           {items.map((item) => (
             <Link
-              aria-current={pathname === item.to ? 'page' : undefined}
-              className={`rounded-(--radius-sm) px-3 py-2 text-sm hover:bg-white/10 hover:text-white ${pathname === item.to ? 'bg-white/15 font-semibold text-white' : 'text-white/85'}`}
+              aria-current={matchPath(item.to, pathname) ? 'page' : undefined}
+              className={`rounded-(--radius-sm) px-3 py-2 text-sm hover:bg-white/10 hover:text-white ${matchPath(item.to, pathname) ? 'bg-white/15 font-semibold text-white' : 'text-white/85'}`}
               key={item.to}
               to={item.to}
             >
-              {item.label}
+              {item.title}
             </Link>
           ))}
         </nav>
@@ -46,7 +42,7 @@ export function WorkspaceLayout({ children, items, kind, title }: WorkspaceLayou
             返回前台
           </Link>
         </header>
-        <main className="p-8">{children}</main>
+        <main className="mx-auto max-w-[1376px] p-6 max-[1220px]:p-4">{children}</main>
       </div>
     </div>
   )
@@ -60,16 +56,7 @@ export function ResearcherLayout({
   title?: string
 }) {
   return (
-    <WorkspaceLayout
-      items={[
-        { label: '个人门户', to: '/researcher' },
-        { label: '成果展示', to: '/researcher/works' },
-        { label: '认领进度', to: '/researcher/claims' },
-        { label: '账号安全', to: '/researcher/account' },
-      ]}
-      kind="researcher"
-      title={title}
-    >
+    <WorkspaceLayout kind="researcher" title={title}>
       {children}
     </WorkspaceLayout>
   )
@@ -83,16 +70,7 @@ export function AdminLayout({
   title?: string
 }) {
   return (
-    <WorkspaceLayout
-      items={[
-        { label: '工作台', to: '/admin' },
-        { label: '采集任务', to: '/admin/tasks' },
-        { label: '成果审核', to: '/admin/review' },
-        { label: '账号管理', to: '/admin/accounts' },
-      ]}
-      kind="admin"
-      title={title}
-    >
+    <WorkspaceLayout kind="admin" title={title}>
       {children}
     </WorkspaceLayout>
   )

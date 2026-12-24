@@ -24,7 +24,7 @@ export function DataTable<Row>({
   return (
     <div className="overflow-x-auto rounded-(--radius-sm) border border-line">
       <table className="w-full border-collapse text-left" aria-label={label}>
-        <thead className="bg-(--primary-soft) text-ink">
+        <thead className="bg-ink text-white">
           <tr>
             {columns.map((column) => (
               <th className="px-4 py-3 font-bold" key={column.key} scope="col">
@@ -37,7 +37,7 @@ export function DataTable<Row>({
           {rows.length ? (
             rows.map((row) => (
               <tr
-                className="border-t border-line odd:bg-surface even:bg-(--canvas)"
+                className="border-t border-line odd:bg-surface even:bg-blue-50/50"
                 key={rowKey(row)}
               >
                 {columns.map((column) => (

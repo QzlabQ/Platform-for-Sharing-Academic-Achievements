@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, expect, it, vi } from 'vitest'
-import { AdminLayout } from '../layouts/WorkspaceLayout'
-import { PublicLayout } from '../layouts/PublicLayout'
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
+import { AdminLayout } from '@/layouts/WorkspaceLayout'
+import { PublicLayout } from '@/layouts/PublicLayout'
 import { Button } from './Button'
 import { Card } from './Card'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -44,6 +44,20 @@ it('keeps a field value and connects its error message to the input', () => {
 })
 
 it('returns focus to the trigger when Escape closes the confirmation dialog', () => {
+  // jsdom 尚未实现原生模态窗口，真实遮罩和焦点另由 Chromium 测试验证。
+  const proto = HTMLDialogElement.prototype
+  const showModal = proto.showModal
+  const close = proto.close
+  proto.showModal = function () {
+    this.open = true
+  }
+  proto.close = function () {
+    this.open = false
+  }
+  onTestFinished(() => {
+    proto.showModal = showModal
+    proto.close = close
+  })
   function DialogExample() {
     const [open, setOpen] = useState(false)
     return (
@@ -68,6 +82,13 @@ it('returns focus to the trigger when Escape closes the confirmation dialog', ()
 
   const dialog = screen.getByRole('alertdialog', { name: '确认删除成果' })
   expect(document.activeElement).toBe(screen.getByRole('button', { name: '取消' }))
+  const closeButton = screen.getByRole('button', { name: '关闭' })
+  const confirmButton = screen.getByRole('button', { name: '确认删除' })
+  closeButton.focus()
+  fireEvent.keyDown(closeButton, { key: 'Tab', shiftKey: true })
+  expect(document.activeElement).toBe(confirmButton)
+  fireEvent.keyDown(confirmButton, { key: 'Tab' })
+  expect(document.activeElement).toBe(closeButton)
   fireEvent.keyDown(dialog, { key: 'Escape' })
 
   expect(screen.queryByRole('alertdialog')).toBeNull()
