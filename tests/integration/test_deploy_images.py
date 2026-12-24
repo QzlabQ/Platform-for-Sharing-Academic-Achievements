@@ -52,6 +52,8 @@ class DeployImagesTest(unittest.TestCase):
             SF_DB_HOST="rds", SF_DB_NAME="scholarflow_test", SF_DB_CA=str(ca),
             SF_TLS_CERT=str(self.crt), SF_TLS_KEY=str(key),
             SF_REQUEST_HMAC_KEY=secrets.token_hex(32),
+            SF_OBS_ENDPOINT="https://obs.example.invalid",
+            SF_OBS_SOURCE_BUCKET="fixture-source", SF_OBS_PROOF_BUCKET="fixture-proof",
         )
         for role in ("WEB", "WORKER", "MIGRATION"):
             self.env[f"SF_DB_{role}_USER"] = "test_" + role.lower()
@@ -91,9 +93,12 @@ class DeployImagesTest(unittest.TestCase):
         for variable in ("SF_DB_MIGRATION_PASSWORD", "SF_DB_WORKER_PASSWORD" if role == "web"
                          else "SF_DB_WEB_PASSWORD"):
             self.assertNotIn(variable, app_env)
+        self.assertEqual(app_env["SF_OBS_SOURCE_BUCKET"], "fixture-source")
         if role == "web":
+            self.assertEqual(app_env["SF_OBS_PROOF_BUCKET"], "fixture-proof")
             self.assertFalse(config["services"]["frontend"].get("environment"))
         else:
+            self.assertNotIn("SF_OBS_PROOF_BUCKET", app_env)
             self.assertEqual(app_env["SF_COLLECTION_ENABLED"], "false")
         self.addCleanup(self.compose, role, "down", "--timeout", "5")
         self.compose(role, "create")
