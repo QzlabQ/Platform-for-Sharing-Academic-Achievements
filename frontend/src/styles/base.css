@@ -22,6 +22,10 @@
 @theme inline {
   --color-primary: var(--primary);
   --color-ink: var(--ink);
+  --color-text: var(--text);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-surface: var(--surface);
@@ -45,7 +49,7 @@
   }
 
   :focus-visible {
-    outline: 3px solid var(--primary);
+    outline: 3px solid rgb(35 88 216 / 65%);
     outline-offset: 3px;
   }
 }
@@ -59,4 +63,8 @@
   .shell {
     width: calc(100% - 32px);
   }
+}
+
+body:has(dialog:modal) {
+  overflow: hidden;
 }
