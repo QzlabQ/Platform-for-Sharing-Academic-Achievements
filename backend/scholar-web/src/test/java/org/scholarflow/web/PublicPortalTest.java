@@ -1,0 +1,295 @@
+package org.scholarflow.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.URI;
+import java.net.http.*;
+import java.nio.file.Path;
+import java.util.UUID;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+import org.scholarflow.common.testing.RoleDatabase;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class PublicPortalTest {
+    private final RoleDatabase database = new RoleDatabase();
+    private final HttpClient client = HttpClient.newHttpClient();
+    private ConfigurableApplicationContext app;
+    private JdbcClient jdbc;
+    private TransactionTemplate tx;
+    private UUID origin;
+    private String base;
+
+    @BeforeAll
+    void start(@TempDir Path storage) throws Exception {
+        app = database.start(WebApplication.class, storage, RoleDatabase.Role.WEB);
+        jdbc = app.getBean(JdbcClient.class);
+        tx = new TransactionTemplate(app.getBean(PlatformTransactionManager.class));
+        base =
+                "http://127.0.0.1:"
+                        + app.getEnvironment().getRequiredProperty("local.server.port")
+                        + "/api/v1/portals/";
+        origin =
+                jdbc.sql(
+                                """
+                INSERT INTO data_source(source_name,endpoint,license_note,verified_at,enabled)
+                VALUES ('fixture','https://example.invalid','sample',now(),true) RETURNING id
+                """)
+                        .query(UUID.class)
+                        .single();
+    }
+
+    @AfterAll
+    void stop() {
+        try (database;
+                client) {
+            if (app != null) app.close();
+        }
+    }
+
+    private UUID source() throws Exception {
+        try (var worker = database.openConnection(RoleDatabase.Role.WORKER);
+                var insert =
+                        worker.prepareStatement(
+                                """
+                INSERT INTO source_record(source_id,source_record_id,source_url,collected_at,last_seen_at,license_note,raw_ref,digest)
+                VALUES (?,?,'https://example.invalid/public',now(),now(),'allowed','private-key',repeat('b',64)) RETURNING id
+                """)) {
+            insert.setObject(1, origin);
+            insert.setString(2, UUID.randomUUID().toString());
+            try (var rows = insert.executeQuery()) {
+                assertThat(rows.next()).isTrue();
+                return rows.getObject(1, UUID.class);
+            }
+        }
+    }
+
+    private UUID portal(String name) throws Exception {
+        UUID scholar =
+                jdbc.sql(
+                                """
+                INSERT INTO scholar(name,research_area,is_public) VALUES (?,'Computing',true) RETURNING id
+                """)
+                        .param(name)
+                        .query(UUID.class)
+                        .single();
+        jdbc.sql(
+                        "INSERT INTO profile_source(scholar_id,record_id,display_allowed) VALUES (?,?,true)")
+                .params(scholar, source())
+                .update();
+        return jdbc.sql("INSERT INTO scholar_portal(scholar_id) VALUES (?) RETURNING id")
+                .param(scholar)
+                .query(UUID.class)
+                .single();
+    }
+
+    private void identity() {
+        jdbc.sql(
+                        """
+                SELECT set_config('sf.request_id',gen_random_uuid()::text,true),
+                    set_config('sf.system_actor','test',true),set_config('sf.reason','fixture',true)
+                """)
+                .query((r, n) -> r.getString(1))
+                .single();
+    }
+
+    private UUID publish(String type, Integer year, UUID... portals) throws Exception {
+        UUID source = source();
+        return tx.execute(
+                status -> {
+                    identity();
+                    UUID work =
+                            jdbc.sql(
+                                            """
+                    INSERT INTO achievement(type,title,title_normalized,primary_source_id,year,review_status,visibility)
+                    VALUES (?,'Joint work','joint work',?,?,'reviewed','public') RETURNING id
+                    """)
+                                    .params(type, source, year)
+                                    .query(UUID.class)
+                                    .single();
+                    jdbc.sql(
+                                    "INSERT INTO achievement_source(achievement_id,record_id) VALUES (?,?)")
+                            .params(work, source)
+                            .update();
+                    if (type.equals("paper")) {
+                        jdbc.sql("INSERT INTO paper(achievement_id,doi) VALUES (?,?)")
+                                .params(work, "10.1234/" + work)
+                                .update();
+                    } else {
+                        jdbc.sql("INSERT INTO award(achievement_id,issuer) VALUES (?,'fixture')")
+                                .param(work)
+                                .update();
+                    }
+                    int position = 1;
+                    for (UUID portal : portals) {
+                        jdbc.sql(
+                                        """
+                        INSERT INTO contribution(achievement_id,raw_name,position_no,scholar_id,confirmed)
+                        SELECT ?,s.name,?,s.id,true FROM scholar s JOIN scholar_portal p ON p.scholar_id=s.id WHERE p.id=?
+                        """)
+                                .params(work, position++, portal)
+                                .update();
+                        jdbc.sql(
+                                        "INSERT INTO portal_item(portal_id,achievement_id,visibility) VALUES (?,?,'public')")
+                                .params(portal, work)
+                                .update();
+                    }
+                    return work;
+                });
+    }
+
+    private JsonNode get(String path, int status) throws Exception {
+        var response =
+                client.send(
+                        HttpRequest.newBuilder(URI.create(base + path)).build(),
+                        HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).as(path).isEqualTo(status);
+        var body = app.getBean(ObjectMapper.class).readTree(response.body());
+        assertThat(body.path("schema_version").asString()).isEqualTo("1.0");
+        assertThat(body.path("request_id").asString())
+                .isEqualTo(response.headers().firstValue("X-Request-Id").orElseThrow());
+        assertThat(response.body())
+                .doesNotContain("owner_id", "credential_ref", "private-key", "field_policy");
+        return body;
+    }
+
+    @Test
+    void unclaimedProfileRespectsPolicyAndSourcePermission() throws Exception {
+        UUID p = portal("Li");
+        JsonNode profile = get(p.toString(), 200);
+        assertThat(profile.path("claimed").asBoolean()).isFalse();
+        assertThat(profile.at("/scholar/name").asString()).isEqualTo("Li");
+        assertThat(profile.at("/scholar/research_area").isMissingNode()).isTrue();
+        assertThat(profile.at("/scholar/sources").size()).isOne();
+        assertThat(profile.path("display_text").isMissingNode()).isTrue();
+        UUID owner =
+                jdbc.sql(
+                                "INSERT INTO user_account(login_name,credential_ref) VALUES ('li_test','sample') RETURNING id")
+                        .query(UUID.class)
+                        .single();
+        jdbc.sql(
+                        """
+                UPDATE scholar_portal SET owner_id=?,display_text='Hello',field_policy='{"show_research_area":true}' WHERE id=?
+                """)
+                .params(owner, p)
+                .update();
+        profile = get(p.toString(), 200);
+        assertThat(profile.path("claimed").asBoolean()).isTrue();
+        assertThat(profile.toString()).doesNotContain(owner.toString());
+        assertThat(profile.at("/scholar/research_area").asString()).isEqualTo("Computing");
+        jdbc.sql(
+                        "UPDATE profile_source SET display_allowed=false WHERE scholar_id=(SELECT scholar_id FROM scholar_portal WHERE id=?)")
+                .param(p)
+                .update();
+        get(p.toString(), 404);
+        get(p + "/achievements", 404);
+    }
+
+    @Test
+    void personalHidingAndPlatformWithdrawalHaveDifferentScope() throws Exception {
+        // T-21、T-23：两名已确认的合著者分别控制自己的展示项。
+        UUID first = portal("Chen"), second = portal("Li"), outsider = portal("Li");
+        UUID work = publish("paper", 2024, first, second);
+        jdbc.sql(
+                        "INSERT INTO portal_item(portal_id,achievement_id,visibility) VALUES (?,?,'public')")
+                .params(outsider, work)
+                .update();
+        assertThat(get(outsider.toString(), 200).path("visible_count").asLong()).isZero();
+        assertThat(get(first + "/achievements", 200).at("/items/0/authors").size()).isEqualTo(2);
+        jdbc.sql("UPDATE portal_item SET visibility='private' WHERE portal_id=?")
+                .param(first)
+                .update();
+        assertThat(get(first + "/achievements", 200).path("total").asLong()).isZero();
+        var visible = get(second + "/achievements", 200);
+        assertThat(visible.at("/items/0/achievement_id").asString()).isEqualTo(work.toString());
+        assertThat(visible.at("/items/0/identifiers/0").asString()).isEqualTo("10.1234/" + work);
+        jdbc.sql(
+                        "UPDATE scholar SET is_public=false WHERE id=(SELECT scholar_id FROM scholar_portal WHERE id=?)")
+                .param(first)
+                .update();
+        get(first.toString(), 404);
+        assertThat(
+                        get(second + "/achievements", 200)
+                                .at("/items/0/authors/0/scholar_id")
+                                .isMissingNode())
+                .isTrue();
+        tx.executeWithoutResult(
+                status -> {
+                    identity();
+                    jdbc.sql(
+                                    "UPDATE achievement SET visibility='private',record_version=record_version+1 WHERE id=?")
+                            .param(work)
+                            .update();
+                });
+        assertThat(get(second.toString(), 200).path("visible_count").asLong()).isZero();
+        assertThat(get(second + "/achievements", 200).path("items").size()).isZero();
+    }
+
+    @Test
+    void authorLinksRequirePublicVerifiedIdentityAndPreserveRawNames() throws Exception {
+        UUID portal = portal("Li");
+        UUID work = publish("paper", 2025, portal);
+        jdbc.sql("INSERT INTO contribution(achievement_id,raw_name) VALUES (?,'Unverified')")
+                .param(work)
+                .update();
+        UUID institution =
+                jdbc.sql(
+                                "INSERT INTO institution(name,is_public) VALUES ('University',true) RETURNING id")
+                        .query(UUID.class)
+                        .single();
+        jdbc.sql("INSERT INTO achievement_institution(achievement_id,institution_id) VALUES (?,?)")
+                .params(work, institution)
+                .update();
+        jdbc.sql(
+                        "INSERT INTO contribution_institution(contribution_id,institution_id) SELECT id,? FROM contribution WHERE achievement_id=? AND confirmed")
+                .params(institution, work)
+                .update();
+        var page = get(portal + "/achievements", 200);
+        assertThat(page.at("/items/0/authors/0/institutions/0/name").asString())
+                .isEqualTo("University");
+        assertThat(page.at("/items/0/authors/1/raw_name").asString()).isEqualTo("Unverified");
+        assertThat(page.at("/items/0/authors/1/position_no").isNull()).isTrue();
+        assertThat(page.at("/items/0/authors/1/scholar_id").isMissingNode()).isTrue();
+        jdbc.sql("UPDATE institution SET is_public=false WHERE id=?").param(institution).update();
+        var redacted = get(portal + "/achievements", 200);
+        assertThat(redacted.toString()).doesNotContain("University", institution.toString());
+    }
+
+    @Test
+    void filtersTypesAndPaginatesWithUnknownYearLast() throws Exception {
+        UUID p = portal("Zhang");
+        publish("award", null, p);
+        publish("paper", 2021, p);
+        UUID latest = publish("paper", 2025, p);
+        String path = p + "/achievements";
+        var page = get(path + "?page_size=1&type=paper", 200);
+        assertThat(page.path("total").asLong()).isEqualTo(2);
+        assertThat(page.path("has_next").asBoolean()).isTrue();
+        assertThat(page.at("/items/0/achievement_id").asString()).isEqualTo(latest.toString());
+        var last = get(path + "?page_size=2&page=2&type=paper&type=award", 200);
+        assertThat(last.path("total").asLong()).isEqualTo(3);
+        assertThat(last.path("has_next").asBoolean()).isFalse();
+        assertThat(last.at("/items/0/year").isNull()).isTrue();
+        assertThat(get(path + "?page=5", 200).path("total").asLong()).isEqualTo(3);
+        for (String bad :
+                new String[] {
+                    "type=paper&type=paper",
+                    "page=0",
+                    "page_size=101",
+                    "page=1&page=2",
+                    "type=bad",
+                    "unknown=1"
+                }) {
+            assertThat(get(path + "?" + bad, 400).path("code").asString())
+                    .isEqualTo("INVALID_INPUT");
+        }
+        get("invalid", 400);
+        get(UUID.randomUUID().toString(), 404);
+    }
+}

@@ -1,0 +1,270 @@
+package org.scholarflow.portal.infrastructure;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.*;
+import java.util.stream.Collectors;
+import org.scholarflow.portal.api.PublicPortals;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+class JdbcPublicPortals implements PublicPortals {
+    // 门户展示项不能替代署名核实。计数和分页使用同一条件和数据库快照。
+    private static final String VISIBLE =
+            """
+            FROM public_portal_item w
+            JOIN scholar_portal p ON p.id=w.portal_id
+            WHERE w.portal_id=:portal AND EXISTS (
+              SELECT 1 FROM contribution c WHERE c.achievement_id=w.id
+              AND c.confirmed AND c.scholar_id=p.scholar_id)
+            """;
+    private final JdbcClient jdbc;
+
+    JdbcPublicPortals(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    private static Source source(ResultSet rs) throws SQLException {
+        return new Source(
+                rs.getString("source_name"),
+                rs.getString("source_url"),
+                rs.getTimestamp("collected_at").toInstant());
+    }
+
+    private static NamedItem named(ResultSet rs) throws SQLException {
+        return new NamedItem(rs.getObject("id", UUID.class), rs.getString("name"));
+    }
+
+    private List<Source> profileSources(UUID id) {
+        return jdbc.sql(
+                        """
+                SELECT d.source_name,r.source_url,r.collected_at
+                FROM scholar_portal p JOIN scholar s ON s.id=p.scholar_id
+                JOIN profile_source ps ON ps.scholar_id=s.id
+                JOIN source_record r ON r.id=ps.record_id JOIN data_source d ON d.id=r.source_id
+                WHERE p.id=? AND s.is_public AND ps.display_allowed
+                ORDER BY r.collected_at DESC,r.id
+                """)
+                .param(id)
+                .query((rs, n) -> source(rs))
+                .list();
+    }
+
+    @Override
+    public Optional<Portal> getPortal(UUID id) {
+        var sources = profileSources(id);
+        if (sources.isEmpty()) return Optional.empty();
+        var affiliations =
+                jdbc.sql(
+                                """
+                SELECT DISTINCT i.id,i.name FROM scholar_portal p JOIN affiliation a ON a.scholar_id=p.scholar_id
+                JOIN institution i ON i.id=a.institution_id WHERE p.id=? AND i.is_public ORDER BY i.name,i.id
+                """)
+                        .param(id)
+                        .query((rs, n) -> named(rs))
+                        .list();
+        long count = count(id, Set.of());
+        return jdbc.sql(
+                        """
+                SELECT p.owner_id IS NOT NULL AS claimed, p.version,p.display_text,p.updated_at,
+                       s.id,s.name,s.version AS scholar_version,
+                       (SELECT max(u.changed_at) FROM update_record u
+                        WHERE u.entity_type='scholar' AND u.entity_id=s.id AND u.to_version=s.version) AS changed_at,
+                       CASE WHEN p.field_policy @> '{"show_orcid":true}' THEN s.orcid END AS orcid,
+                       CASE WHEN p.field_policy @> '{"show_research_area":true}' THEN nullif(s.research_area,'') END AS area
+                FROM scholar_portal p JOIN scholar s ON p.scholar_id=s.id
+                WHERE p.id=? AND s.is_public
+                """)
+                .param(id)
+                .query(
+                        (rs, n) -> {
+                            Instant updated = rs.getTimestamp("updated_at").toInstant();
+                            var scholar =
+                                    new Scholar(
+                                            "scholar",
+                                            rs.getObject("id", UUID.class),
+                                            id,
+                                            rs.getString("name"),
+                                            rs.getString("orcid"),
+                                            rs.getString("area"),
+                                            affiliations,
+                                            sources,
+                                            rs.getLong("scholar_version"),
+                                            rs.getTimestamp("changed_at") == null
+                                                    ? sources.getFirst().collectedAt()
+                                                    : rs.getTimestamp("changed_at").toInstant(),
+                                            "reviewed",
+                                            "public",
+                                            List.of());
+                            String text = rs.getString("display_text");
+                            return new Portal(
+                                    id,
+                                    scholar,
+                                    rs.getBoolean("claimed"),
+                                    rs.getLong("version"),
+                                    text.isBlank() ? null : text,
+                                    count,
+                                    updated);
+                        })
+                .optional();
+    }
+
+    private JdbcClient.StatementSpec visible(
+            String projection, UUID id, Set<String> types, String suffix) {
+        String filter = types.isEmpty() ? "" : " AND w.type IN (:types)";
+        var query = jdbc.sql(projection + VISIBLE + filter + suffix).param("portal", id);
+        return types.isEmpty() ? query : query.param("types", types);
+    }
+
+    private long count(UUID id, Set<String> types) {
+        return visible("SELECT count(*) ", id, types, "").query(Long.class).single();
+    }
+
+    @Override
+    public Optional<Works> getPortalWorks(UUID id, Set<String> types, int page, int pageSize) {
+        if (profileSources(id).isEmpty()) return Optional.empty();
+        long total = count(id, types);
+        long offset = (page - 1L) * pageSize;
+        if (offset >= total)
+            return Optional.of(new Works(id, List.of(), total, page, pageSize, false));
+        var ids =
+                visible(
+                                "SELECT w.id ",
+                                id,
+                                types,
+                                " ORDER BY w.year DESC NULLS LAST,w.id LIMIT :size OFFSET :offset")
+                        .param("size", pageSize)
+                        .param("offset", offset)
+                        .query(UUID.class)
+                        .list();
+        return Optional.of(
+                new Works(id, loadWorks(ids), total, page, pageSize, offset + ids.size() < total));
+    }
+
+    private record Row<T>(UUID work, T value) {}
+
+    private <T> Map<UUID, List<T>> grouped(String sql, List<UUID> ids, RowMapper<T> mapper) {
+        return jdbc
+                .sql(sql)
+                .param("ids", ids)
+                .query(
+                        (rs, n) ->
+                                new Row<>(
+                                        rs.getObject("parent_id", UUID.class),
+                                        mapper.mapRow(rs, n)))
+                .list()
+                .stream()
+                .collect(
+                        Collectors.groupingBy(
+                                Row::work, Collectors.mapping(Row::value, Collectors.toList())));
+    }
+
+    private Map<UUID, List<Byline>> bylines(List<UUID> ids) {
+        var affiliations =
+                grouped(
+                        """
+                SELECT c.id parent_id,i.id,i.name FROM contribution c
+                JOIN contribution_institution ci ON ci.contribution_id=c.id
+                JOIN institution i ON i.id=ci.institution_id
+                WHERE c.achievement_id IN (:ids) AND i.is_public ORDER BY i.name,i.id
+                """,
+                        ids,
+                        (rs, n) -> named(rs));
+        return grouped(
+                """
+                SELECT c.achievement_id parent_id,c.raw_name,c.position_no,c.roles,c.id,
+                       s.id scholar_id,p.id portal_id
+                FROM contribution c LEFT JOIN scholar s ON s.id=c.scholar_id AND c.confirmed AND s.is_public
+                LEFT JOIN scholar_portal p ON p.scholar_id=s.id AND EXISTS (
+                    SELECT 1 FROM profile_source ps WHERE ps.scholar_id=s.id AND ps.display_allowed)
+                WHERE c.achievement_id IN (:ids) ORDER BY c.position_no NULLS LAST,c.id
+                """,
+                ids,
+                (rs, n) ->
+                        new Byline(
+                                rs.getString("raw_name"),
+                                rs.getObject("position_no", Integer.class),
+                                List.of((String[]) rs.getArray("roles").getArray()),
+                                rs.getObject("scholar_id", UUID.class),
+                                rs.getObject("portal_id", UUID.class),
+                                affiliations.getOrDefault(
+                                        rs.getObject("id", UUID.class), List.of())));
+    }
+
+    private List<Work> loadWorks(List<UUID> ids) {
+        var authors = bylines(ids);
+        var institutions =
+                grouped(
+                        """
+                SELECT ai.achievement_id parent_id,i.id,i.name FROM achievement_institution ai
+                JOIN institution i ON i.id=ai.institution_id
+                WHERE i.is_public AND ai.achievement_id IN (:ids) ORDER BY i.name,i.id
+                """,
+                        ids,
+                        (rs, n) -> named(rs));
+        var domains =
+                grouped(
+                        """
+                SELECT da.achievement_id parent_id,d.id,d.name FROM domain_assignment da
+                JOIN domain d ON d.id=da.domain_id
+                WHERE d.enabled AND da.achievement_id IN (:ids) ORDER BY da.is_primary DESC,d.name,d.id
+                """,
+                        ids,
+                        (rs, n) -> named(rs));
+        var sources =
+                grouped(
+                        """
+                SELECT a.achievement_id parent_id,d.source_name,r.source_url,r.collected_at
+                FROM achievement_source a JOIN source_record r ON r.id=a.record_id
+                JOIN data_source d ON d.id=r.source_id
+                WHERE a.achievement_id IN (:ids) ORDER BY r.collected_at DESC,r.id
+                """,
+                        ids,
+                        (rs, n) -> source(rs));
+        var identifiers =
+                grouped(
+                        """
+                SELECT DISTINCT achievement_id parent_id,identifier FROM (
+                    SELECT achievement_id,doi identifier FROM paper
+                    UNION ALL SELECT achievement_id,application_no FROM patent
+                    UNION ALL SELECT patent_id,publication_no FROM patent_document
+                    UNION ALL SELECT achievement_id,approval_no FROM research_project
+                    UNION ALL SELECT achievement_id,award_no FROM award
+                ) codes WHERE achievement_id IN (:ids) AND nullif(identifier,'') IS NOT NULL
+                ORDER BY identifier
+                """,
+                        ids,
+                        (rs, n) -> rs.getString("identifier"));
+        return jdbc.sql(
+                        """
+                SELECT id,type,title,year,record_version,updated_at,quality_flags FROM achievement
+                WHERE id IN (:ids) ORDER BY year DESC NULLS LAST,id
+                """)
+                .param("ids", ids)
+                .query(
+                        (rs, n) -> {
+                            UUID id = rs.getObject("id", UUID.class);
+                            return new Work(
+                                    "achievement",
+                                    id,
+                                    rs.getString("type"),
+                                    rs.getString("title"),
+                                    rs.getObject("year", Integer.class),
+                                    authors.get(id),
+                                    institutions.getOrDefault(id, List.of()),
+                                    domains.getOrDefault(id, List.of()),
+                                    identifiers.getOrDefault(id, List.of()),
+                                    sources.get(id),
+                                    rs.getLong("record_version"),
+                                    rs.getTimestamp("updated_at").toInstant(),
+                                    "reviewed",
+                                    "public",
+                                    List.of((String[]) rs.getArray("quality_flags").getArray()));
+                        })
+                .list();
+    }
+}
