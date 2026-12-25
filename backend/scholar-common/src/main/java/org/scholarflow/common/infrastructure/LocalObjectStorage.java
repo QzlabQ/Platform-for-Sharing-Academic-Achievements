@@ -91,7 +91,10 @@ final class LocalObjectStorage implements ObjectStorage {
 
     @Override
     public boolean exists(ObjectReference reference) throws IOException {
-        Path target = path(reference);
+        return regularFileExists(path(reference));
+    }
+
+    private boolean regularFileExists(Path target) throws IOException {
         try {
             if (!Files.readAttributes(target, BasicFileAttributes.class, NOFOLLOW_LINKS)
                     .isRegularFile()) {
@@ -105,6 +108,9 @@ final class LocalObjectStorage implements ObjectStorage {
 
     @Override
     public void delete(ObjectReference reference) throws IOException {
-        Files.deleteIfExists(path(reference));
+        Path target = path(reference);
+        if (regularFileExists(target)) {
+            Files.deleteIfExists(target);
+        }
     }
 }
