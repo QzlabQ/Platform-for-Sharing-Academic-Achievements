@@ -119,7 +119,7 @@ def history(env: dict[str, str]) -> str:
     )
 
 
-def restart_applications(folder: Path, settings: dict[str, str]) -> None:
+def restart_applications(folder: Path, settings: dict[str, str], search_port: int) -> None:
     # 两个进程仅接收各自的业务账号。工作目录与本地配置、日志、附件目录隔离。
     common = {
         k: v
@@ -128,7 +128,8 @@ def restart_applications(folder: Path, settings: dict[str, str]) -> None:
     }
     for key in ("SF_DB_HOST", "SF_DB_PORT", "SF_DB_NAME", "SF_DB_SCHEMA"):
         common[key] = settings[key]
-    common["SF_SEARCH_URL"] = "http://127.0.0.1:19200"
+    common["SF_SEARCH_URL"] = f"http://127.0.0.1:{search_port}"
+    common["SF_STORAGE_ROOT"] = str(folder / "storage")
     for app in ("web", "worker"):
         module = f"scholar-{app}"
         jars = list((BACKEND / module / "target").glob(f"{module}-[0-9]*.jar"))
@@ -221,7 +222,10 @@ def check_upgrade(folder: Path, settings: dict[str, str], expected: list[str]) -
     """,
     )
     migrate(settings)
-    restart_applications(folder, settings)
+    # 迁移验证无需检索服务。占用随机端口，避免重启时访问本机开发索引。
+    with socket.socket() as reserved:
+        reserved.bind(("127.0.0.1", 0))
+        restart_applications(folder, settings, reserved.getsockname()[1])
     assert psql(env, "SELECT count(*) FROM scholar.valid_session") == "1"
     assert history(env) == current and psql(env, snapshot) == before
     compare(expected, env)
