@@ -23,6 +23,8 @@
 
 [DEV-13 / #25](https://github.com/QzlabQ/ScholorFlow/issues/25) 为各模块提供前端接口类型。`frontend/scripts/api-types.ts` 从 [OpenAPI](../构件设计/接口设计/openapi.yaml) 生成 `frontend/src/api/generated/schema.ts`。`frontend/scripts/api-types.test.ts` 检查生成文件过期、可选项、文件传输和组合条件。[工作流测试](../../scripts/test_workflows.py)核对 `.github/workflows/ci.yml` 的前端检查入口。
 
+[DEV-14 / #26](https://github.com/QzlabQ/ScholorFlow/issues/26) 为各模块提供[前端请求客户端](../开发约定/技术栈与开发环境.md#react-前端)和[本地 HTTPS 联调](../开发约定/本地开发环境与配置管理.md#前端-https-联调)。`frontend/src/api/client.ts` 和 `mock.ts` 处理同源请求与模拟响应，`frontend/scripts/dev-server.ts` 配置代理。同目录的单元测试和 `frontend/src/routes/ApiPreview.test.tsx` 验证防伪、重复提交、取消和错误提示，覆盖[注册与会话](验收场景.md#注册与会话)中 T-31 至 T-36 的部分前端行为。
+
 ## 共同约定
 
 - [SRS](../需求/SRS.md) 规定用例和权限，[批次数据类型](../构件设计/数据处理与查询/清洗与匹配.md#批次数据类型)定义清洗和比对程序交换的内容。[验收场景](验收场景.md)按 T 编号记录输入与预期结果。请求与响应按 OpenAPI 声明的类型、必填项、可空性和枚举校验。数据库约束按 [SQL 初始化顺序](../构件设计/数据库设计/README.md#初始化)核对。设计相互冲突时列出具体差异，交负责人确认受影响的行为。

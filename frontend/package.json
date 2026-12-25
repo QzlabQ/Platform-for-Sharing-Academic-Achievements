@@ -10,6 +10,7 @@
   "packageManager": "npm@11.21.3",
   "scripts": {
     "dev": "vite",
+    "dev:https": "vite --mode https",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "api:generate": "node scripts/api-types.ts",
