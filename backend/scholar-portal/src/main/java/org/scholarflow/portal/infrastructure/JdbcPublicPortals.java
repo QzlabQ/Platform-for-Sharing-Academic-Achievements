@@ -28,6 +28,14 @@ class JdbcPublicPortals implements PublicPortals {
         this.jdbc = jdbc;
     }
 
+    // 可选标签逐项校验，保留原有顺序。按 Unicode 码点计算 OpenAPI 的长度上限。
+    private static List<String> labels(ResultSet rs, String column) throws SQLException {
+        return Arrays.stream((String[]) rs.getArray(column).getArray())
+                .filter(Objects::nonNull)
+                .filter(value -> !value.isEmpty() && value.codePointCount(0, value.length()) <= 200)
+                .toList();
+    }
+
     private static Source source(ResultSet rs) throws SQLException {
         return new Source(
                 rs.getString("source_name"),
@@ -62,7 +70,8 @@ class JdbcPublicPortals implements PublicPortals {
                 jdbc.sql(
                                 """
                 SELECT DISTINCT i.id,i.name FROM scholar_portal p JOIN affiliation a ON a.scholar_id=p.scholar_id
-                JOIN institution i ON i.id=a.institution_id WHERE p.id=? AND i.is_public ORDER BY i.name,i.id
+                JOIN institution i ON i.id=a.institution_id WHERE p.id=? AND i.is_public
+                  AND char_length(i.name) BETWEEN 1 AND 200 ORDER BY i.name,i.id
                 """)
                         .param(id)
                         .query((rs, n) -> named(rs))
@@ -75,7 +84,7 @@ class JdbcPublicPortals implements PublicPortals {
                        (SELECT max(u.changed_at) FROM update_record u
                         WHERE u.entity_type='scholar' AND u.entity_id=s.id AND u.to_version=s.version) AS changed_at,
                        CASE WHEN p.field_policy @> '{"show_orcid":true}' THEN s.orcid END AS orcid,
-                       CASE WHEN p.field_policy @> '{"show_research_area":true}' THEN nullif(s.research_area,'') END AS area
+                       CASE WHEN p.field_policy @> '{"show_research_area":true}' AND char_length(s.research_area) BETWEEN 1 AND 200 THEN s.research_area END AS area
                 FROM scholar_portal p JOIN scholar s ON p.scholar_id=s.id
                 WHERE p.id=? AND s.is_public
                 """)
@@ -170,7 +179,8 @@ class JdbcPublicPortals implements PublicPortals {
                 SELECT c.id parent_id,i.id,i.name FROM contribution c
                 JOIN contribution_institution ci ON ci.contribution_id=c.id
                 JOIN institution i ON i.id=ci.institution_id
-                WHERE c.achievement_id IN (:ids) AND i.is_public ORDER BY i.name,i.id
+                WHERE c.achievement_id IN (:ids) AND i.is_public
+                  AND char_length(i.name) BETWEEN 1 AND 200 ORDER BY i.name,i.id
                 """,
                         ids,
                         (rs, n) -> named(rs));
@@ -188,7 +198,7 @@ class JdbcPublicPortals implements PublicPortals {
                         new Byline(
                                 rs.getString("raw_name"),
                                 rs.getObject("position_no", Integer.class),
-                                List.of((String[]) rs.getArray("roles").getArray()),
+                                labels(rs, "roles"),
                                 rs.getObject("scholar_id", UUID.class),
                                 rs.getObject("portal_id", UUID.class),
                                 affiliations.getOrDefault(
@@ -202,7 +212,8 @@ class JdbcPublicPortals implements PublicPortals {
                         """
                 SELECT ai.achievement_id parent_id,i.id,i.name FROM achievement_institution ai
                 JOIN institution i ON i.id=ai.institution_id
-                WHERE i.is_public AND ai.achievement_id IN (:ids) ORDER BY i.name,i.id
+                WHERE i.is_public AND ai.achievement_id IN (:ids)
+                  AND char_length(i.name) BETWEEN 1 AND 200 ORDER BY i.name,i.id
                 """,
                         ids,
                         (rs, n) -> named(rs));
@@ -211,7 +222,8 @@ class JdbcPublicPortals implements PublicPortals {
                         """
                 SELECT da.achievement_id parent_id,d.id,d.name FROM domain_assignment da
                 JOIN domain d ON d.id=da.domain_id
-                WHERE d.enabled AND da.achievement_id IN (:ids) ORDER BY da.is_primary DESC,d.name,d.id
+                WHERE d.enabled AND da.achievement_id IN (:ids)
+                  AND char_length(d.name) BETWEEN 1 AND 200 ORDER BY da.is_primary DESC,d.name,d.id
                 """,
                         ids,
                         (rs, n) -> named(rs));
@@ -234,7 +246,7 @@ class JdbcPublicPortals implements PublicPortals {
                     UNION ALL SELECT patent_id,publication_no FROM patent_document
                     UNION ALL SELECT achievement_id,approval_no FROM research_project
                     UNION ALL SELECT achievement_id,award_no FROM award
-                ) codes WHERE achievement_id IN (:ids) AND nullif(identifier,'') IS NOT NULL
+                ) codes WHERE achievement_id IN (:ids) AND char_length(identifier) BETWEEN 1 AND 200
                 ORDER BY identifier
                 """,
                         ids,
@@ -263,7 +275,7 @@ class JdbcPublicPortals implements PublicPortals {
                                     rs.getTimestamp("updated_at").toInstant(),
                                     "reviewed",
                                     "public",
-                                    List.of((String[]) rs.getArray("quality_flags").getArray()));
+                                    labels(rs, "quality_flags"));
                         })
                 .list();
     }

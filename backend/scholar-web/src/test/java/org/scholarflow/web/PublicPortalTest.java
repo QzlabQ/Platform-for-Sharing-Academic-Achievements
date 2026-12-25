@@ -232,6 +232,75 @@ class PublicPortalTest {
     }
 
     @Test
+    void malformedArrayElementsDoNotDiscardValidLabelsOrWorks() throws Exception {
+        UUID p = portal("Chen");
+        UUID work = publish("paper", 2025, p);
+        tx.executeWithoutResult(
+                status -> {
+                    identity();
+                    jdbc.sql(
+                                    "UPDATE contribution SET roles=ARRAY[NULL,'first','',repeat('x',201),'last'] WHERE achievement_id=?")
+                            .param(work)
+                            .update();
+                    jdbc.sql(
+                                    "UPDATE achievement SET quality_flags=ARRAY['reviewed',NULL,'',repeat('x',201)], record_version=record_version+1 WHERE id=?")
+                            .param(work)
+                            .update();
+                });
+        var page = get(p + "/achievements", 200);
+        var roles = page.at("/items/0/authors/0/roles");
+        assertThat(roles.size()).isEqualTo(2);
+        assertThat(roles.get(0).asString()).isEqualTo("first");
+        assertThat(roles.get(1).asString()).isEqualTo("last");
+        assertThat(page.at("/items/0/quality_flags").size()).isOne();
+        assertThat(page.at("/items/0/quality_flags/0").asString()).isEqualTo("reviewed");
+    }
+
+    @Test
+    void omitsOverlongInstitutionsAndIdentifiersWithoutTruncatingOrChangingTotals()
+            throws Exception {
+        UUID p = portal("Li");
+        UUID work = publish("paper", 2025, p);
+        String boundary = "𠮷".repeat(200);
+        for (String name : new String[] {boundary, boundary + "a"}) {
+            UUID org =
+                    jdbc.sql("INSERT INTO institution(name,is_public) VALUES (?,true) RETURNING id")
+                            .param(name)
+                            .query(UUID.class)
+                            .single();
+            jdbc.sql(
+                            "INSERT INTO affiliation(scholar_id,institution_id,evidence_ref) SELECT scholar_id,?,'fixture' FROM scholar_portal WHERE id=?")
+                    .params(org, p)
+                    .update();
+            jdbc.sql(
+                            "INSERT INTO achievement_institution(achievement_id,institution_id) VALUES (?,?)")
+                    .params(work, org)
+                    .update();
+            jdbc.sql(
+                            "INSERT INTO contribution_institution(contribution_id,institution_id) SELECT id,? FROM contribution WHERE achievement_id=?")
+                    .params(org, work)
+                    .update();
+        }
+        jdbc.sql("UPDATE paper SET doi='10.1234/'||repeat('x',193) WHERE achievement_id=?")
+                .param(work)
+                .update();
+        var profile = get(p.toString(), 200);
+        var page = get(p + "/achievements", 200);
+        assertThat(profile.path("visible_count").asLong()).isOne();
+        assertThat(page.path("total").asLong()).isOne();
+        for (var items :
+                new JsonNode[] {
+                    profile.at("/scholar/institutions"),
+                    page.at("/items/0/institutions"),
+                    page.at("/items/0/authors/0/institutions")
+                }) {
+            assertThat(items.size()).isOne();
+            assertThat(items.get(0).path("name").asString()).isEqualTo(boundary);
+        }
+        assertThat(page.at("/items/0/identifiers").size()).isZero();
+    }
+
+    @Test
     void authorLinksRequirePublicVerifiedIdentityAndPreserveRawNames() throws Exception {
         UUID portal = portal("Li");
         UUID work = publish("paper", 2025, portal);
