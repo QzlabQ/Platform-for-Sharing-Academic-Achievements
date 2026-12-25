@@ -10,7 +10,7 @@
 
 | 规范 | 负责的功能 | 已有设计或验证入口 | 业务代码及提交 | 业务测试 |
 | --- | --- | --- | --- | --- |
-| [MOD-01 数据清洗](MOD-01.md) | 来源记录转为可比对的资料 | [原件与行明细](../构件设计/数据库设计/sql/01_schema.sql) · `processing_entry` | 待实现 | 待编写 |
+| [MOD-01 数据清洗](MOD-01.md) | 来源记录转为可比对的资料 | [原件与行明细](../构件设计/数据库设计/sql/01_schema.sql) · `processing_entry` | [PROC-02 / #51](https://github.com/QzlabQ/ScholorFlow/issues/51)：`scholar-processing` 的 `RecordCleaner`、`CleaningService`、`RawRecord`，其余待实现 | `backend/scholar-processing/src/test/java/org/scholarflow/processing/cleaning/` 下的清洗测试；T-02、T-03、T-13 |
 | [MOD-02 去重与消歧](MOD-02.md) | 匹配、署名确认、合并与公开审核 | [合并约束](../构件设计/数据库设计/sql/02_rules.sql) · `validate_merge` | 待实现 | 待编写 |
 | [MOD-03 公开检索](MOD-03.md) | 索引同步、查询、详情与分页 | [成果分页](../构件设计/数据库设计/sql/03_query.sql) · `verify_work_page` | 待实现 | 待编写 |
 | [MOD-04 统计分析](MOD-04.md) | 年度统计、机构排名与合作网络 | [统计视图](../构件设计/数据库设计/sql/02_rules.sql) · `institution_ranking`、`collaboration` | 待实现 | 待编写 |
@@ -22,10 +22,12 @@
 跨模块测试可使用[模拟资料](../开发约定/数据来源、测试数据与账号.md#数据集规模与用途)。[DATA-02 / #29](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/29) 提供[生成脚本](../../scripts/data/generate.py)和[场景测试](../../scripts/data/test_generate.py)。[DATA-03 / #30](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/30) 为同一脚本增加性能集和独立异常样本，提供[校验脚本](../../scripts/data/validate.py)和[校验测试](../../scripts/data/test_validate.py)。[DATA-05 / #32](https://github.com/QzlabQ/ScholorFlow/issues/32) 提供[导入准备脚本](../../scripts/data/import_preparation.py)和[准备测试](../../scripts/data/test_import_preparation.py)，用于筛选获准 DBLP 书目并分别生成模拟项目、专利和奖励文件。样本检查只验证输入和预期，不计入上表的业务测试。
 
 [PROC-01 / #50](https://github.com/QzlabQ/ScholorFlow/issues/50) 已在 `backend/scholar-processing` 的 `org.scholarflow.processing.api` 包提供批次、规范记录、匹配候选与处理结果，以及四类成果示例。公开类型测试位于 `backend/scholar-processing/src/test/java/org/scholarflow/processing/api/`；具体清洗和匹配业务仍按 MOD-01、MOD-02 继续实现。
+[PROC-02 / #51](https://github.com/QzlabQ/ScholorFlow/issues/51) 已在 `backend/scholar-processing` 的 `org.scholarflow.processing.cleaning` 包提供逐行清洗服务，支持题名、日期、标识号、署名和机构的规范化，区分接收、拒绝、重复和暂存结果，并覆盖 T-02、T-03、T-13。
 [DEV-13 / #25](https://github.com/QzlabQ/ScholorFlow/issues/25) 为各模块提供前端接口类型。`frontend/scripts/api-types.ts` 从 [OpenAPI](../构件设计/接口设计/openapi.yaml) 生成 `frontend/src/api/generated/schema.ts`。`frontend/scripts/api-types.test.ts` 检查生成文件过期、可选项、文件传输和组合条件。[工作流测试](../../scripts/test_workflows.py)核对 `.github/workflows/ci.yml` 的前端检查入口。
 
 [DEV-05 / #17](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/17) 提供[本地迁移命令](../../scripts/migrate.py)。迁移文件位于 `backend/db/migration/`，可通过[命令测试](../../scripts/test_migrate.py)和[数据库迁移验证](../测试与验证指南.md#数据库迁移验证)复查账号权限、升级和重复启动。
 
+[STAT-01 / #63](https://github.com/QzlabQ/ScholorFlow/issues/63) 已在 `backend/scholar-statistics` 提供公开统计服务、成果和关系去重、筛选、年度覆盖和一致读取入口；回归测试覆盖 T-12、T-27。机构排名、合作网络与缓存仍由 STAT-02、STAT-03 实现。
 [DEV-12 / #24](https://github.com/QzlabQ/ScholorFlow/issues/24) 的[后端检查](../测试与验证指南.md#后端检查与报告)包含 T-20 事务回滚（`backend/scholar-web/src/test/java/org/scholarflow/web/TransactionIT.java`）、T-22 [并发验证](../构件设计/数据库设计/tests/concurrency.py)和 MOD-03 检索测试（`tests/integration/test_local_search.py`）。[覆盖率测试](../../scripts/test_backend_coverage.py)核对各模块的最低要求与报告缺失时的处理。
 
 [DATA-04 / #31](https://github.com/QzlabQ/ScholorFlow/issues/31) 为 [MOD-02](MOD-02.md) 提供模拟配对样本。复核说明见 `tests/fixtures/annotations/README.md`。[生成脚本](../../scripts/data/annotation_samples.py)准备成果与学者各 200 对，[标注工具](../../scripts/data/annotations.py)保存双人判断及复议依据，按对象分开调参集和留出集。[流程测试](../../scripts/data/test_annotations.py)核对 T-02、T-04、T-28 相关输入及分组隔离。人工复核进度和算法评估结果另行记录。
