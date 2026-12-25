@@ -150,12 +150,20 @@ public final class PublicStatisticsService implements StatisticsService {
             }
             return years;
         }
-        years.addAll(snapshot.annualCoverage().keySet());
-        years.addAll(observedYears);
-        years.removeIf(
+        Set<Integer> available = new LinkedHashSet<>(snapshot.annualCoverage().keySet());
+        available.addAll(observedYears);
+        available.removeIf(
                 year ->
                         (query.yearFrom() != null && year < query.yearFrom())
                                 || (query.yearTo() != null && year > query.yearTo()));
+        if (available.isEmpty()) {
+            return years;
+        }
+        int first = Collections.min(available);
+        int last = Collections.max(available);
+        for (int year = first; year <= last; year++) {
+            years.add(year);
+        }
         return years;
     }
 

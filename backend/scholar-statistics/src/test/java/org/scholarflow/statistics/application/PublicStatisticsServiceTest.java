@@ -327,7 +327,6 @@ class PublicStatisticsServiceTest {
         Map<Integer, AnnualCoverage> coverage = new LinkedHashMap<>();
         coverage.put(2021, AnnualCoverage.KNOWN);
         coverage.put(2022, AnnualCoverage.KNOWN);
-        coverage.put(2023, AnnualCoverage.UNKNOWN);
         coverage.put(2024, AnnualCoverage.KNOWN);
         coverage.put(2025, AnnualCoverage.KNOWN);
         return new StatisticsSnapshot(

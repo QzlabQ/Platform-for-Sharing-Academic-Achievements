@@ -15,9 +15,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.postgresql.ds.PGSimpleDataSource;
 import org.scholarflow.statistics.api.StatisticsQuery;
 import org.scholarflow.statistics.api.StatisticsQuery.AchievementType;
@@ -71,6 +75,7 @@ class JdbcStatisticsRepositoryPostgresTest {
                         new JdbcStatisticsRepository(dataSource, transactionManager),
                         Clock.fixed(NOW, ZoneOffset.UTC));
         sourceId = insertDataSource();
+        seedProjectWorks();
     }
 
     @AfterAll
@@ -127,6 +132,55 @@ class JdbcStatisticsRepositoryPostgresTest {
                         Coverage.UNKNOWN,
                         Coverage.KNOWN,
                         Coverage.KNOWN);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("partialYearRanges")
+    void continuousAnnualSequenceForOpenYearRanges(String description, Integer from, Integer to)
+            throws Exception {
+        StatisticsQuery query =
+                new StatisticsQuery(
+                        Metric.ACHIEVEMENT_COUNT,
+                        List.of(Dimension.YEAR),
+                        DomainMode.PRIMARY,
+                        from,
+                        to,
+                        Set.of(AchievementType.PROJECT),
+                        Set.of(),
+                        Set.of(),
+                        Set.of());
+        String scopeDigest = JdbcStatisticsRepository.scopeDigest(query);
+        for (int year : List.of(2021, 2022, 2024, 2025)) {
+            insertCoverage(scopeDigest, year);
+        }
+
+        StatisticsResult result = service.statistics(query);
+
+        assertThat(result.sampleCount()).as(description).isEqualTo(4);
+        assertThat(result.groups())
+                .as(description)
+                .extracting(group -> group.values().getFirst().key())
+                .containsExactly("2021", "2022", "2023", "2024", "2025");
+        assertThat(result.groups())
+                .as(description)
+                .extracting(Group::count)
+                .containsExactly(1L, 0L, null, 2L, 1L);
+        assertThat(result.groups())
+                .as(description)
+                .extracting(Group::coverage)
+                .containsExactly(
+                        Coverage.KNOWN,
+                        Coverage.KNOWN,
+                        Coverage.UNKNOWN,
+                        Coverage.KNOWN,
+                        Coverage.KNOWN);
+    }
+
+    private static Stream<Arguments> partialYearRanges() {
+        return Stream.of(
+                Arguments.of("no year bounds", null, null),
+                Arguments.of("only year_from", 2021, null),
+                Arguments.of("only year_to", null, 2025));
     }
 
     @Test
@@ -263,6 +317,14 @@ class JdbcStatisticsRepositoryPostgresTest {
                 statement.setObject(1, workId);
                 statement.executeUpdate();
             }
+        } else if (type.equals("project")) {
+            try (PreparedStatement statement =
+                    connection.prepareStatement(
+                            "INSERT INTO research_project(achievement_id,funder) VALUES (?, ?)")) {
+                statement.setObject(1, workId);
+                statement.setString(2, "测试资助方");
+                statement.executeUpdate();
+            }
         }
         try (PreparedStatement statement =
                 connection.prepareStatement(
@@ -272,6 +334,17 @@ class JdbcStatisticsRepositoryPostgresTest {
             statement.executeUpdate();
         }
         return workId;
+    }
+
+    private static void seedProjectWorks() throws Exception {
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            configureAudit(connection);
+            for (int year : List.of(2021, 2024, 2024, 2025)) {
+                insertPublicWork(connection, "project", year, "年度项目 " + year);
+            }
+            connection.commit();
+        }
     }
 
     private static void insertCoverage(String scopeDigest, int year) throws SQLException {
