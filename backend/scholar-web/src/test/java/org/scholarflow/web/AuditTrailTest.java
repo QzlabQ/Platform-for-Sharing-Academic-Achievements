@@ -1,7 +1,10 @@
 package org.scholarflow.web;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import jakarta.servlet.Filter;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.Set;
@@ -15,10 +18,14 @@ import org.scholarflow.common.testing.RoleDatabase;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AuditTrailTest {
@@ -224,6 +231,70 @@ class AuditTrailTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageNotContaining("private-proof");
         assertThat(output.getAll()).doesNotContain("private-proof", "sample@example.invalid");
+    }
+
+    @Test
+    void rejectsSeparatedContactNumbersInAuditCodes() {
+        var request = context(new Operator.Human(human)).request();
+        for (String reason :
+                Set.of("138-0000-0000", "138.0000.0000", "call_138_0000_0000", "13800000000")) {
+            assertThatThrownBy(() -> new Context(request, reason, null, null, null))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("audit code");
+        }
+    }
+
+    @RestController
+    @Profile("mock-api-only")
+    record TriggerFixture(Runnable write) {
+        @PostMapping("/api/v1/test-achievement")
+        void insert() {
+            write.run();
+        }
+    }
+
+    // T-20：让 publish_change 的操作人外键失败，检查真实 JDBC 异常的 HTTP 映射及回滚。
+    @Test
+    void triggerFailureReturnsAuditProblemAndRollsBackAchievement() throws Exception {
+        UUID work = UUID.randomUUID();
+        var actor = context(new Operator.Human(UUID.randomUUID()));
+        var fixture =
+                new TriggerFixture(
+                        () ->
+                                tx.executeWithoutResult(
+                                        status -> {
+                                            trail.prepareAchievement(actor);
+                                            jdbc.sql(
+                                                            """
+                    INSERT INTO achievement(id,type,title,title_normalized,primary_source_id)
+                    VALUES (?,'paper','example','example',?)
+                    """)
+                                                    .params(work, source)
+                                                    .update();
+                                        }));
+        var mvc =
+                MockMvcBuilders.standaloneSetup(fixture)
+                        .setControllerAdvice(app.getBean("apiAdvice"))
+                        .addFilters(app.getBean("apiFilter", Filter.class))
+                        .build();
+        mvc.perform(
+                        post("https://localhost:443/api/v1/test-achievement")
+                                .secure(true)
+                                .header("Origin", "https://localhost")
+                                .header("X-CSRF-Token", UUID.randomUUID().toString())
+                                .header("Idempotency-Key", UUID.randomUUID().toString())
+                                .header("X-Request-Id", actor.request().requestId().toString())
+                                .contentType("application/json")
+                                .content("{}"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.request_id").value(actor.request().requestId().toString()))
+                .andExpect(jsonPath("$.code").value("AUDIT_WRITE_FAILED"));
+        assertThat(
+                        jdbc.sql("SELECT count(*) FROM achievement WHERE id=?")
+                                .param(work)
+                                .query(Integer.class)
+                                .single())
+                .isZero();
     }
 
     @Test

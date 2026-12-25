@@ -57,7 +57,7 @@ public interface AuditTrail {
     private static void requireCode(String code) {
         if (code == null
                 || !code.matches("[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,199}")
-                || code.matches(".*[0-9]{7,}.*")) {
+                || code.replaceAll("[_.-]", "").matches(".*[0-9]{7,}.*")) {
             throw new IllegalArgumentException("audit code");
         }
     }
