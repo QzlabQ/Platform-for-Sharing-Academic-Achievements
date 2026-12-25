@@ -8,7 +8,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -89,7 +91,16 @@ final class LocalObjectStorage implements ObjectStorage {
 
     @Override
     public boolean exists(ObjectReference reference) throws IOException {
-        return Files.isRegularFile(path(reference), NOFOLLOW_LINKS);
+        Path target = path(reference);
+        try {
+            if (!Files.readAttributes(target, BasicFileAttributes.class, NOFOLLOW_LINKS)
+                    .isRegularFile()) {
+                throw new AccessDeniedException("Invalid stored object");
+            }
+            return true;
+        } catch (NoSuchFileException missing) {
+            return false;
+        }
     }
 
     @Override

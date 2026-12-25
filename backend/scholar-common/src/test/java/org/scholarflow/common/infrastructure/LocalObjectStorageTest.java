@@ -10,9 +10,13 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.scholarflow.common.api.ObjectReference;
 import org.scholarflow.common.api.ObjectReference.Area;
@@ -34,6 +38,29 @@ class LocalObjectStorageTest {
         source.delete(original);
         assertThat(source.exists(original)).isFalse();
         try (var in = proof.open(evidence)) {
+            assertThat(in.readAllBytes()).containsExactly(42);
+        }
+    }
+
+    @Test
+    @EnabledOnOs({OS.MAC, OS.LINUX})
+    void inaccessibleDirectoryDoesNotMakeAnExistingObjectDisappear() throws IOException {
+        var storage = new LocalObjectStorage(root, Area.SOURCE);
+        var ref = storage.put("entry", new ByteArrayInputStream(new byte[] {42}), "text/csv");
+        Path directory = root.resolve("source");
+        var permissions = Files.getPosixFilePermissions(directory);
+        try {
+            Files.setPosixFilePermissions(directory, Set.of());
+            Assumptions.assumeFalse(
+                    Files.isExecutable(directory),
+                    "Privileged user bypasses directory permissions");
+            assertThatThrownBy(() -> storage.exists(ref)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> storage.delete(ref)).isInstanceOf(AccessDeniedException.class);
+        } finally {
+            Files.setPosixFilePermissions(directory, permissions);
+        }
+        assertThat(storage.exists(ref)).isTrue();
+        try (var in = storage.open(ref)) {
             assertThat(in.readAllBytes()).containsExactly(42);
         }
     }
