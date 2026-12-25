@@ -36,6 +36,77 @@
 
   <build>
     <plugins>
+      <!-- Spring Boot 父工程为 Failsafe 绑定 integration-test 和 verify。 -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>0.8.16</version>
+        <executions>
+          <execution>
+            <id>record-tests</id>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+            <configuration>
+              <append>true</append>
+              <includes>
+                <include>org.scholarflow.*</include>
+              </includes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>module-report</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>report</goal>
+            </goals>
+          </execution>
+        </executions>
+        <configuration>
+          <!-- 完整构建后在父工程执行 merge，计入 web 和 worker 对业务模块的调用。 -->
+          <fileSets>
+            <fileSet>
+              <directory>${project.basedir}</directory>
+              <includes>
+                <include>scholar-*/target/jacoco.exec</include>
+              </includes>
+            </fileSet>
+          </fileSets>
+        </configuration>
+      </plugin>
+      <!-- 只由发布或本地迁移命令调用，两个应用都不持有迁移凭据。 -->
+      <plugin>
+        <groupId>org.flywaydb</groupId>
+        <artifactId>flyway-maven-plugin</artifactId>
+        <version>${flyway.version}</version>
+        <inherited>false</inherited>
+        <configuration>
+          <locations>
+            <location>filesystem:${project.basedir}/db/migration</location>
+          </locations>
+          <defaultSchema>public</defaultSchema>
+          <cleanDisabled>true</cleanDisabled>
+          <baselineOnMigrate>false</baselineOnMigrate>
+          <validateMigrationNaming>true</validateMigrationNaming>
+          <failOnMissingLocations>true</failOnMissingLocations>
+        </configuration>
+        <dependencies>
+          <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+            <version>${flyway.version}</version>
+          </dependency>
+          <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>${postgresql.version}</version>
+          </dependency>
+        </dependencies>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-enforcer-plugin</artifactId>
