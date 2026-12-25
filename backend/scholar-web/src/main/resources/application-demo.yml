@@ -1,4 +1,8 @@
 spring:
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 52MB
   datasource:
     url: jdbc:postgresql://${SF_DB_HOST}:${SF_DB_PORT}/${SF_DB_NAME}?sslmode=verify-full
     hikari:
@@ -11,6 +15,15 @@ scholarflow:
   storage:
     type: obs
   search:
-    url: ${SF_SEARCH_URL}
+    url: ${SF_SEARCH_URL:}
     username: ${SF_SEARCH_USERNAME:}
     password: ${SF_SEARCH_PASSWORD:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
