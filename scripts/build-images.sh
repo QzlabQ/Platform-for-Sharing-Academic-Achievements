@@ -2,6 +2,7 @@
 # 在已通过检查的提交上运行。只把静态产物、配置和各自的 JAR 送给 Docker。
 set -eu
 cd "$(dirname "$0")/.."
+ROOT=$(pwd)
 revision=$(git rev-parse HEAD)
 if ! git diff --quiet HEAD -- backend frontend deploy scripts/build-images.sh; then
     echo "Commit build inputs first." >&2
@@ -42,4 +43,15 @@ for role in web worker; do
     cp backend/scholar-"$role"/target/scholar-"$role"-*.jar "$role/app.jar"
     build "$role" deploy/Dockerfile "$role"
 done
+docker pull flyway/flyway:12.11.0-alpine
+docker tag flyway/flyway:12.11.0-alpine "scholarflow/migration:$revision"
+docker pull postgres:16.16-alpine
+docker tag postgres:16.16-alpine "scholarflow/postgres:$revision"
+artifact_dir=${SF_BUILD_ARTIFACT_DIR:-"$ROOT/.local/build/$revision"}
+mkdir -p "$artifact_dir"
+docker save -o "$artifact_dir/images.tar" \
+    "scholarflow/frontend:$revision" "scholarflow/web:$revision" \
+    "scholarflow/worker:$revision" "scholarflow/migration:$revision" \
+    "scholarflow/postgres:$revision"
+printf 'Release image archive: %s\n' "$artifact_dir/images.tar"
 printf 'SF_IMAGE_TAG=%s\n' "$revision"
