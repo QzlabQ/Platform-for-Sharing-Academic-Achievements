@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from annotation_samples import KINDS, ROOT, build, check, fixtures
-from annotations import REVIEW, compare, finalize, prepare
+from annotations import REVIEW, UNTAGGED, compare, finalize, prepare, provisional
 
 
 def read(path):
@@ -122,6 +122,98 @@ class ReviewTests(unittest.TestCase):
 
     def finish(self):
         finalize(self.directory, self.pairs, self.splits)
+
+    def mixed_inputs(self):
+        rows = read(self.a)[1:]
+        tagged = self.directory / "mixed.csv"
+        untagged = self.directory / "untagged.csv"
+        write(tagged, [list(REVIEW), [*rows[0][:5], "same", "甲依据"],
+                       [*rows[0][:4], "B", "different", "乙依据"],
+                       [*rows[1][:4], "B", "different", "仅有乙"],
+                       [*rows[2][:5], "same", "同意甲"],
+                       [*rows[2][:4], "B", "same", "同意乙"]])
+        write(untagged, [list(UNTAGGED), [*rows[3][:4], "unsure", "缺少证据"],
+                         *[[*row[:4], "same", "人工依据"] for row in rows[4:]]])
+        return [tagged, untagged]
+
+    def test_provisional_restores_only_explicit_slots_and_keeps_originals(self):
+        inputs = self.mixed_inputs()
+        originals = {path: path.read_bytes() for path in [*inputs, self.a, self.b]}
+        provisional(self.directory, self.pairs, self.splits, inputs)
+        folder = self.directory / "provisional"
+        manifest = json.loads((folder / "manifest.json").read_bytes())
+        self.assertTrue(manifest["provisional"])
+        self.assertEqual(manifest["reviews_by_source"],
+                         {"human-A": 2, "human-B": 3, "human-unassigned": 397})
+        self.assertEqual(manifest["status_counts"],
+                         {"双表一致": 1, "判断不一致": 1, "存疑": 1, "单份判断": 397})
+        for path in inputs:
+            self.assertEqual(manifest["input_sha256"][path.name], sha256(originals[path]).hexdigest())
+        a, b = [read(folder / path.name) for path in (self.a, self.b)]
+        self.assertEqual(a[1][-2:], ["same", "甲依据"])
+        self.assertEqual(a[2][-2:], ["", ""])
+        self.assertEqual(len(read(folder / "unassigned.csv")), 398)
+        for row in read(folder / "summary.csv")[1:]:
+            left, right = a[int(row[5])-1], b[int(row[6])-1]
+            self.assertEqual(left[:4], row[:4])
+            self.assertEqual(right[:4], row[:4])
+            self.assertEqual(row[7:11], left[-2:] + right[-2:])
+            if row[11]:
+                self.assertEqual(row[7:11], [""] * 4)
+        self.assertEqual({p: p.read_bytes() for p in originals}, originals)
+        with self.assertRaisesRegex(ValueError, "判断或依据"):
+            compare(folder, self.pairs, ["one", "two"])
+        with self.assertRaisesRegex(ValueError, "已存在"):
+            provisional(self.directory, self.pairs, self.splits, inputs)
+
+    def test_provisional_preserves_evidence_and_excludes_disagreements(self):
+        inputs = self.mixed_inputs()
+        provisional(self.directory, self.pairs, self.splits, inputs)
+        folder = self.directory / "provisional"
+        manifest = json.loads((folder / "manifest.json").read_bytes())
+        data = {path: read(path) for path in inputs}
+        tagged = {r[0] for r in data[inputs[0]][1:]}
+        pending = {read(self.a)[i][0] for i in (1, 4)}
+        seen = set()
+        for part in ("pending", "tuning", "holdout"):
+            content = (folder / f"{part}.jsonl").read_bytes()
+            self.assertEqual(sha256(content).hexdigest(), manifest["sha256"][f"{part}.jsonl"])
+            for row in map(json.loads, content.splitlines()):
+                key = row["pair_id"]
+                self.assertNotIn(key, seen)
+                seen.add(key)
+                self.assertEqual(row["split"], self.splits[key])
+                self.assertEqual(key in pending, part == "pending")
+                if part == "pending":
+                    self.assertIsNone(row["decision"])
+                else:
+                    self.assertEqual(part, row["split"])
+                    self.assertIn(row["decision"], {"same", "different"})
+                for entry in row["reviews"].values():
+                    source = self.directory / entry["file"]
+                    self.assertEqual(entry["file"], inputs[0 if key in tagged else 1].name)
+                    self.assertEqual(data[source][entry["line"] - 1][-2:],
+                                     [entry["decision"], entry["reason"]])
+        self.assertEqual(seen, set(self.splits))
+        self.assertFalse(self.final.exists())
+
+    def test_provisional_refuses_missing_duplicate_or_misidentified_rows(self):
+        inputs = self.mixed_inputs()
+        for file in inputs:
+            rows = read(file)
+            for bad in (rows[:-2], rows + [rows[1]],
+                        [rows[0], [*rows[1][:2], "改动", *rows[1][3:]], *rows[2:]],
+                        [rows[0], [*rows[1][:-1], "=1"], *rows[2:]]):
+                write(file, bad)
+                with self.assertRaises(ValueError):
+                    provisional(self.directory, self.pairs, self.splits, inputs)
+                self.assertFalse((self.directory / "provisional").exists())
+            write(file, rows)
+        rows = read(inputs[0])
+        rows[1][4] = "X"
+        write(inputs[0], rows)
+        with self.assertRaisesRegex(ValueError, "表号无效"):
+            provisional(self.directory, self.pairs, self.splits, inputs)
 
     def test_blind_sheets_and_no_overwrite(self):
         a, b = read(self.a), read(self.b)

@@ -47,6 +47,27 @@ python scripts/data/annotations.py finalize
 
 命令仅向新目录写入。另开一轮时，三个命令均加上相同的 `--directory .local/annotations-round2`。比对后若需订正原判，在新一轮放入订正后的两份表并重新比对，保留旧记录。本地标注目录由 Git 忽略，请按项目要求单独保管。
 
+## 整理混排的人工标注
+
+收到的表格如果混有 A、B 两份判断，或表号列已丢失，可以先按样本编号整理。保留原文件，指定所有已填写的 CSV。每行需有编号、类型、左右资料、判断和依据。表号可填 A、B 或留空，也可以整列省略。两份原表的样本内容完全相同，文件名和排序无法证明复核人身份。
+
+```powershell
+python scripts/data/annotations.py provisional --inputs .local/annotations/1.csv .local/annotations/2.csv
+```
+
+脚本校验样本编号和两端资料。每对至少需要一份意见，同一对中同一表号只允许出现一次。结果保存在本轮目录下的 `provisional/`。再次整理时用 `--directory` 指定新一轮目录。
+
+| 文件 | 内容 |
+| --- | --- |
+| `summary.csv` | 每对一行，列出 A、B 空白原表中的行号、双方及未分表的原判和依据。表头为第 1 行。 |
+| `review-A.csv`、`review-B.csv` | 按初始顺序恢复原表，只填写表号明确的记录。分发给复核人时每人只收自己的表。 |
+| `unassigned.csv` | 仅在有未分表记录时生成，保留判断和依据，表号留空。核实后可在副本中填入表号，替换原来缺少表号的输入再整理。 |
+| `tuning.jsonl`、`holdout.jsonl` | 沿用预定分组，收录已有明确判断且没有分歧的样本，包括只有一份判断的样本。 |
+| `pending.jsonl` | 收录存疑或有分歧的样本，保留全部判断，结论为空。 |
+| `manifest.json` | 输入和输出摘要、判断来源及各组数量。 |
+
+JSON Lines 中的每条意见都保留原文件名和行号。暂定数据仅用于开发。两份表均由复核人独立完成后，按前述流程运行 `compare` 和 `finalize`，将 `--directory` 指向两份完整表所在的目录。
+
 ## 复现与检查
 
 维护样本时运行 `python scripts/data/annotation_samples.py` 重新生成固定输入和清单。变更样本前更新版本并另开标注轮次。检查命令为 `python -m unittest discover -s scripts/data -p test_annotations.py -v`，测试中的临时判断随测试目录清理。
