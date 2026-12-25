@@ -78,3 +78,80 @@ jobs:
         run: |
           npm ci --engine-strict
           npm run check
+
+  backend-checks:
+    name: backend-checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 2
+
+      - name: Select backend and contract changes
+        id: scope
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- backend/ scripts/ tests/ deploy/local/ .github/workflows/ \
+            docs/构件设计/数据库设计/ docs/构件设计/接口设计/ docs/构件设计/数据处理与查询/; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up JDK
+        if: steps.scope.outputs.skip != 'true'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+
+      - name: Set up Python
+        if: steps.scope.outputs.skip != 'true'
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.11.9"
+
+      - name: Prepare PostgreSQL 16 tools and check test scripts
+        if: steps.scope.outputs.skip != 'true'
+        working-directory: scripts
+        run: |
+          if [[ ! -x /usr/lib/postgresql/16/bin/initdb ]]; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16 postgresql-client-16
+          fi
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+          python -m pip install psycopg2-binary==2.9.11
+          python -m unittest -v test_migrate test_backend_coverage
+
+      - name: Check formatting, compile and run JUnit and integration tests
+        if: steps.scope.outputs.skip != 'true'
+        working-directory: backend
+        run: |
+          ./mvnw -B -ntp -fae clean verify
+          ./mvnw -B -ntp -N jacoco:merge
+          ./mvnw -B -ntp -Djacoco.dataFile="$PWD/target/jacoco.exec" jacoco:report
+
+      - name: Check module coverage
+        if: steps.scope.outputs.skip != 'true'
+        run: python scripts/check_backend_coverage.py >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check migrations, transactions and concurrent decisions
+        if: steps.scope.outputs.skip != 'true'
+        run: python scripts/check_migrations.py
+
+      - name: Check search on a disposable Elasticsearch node
+        if: steps.scope.outputs.skip != 'true'
+        run: python tests/integration/test_local_search.py -v
+
+      - name: Save module coverage reports
+        if: always() && steps.scope.outputs.skip != 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: backend-coverage
+          path: |
+            backend/target/coverage.md
+            backend/scholar-*/target/site/jacoco/
+          if-no-files-found: error
+          retention-days: 14
