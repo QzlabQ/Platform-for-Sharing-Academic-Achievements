@@ -14,7 +14,7 @@
 | [MOD-02 去重与消歧](MOD-02.md) | 匹配、署名确认、合并与公开审核 | [合并约束](../构件设计/数据库设计/sql/02_rules.sql) · `validate_merge` | 待实现 | 待编写 |
 | [MOD-03 公开检索](MOD-03.md) | 索引同步、查询、详情与分页 | [成果分页](../构件设计/数据库设计/sql/03_query.sql) · `verify_work_page` | 待实现 | 待编写 |
 | [MOD-04 统计分析](MOD-04.md) | 年度统计、机构排名与合作网络 | [统计视图](../构件设计/数据库设计/sql/02_rules.sql) · `institution_ranking`、`collaboration` | 待实现 | 待编写 |
-| [MOD-05 采集与更新](MOD-05.md) | 来源、导入、调度与恢复 | [任务控制](../构件设计/数据库设计/sql/04_contract.sql) · `control_task`、`task_progress` | 待实现 | 待编写 |
+| [MOD-05 采集与更新](MOD-05.md) | 来源、导入、调度与恢复 | [任务控制](../构件设计/数据库设计/sql/04_contract.sql) · `control_task`、`task_progress` | [COL-08 / #47](https://github.com/QzlabQ/ScholorFlow/issues/47) 文件解析 · `SourceFileReader` | `SourceFileReaderTest` |
 | [MOD-06 门户与认领](MOD-06.md) | 申请、授权与本人展示 | [审核事务](../构件设计/数据库设计/sql/02_rules.sql) · `decide_claim` | 待实现 | 待编写 |
 | [MOD-07 纠错与通知](MOD-07.md) | 纠错、申诉、通知与办理记录 | [修订与投递](../构件设计/数据库设计/sql/04_contract.sql) · `revision_guard`、`check_delivery` | 待实现 | 待编写 |
 | [会话与权限](会话与权限.md) | 注册、会话、账号管理与对象权限 | [账号规则](../构件设计/数据库设计/sql/05_accounts.sql) · [有效会话](../构件设计/数据库设计/sql/04_contract.sql) · `valid_session` | 待实现 | 待编写 |
@@ -25,6 +25,8 @@
 [DEV-13 / #25](https://github.com/QzlabQ/ScholorFlow/issues/25) 为各模块提供前端接口类型。`frontend/scripts/api-types.ts` 从 [OpenAPI](../构件设计/接口设计/openapi.yaml) 生成 `frontend/src/api/generated/schema.ts`。`frontend/scripts/api-types.test.ts` 检查生成文件过期、可选项、文件传输和组合条件。[工作流测试](../../scripts/test_workflows.py)核对 `.github/workflows/ci.yml` 的前端检查入口。
 
 [DEV-05 / #17](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/17) 提供[本地迁移命令](../../scripts/migrate.py)。迁移文件位于 `backend/db/migration/`，可通过[命令测试](../../scripts/test_migrate.py)和[数据库迁移验证](../测试与验证指南.md#数据库迁移验证)复查账号权限、升级和重复启动。
+
+COL-08 的实现和测试分别位于 `backend/scholar-collection/src/main/java/org/scholarflow/collection/infrastructure/` 和 `backend/scholar-collection/src/test/java/org/scholarflow/collection/infrastructure/`。测试使用 D02、D05、D06、D07 模拟文件，核对 T-03 的单行拒绝和 T-01、T-26 的输入保留。原件复用、修订审核和批次提交由后续任务验证。
 
 ## 共同约定
 
