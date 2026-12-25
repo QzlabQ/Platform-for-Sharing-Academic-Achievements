@@ -23,7 +23,7 @@ public record NormalizedRecord(
         Objects.requireNonNull(recordId, "recordId");
         Objects.requireNonNull(type, "type");
         Text.require(title, "title", 500);
-        Text.require(titleNormalized, "titleNormalized", 500);
+        Text.requireNonBlank(titleNormalized, "titleNormalized");
         if (year != null && (year < 1800 || year > 9999)) {
             throw new IllegalArgumentException("year must be between 1800 and 9999");
         }

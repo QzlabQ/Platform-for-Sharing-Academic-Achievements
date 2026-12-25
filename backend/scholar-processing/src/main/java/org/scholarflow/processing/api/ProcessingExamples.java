@@ -88,8 +88,8 @@ public final class ProcessingExamples {
                 uuid(601),
                 uuid(602),
                 scores,
-                Optional.of(new BigDecimal("0.71375")),
-                MatchCandidate.EvidenceLevel.REVIEW,
+                Optional.of(new BigDecimal("0.61375")),
+                MatchCandidate.EvidenceLevel.INDEPENDENT,
                 "examples/candidates/achievement-1",
                 "match-v1",
                 MatchCandidate.Decision.PENDING);

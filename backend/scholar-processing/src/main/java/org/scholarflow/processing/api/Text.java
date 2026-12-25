@@ -13,4 +13,11 @@ final class Text {
                     field + " must contain 1 to " + maximumCodePoints + " code points");
         }
     }
+
+    static void requireNonBlank(String value, String field) {
+        Objects.requireNonNull(value, field);
+        if (value.isBlank()) {
+            throw new IllegalArgumentException(field + " must not be blank");
+        }
+    }
 }

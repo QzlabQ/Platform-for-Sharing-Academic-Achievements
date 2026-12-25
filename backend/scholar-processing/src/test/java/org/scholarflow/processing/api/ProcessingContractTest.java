@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -95,6 +96,18 @@ class ProcessingContractTest {
                         "clean-v1");
         assertThat(rejected.normalizedRecord()).isNull();
         assertThat(rejected.errors()).hasSize(1);
+
+        ProcessingResult held =
+                new ProcessingResult(
+                        location,
+                        ProcessingResult.Status.HELD,
+                        null,
+                        List.of(new ProcessingResult.Issue("UNKNOWN_TYPE", "成果类型未知")),
+                        List.of(),
+                        paper.result().rawRecordRef(),
+                        "clean-v1");
+        assertThat(held.normalizedRecord()).isNull();
+        assertThat(held.warnings()).hasSize(1);
     }
 
     @Test
@@ -105,7 +118,8 @@ class ProcessingContractTest {
         assertThat(work.featureScores()).hasSize(5);
         assertThat(scholar.featureScores()).hasSize(5);
         assertThat(work.decision()).isEqualTo(MatchCandidate.Decision.PENDING);
-        assertThat(work.evidenceLevel()).isEqualTo(MatchCandidate.EvidenceLevel.REVIEW);
+        assertThat(work.score().orElseThrow()).isEqualByComparingTo("0.61375");
+        assertThat(work.evidenceLevel()).isEqualTo(MatchCandidate.EvidenceLevel.INDEPENDENT);
 
         EnumMap<MatchCandidate.Feature, BigDecimal> incomplete =
                 new EnumMap<>(MatchCandidate.Feature.class);
@@ -193,5 +207,47 @@ class ProcessingContractTest {
                                         Instant.EPOCH,
                                         "虚构许可",
                                         Optional.empty()));
+    }
+
+    @Test
+    void normalizedTitleMayExpandBeyondDisplayTitleLimit() {
+        ProcessingExamples.Example paper = ProcessingExamples.paper();
+        NormalizedRecord original = paper.normalizedRecord();
+        String displayTitle = "\uFB03".repeat(300);
+        String normalizedTitle = Normalizer.normalize(displayTitle, Normalizer.Form.NFKC);
+        assertThat(displayTitle.codePointCount(0, displayTitle.length())).isEqualTo(300);
+        assertThat(normalizedTitle.codePointCount(0, normalizedTitle.length())).isEqualTo(900);
+
+        NormalizedRecord expanded =
+                new NormalizedRecord(
+                        original.recordId(),
+                        original.type(),
+                        displayTitle,
+                        normalizedTitle,
+                        original.year(),
+                        original.identifiers(),
+                        original.authors(),
+                        original.institutions(),
+                        original.domains(),
+                        original.source(),
+                        original.recordVersion());
+
+        assertThat(expanded.title()).isEqualTo(displayTitle);
+        assertThat(expanded.titleNormalized()).hasSize(900);
+        assertThatIllegalArgumentException()
+                .isThrownBy(
+                        () ->
+                                new NormalizedRecord(
+                                        original.recordId(),
+                                        original.type(),
+                                        displayTitle,
+                                        " ",
+                                        original.year(),
+                                        original.identifiers(),
+                                        original.authors(),
+                                        original.institutions(),
+                                        original.domains(),
+                                        original.source(),
+                                        original.recordVersion()));
     }
 }

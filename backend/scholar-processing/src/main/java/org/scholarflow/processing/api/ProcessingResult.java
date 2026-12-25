@@ -23,9 +23,11 @@ public record ProcessingResult(
             if (errors.isEmpty()) {
                 throw new IllegalArgumentException("rejected results require at least one error");
             }
-        } else if (normalizedRecord == null || !errors.isEmpty()) {
+        } else if (!errors.isEmpty()) {
+            throw new IllegalArgumentException("non-rejected results cannot contain errors");
+        } else if (status != Status.HELD && normalizedRecord == null) {
             throw new IllegalArgumentException(
-                    "non-rejected results require a normalizedRecord and no errors");
+                    "accepted and duplicate results require a normalizedRecord");
         }
         Objects.requireNonNull(rawRecordRef, "rawRecordRef");
         if (rawRecordRef.area() != ObjectReference.Area.SOURCE) {
