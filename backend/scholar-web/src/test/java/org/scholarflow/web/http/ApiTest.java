@@ -78,7 +78,8 @@ class ApiTest {
             throw switch (kind) {
                 case "auth" -> new ApiFailure(UNAUTHENTICATED, "需要登录");
                 case "limit" -> ApiFailure.rateLimited(7);
-                case "conflict" -> new ApiFailure(CONFLICT, "资料已变更");
+                case "conflict" ->
+                        new org.scholarflow.web.application.WriteReceipts.Conflict("资料已变更");
                 default -> new IllegalStateException("private details");
             };
         }

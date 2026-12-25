@@ -5,6 +5,7 @@ import static org.scholarflow.common.api.ApplicationError.Code.*;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import org.scholarflow.common.api.RequestContext;
+import org.scholarflow.web.application.WriteReceipts;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.MethodParameter;
@@ -92,6 +93,8 @@ final class ApiAdvice implements ResponseBodyAdvice<Object> {
                     case DataAccessResourceFailureException ignored -> databaseUnavailable();
                     case CannotCreateTransactionException ignored -> databaseUnavailable();
                     case QueryTimeoutException ignored -> databaseUnavailable();
+                    case WriteReceipts.Conflict conflict ->
+                            new ApiFailure(CONFLICT, conflict.getMessage());
                     case RestClientException ignored ->
                             new ApiFailure(
                                     SERVICE_UNAVAILABLE,
