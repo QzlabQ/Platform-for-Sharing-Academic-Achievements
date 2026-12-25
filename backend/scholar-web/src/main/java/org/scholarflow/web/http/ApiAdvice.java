@@ -4,11 +4,14 @@ import static org.scholarflow.common.api.ApplicationError.Code.*;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
+import org.scholarflow.common.api.AuditWriteException;
 import org.scholarflow.common.api.RequestContext;
+import org.scholarflow.web.infrastructure.AuditFailures;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.MethodParameter;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -84,6 +87,10 @@ final class ApiAdvice implements ResponseBodyAdvice<Object> {
         var failure =
                 switch (error) {
                     case ApiFailure expected -> expected;
+                    case AuditWriteException ignored -> auditWriteFailed();
+                    case DataIntegrityViolationException failureOfWrite
+                            when AuditFailures.isAuditWrite(failureOfWrite) ->
+                            auditWriteFailed();
                     case MaxUploadSizeExceededException ignored ->
                             new ApiFailure(PAYLOAD_TOO_LARGE, "上传内容过大");
                     case HttpMediaTypeNotSupportedException ignored ->
@@ -120,6 +127,10 @@ final class ApiAdvice implements ResponseBodyAdvice<Object> {
                     }
                 };
         return failure.response(context);
+    }
+
+    private static ApiFailure auditWriteFailed() {
+        return new ApiFailure(AUDIT_WRITE_FAILED, "操作记录保存失败，本次变更已取消。");
     }
 
     private static ApiFailure databaseUnavailable() {

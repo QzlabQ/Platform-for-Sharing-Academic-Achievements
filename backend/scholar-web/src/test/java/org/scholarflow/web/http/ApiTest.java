@@ -76,6 +76,7 @@ class ApiTest {
         @GetMapping("/errors/{kind}")
         void errors(@PathVariable String kind) {
             throw switch (kind) {
+                case "audit" -> new org.scholarflow.common.api.AuditWriteException();
                 case "auth" -> new ApiFailure(UNAUTHENTICATED, "需要登录");
                 case "limit" -> ApiFailure.rateLimited(7);
                 case "conflict" ->
@@ -170,6 +171,9 @@ class ApiTest {
 
     @Test
     void mapsApplicationAndUnexpectedFailures() throws Exception {
+        mvc.perform(get("/api/v1/errors/audit"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("AUDIT_WRITE_FAILED"));
         mvc.perform(get("/api/v1/errors/auth"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string("WWW-Authenticate", "Session realm=\"ScholarFlow\""));
