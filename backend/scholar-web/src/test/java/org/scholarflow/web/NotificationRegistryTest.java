@@ -77,6 +77,45 @@ class NotificationRegistryTest {
         return tx.execute(status -> registry.register(audit, user, message, Set.of(channels)));
     }
 
+    // T-10：采集任务重试耗尽，重复登记只通知同一管理员一次。
+    @Test
+    void stoppedCollectionTaskNotifiesAdministratorOnce() {
+        UUID admin =
+                jdbc.sql(
+                                """
+                INSERT INTO user_account(login_name, credential_ref, roles)
+                VALUES (?, ?, '{admin}') RETURNING id
+                """)
+                        .params(UUID.randomUUID().toString(), UUID.randomUUID().toString())
+                        .query(UUID.class)
+                        .single();
+        UUID task = UUID.randomUUID();
+        UUID stop =
+                jdbc.sql(
+                                """
+                INSERT INTO audit_log(request_id, object_type, object_id, system_actor, action, reason)
+                VALUES (?, 'task', ?, 'worker', 'stop', 'retries_exhausted') RETURNING id
+                """)
+                        .params(UUID.randomUUID(), task)
+                        .query(UUID.class)
+                        .single();
+        var stopped = new Message(task, STOPPED);
+        UUID event = tx.execute(s -> registry.register(stop, admin, stopped, Set.of("email")));
+        UUID replay = tx.execute(s -> registry.register(stop, admin, stopped, Set.of("email")));
+        assertThat(replay).isEqualTo(event);
+        assertThat(
+                        jdbc.sql(
+                                        """
+                SELECT e.status FROM notification_event e JOIN delivery_attempt d ON d.event_id=e.id
+                WHERE e.id=? AND e.recipient_id=? AND e.target_id=? AND d.channel='email'
+                  AND d.attempt_no=1 AND d.state='pending'
+                """)
+                                .params(event, admin, task)
+                                .query(String.class)
+                                .list())
+                .containsExactly("stopped");
+    }
+
     @Test
     void reusesDecisionEventAndPreservesDeliveredChannels() throws Exception {
         UUID id =

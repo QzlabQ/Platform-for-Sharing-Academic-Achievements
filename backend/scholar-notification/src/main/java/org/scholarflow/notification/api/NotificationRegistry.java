@@ -14,7 +14,8 @@ public interface NotificationRegistry {
         REJECTED,
         WITHDRAWN,
         PROCESSING,
-        ACCEPTED
+        ACCEPTED,
+        STOPPED
     }
 
     /** 渠道消息只含目标编号和状态，不接受正文、联系方式或凭据。 */
