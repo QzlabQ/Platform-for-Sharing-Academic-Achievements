@@ -25,6 +25,8 @@
 
 [DEV-05 / #17](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/17) 提供[本地迁移命令](../../scripts/migrate.py)。迁移文件位于 `backend/db/migration/`，可通过[命令测试](../../scripts/test_migrate.py)和[数据库迁移验证](../测试与验证指南.md#数据库迁移验证)复查账号权限、升级和重复启动。
 
+[DATA-04 / #31](https://github.com/QzlabQ/ScholorFlow/issues/31) 为 [MOD-02](MOD-02.md) 提供模拟配对样本。复核说明见 `tests/fixtures/annotations/README.md`。[生成脚本](../../scripts/data/annotation_samples.py)准备成果与学者各 200 对，[标注工具](../../scripts/data/annotations.py)保存双人判断及复议依据，按对象分开调参集和留出集。[流程测试](../../scripts/data/test_annotations.py)核对 T-02、T-04、T-28 相关输入及分组隔离。人工复核进度和算法评估结果另行记录。
+
 ## 共同约定
 
 - [SRS](../需求/SRS.md) 规定用例和权限，[批次数据类型](../构件设计/数据处理与查询/清洗与匹配.md#批次数据类型)定义清洗和比对程序交换的内容。[验收场景](验收场景.md)按 T 编号记录输入与预期结果。请求与响应按 OpenAPI 声明的类型、必填项、可空性和枚举校验。数据库约束按 [SQL 初始化顺序](../构件设计/数据库设计/README.md#初始化)核对。设计相互冲突时列出具体差异，交负责人确认受影响的行为。
