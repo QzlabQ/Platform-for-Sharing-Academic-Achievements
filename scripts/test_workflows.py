@@ -60,6 +60,30 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("npm run api:check", scripts["check"])
         self.assertEqual(scripts["api:check"], scripts["api:generate"] + " --check")
 
+    def test_ci_checks_backend_and_publishes_merged_coverage(self):
+        import yaml
+
+        workflow = yaml.safe_load((WORKFLOWS / "ci.yml").read_text(encoding="utf-8"))
+        steps = workflow["jobs"]["backend-checks"]["steps"]
+        setup = next(step for step in steps if step.get("uses", "").startswith("actions/setup-java@"))
+        self.assertRegex(setup["uses"], r"^actions/setup-java@[0-9a-f]{40}$")
+        self.assertEqual(setup["with"]["distribution"], "temurin")
+        self.assertEqual(setup["with"]["java-version"], "21")
+        scope = next(step for step in steps if step.get("id") == "scope")
+        for path in ("backend/", "scripts/", "tests/", "docs/构件设计/数据库设计/", ".github/workflows/"):
+            self.assertIn(path, scope["run"])
+        commands = "\n".join(step.get("run", "") for step in steps)
+        order = ["clean verify", "jacoco:merge", "jacoco:report", "scripts/check_backend_coverage.py"]
+        positions = [commands.index(command) for command in order]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn('jacoco.dataFile="$PWD/target/jacoco.exec"', commands)
+        self.assertIn("python scripts/check_migrations.py", commands)
+        self.assertIn("python tests/integration/test_local_search.py", commands)
+        upload = next(step for step in steps if step.get("uses", "").startswith("actions/upload-artifact@"))
+        self.assertIn("always()", upload["if"])
+        self.assertEqual(upload["with"]["if-no-files-found"], "error")
+        self.assertIn("backend/scholar-*/target/site/jacoco/", upload["with"]["path"])
+
     def test_security_scan_uses_redacted_sarif_report(self):
         workflow = (WORKFLOWS / "security.yml").read_text(encoding="utf-8")
 
