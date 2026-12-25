@@ -372,7 +372,7 @@ def doctor(root: Path = ROOT, process_env: dict[str, str] | None = None) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check or initialize the ScholarFlow local environment.")
-    parser.add_argument("command", choices=("doctor", "init", "search-init"))
+    parser.add_argument("command", choices=("doctor", "init", "search-init", "migrate"))
     arguments = parser.parse_args(argv)
 
     try:
@@ -388,6 +388,16 @@ def main(argv: list[str] | None = None) -> int:
             missing = missing_required(load_config(LOCAL_ENV_PATH))
             if missing:
                 print("Configure required variables: " + ", ".join(missing))
+            return 0
+        if arguments.command == "migrate":
+            from migrate import migrate
+
+            try:
+                migrate(load_config(LOCAL_ENV_PATH))
+            except (ValueError, subprocess.CalledProcessError) as error:
+                print(f"[FAIL] Migration: {error}", file=sys.stderr)
+                return 1
+            print("Database migrations and permissions verified.")
             return 0
         if arguments.command == "search-init":
             from local_search import LocalSearch, SearchError
