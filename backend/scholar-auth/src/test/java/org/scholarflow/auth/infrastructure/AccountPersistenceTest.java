@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.scholarflow.auth.api.Account;
 import org.scholarflow.auth.api.Accounts;
 import org.scholarflow.auth.api.LoginNameTakenException;
+import org.scholarflow.auth.api.Sessions;
 import org.scholarflow.auth.application.AccountService;
 import org.scholarflow.auth.application.Passwords;
 import org.scholarflow.auth.config.AccountConfiguration;
@@ -36,6 +37,7 @@ class AccountPersistenceTest {
                     .withPassword(UUID.randomUUID().toString());
     private static JdbcClient jdbc;
     private static Accounts accounts;
+    private static Sessions sessions;
     private static TransactionTemplate transaction;
     private static AnnotationConfigApplicationContext context;
 
@@ -85,6 +87,7 @@ class AccountPersistenceTest {
         context.register(AccountConfiguration.class);
         context.refresh();
         accounts = context.getBean(Accounts.class);
+        sessions = context.getBean(Sessions.class);
     }
 
     @AfterAll
@@ -190,6 +193,33 @@ class AccountPersistenceTest {
                                         .param(id)
                                         .update())
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void sessionCookieIsResolvedFromDigestAndCanBeRevoked() throws Exception {
+        String name = name();
+        Account account = accounts.createResearcher(name, "example-password");
+        var grant = sessions.login(name, "example-password", false);
+        assertThat(sessions.resolve(grant.token())).isPresent();
+        String digest =
+                java.util.HexFormat.of()
+                        .formatHex(
+                                java.security.MessageDigest.getInstance("SHA-256")
+                                        .digest(
+                                                grant.token()
+                                                        .getBytes(
+                                                                java.nio.charset.StandardCharsets
+                                                                        .UTF_8)));
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT token_digest FROM scholar.access_session WHERE account_id=?")
+                                .param(account.id())
+                                .query(String.class)
+                                .single())
+                .isEqualTo(digest)
+                .doesNotContain(grant.token());
+        sessions.logout(grant.token());
+        assertThat(sessions.resolve(grant.token())).isEmpty();
     }
 
     @Test

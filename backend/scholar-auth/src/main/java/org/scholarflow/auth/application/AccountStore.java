@@ -11,6 +11,17 @@ public interface AccountStore {
 
     Account insertResearcher(UUID id, String normalizedName, String credentialRef, String hash);
 
+    default Account insertResearcher(
+            UUID id,
+            String normalizedName,
+            String credentialRef,
+            String hash,
+            String displayName,
+            String email,
+            String institutionName) {
+        return insertResearcher(id, normalizedName, credentialRef, hash);
+    }
+
     Optional<StoredCredential> findCredential(String normalizedName);
 
     record StoredCredential(Account account, String passwordHash) {

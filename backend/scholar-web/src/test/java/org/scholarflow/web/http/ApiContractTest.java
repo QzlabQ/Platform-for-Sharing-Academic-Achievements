@@ -4,6 +4,7 @@ import static org.scholarflow.common.api.ApplicationError.Code.NOT_FOUND;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import jakarta.servlet.http.Cookie;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
@@ -13,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.scholarflow.common.testing.RoleDatabase;
 import org.scholarflow.web.WebApplication;
+import org.scholarflow.web.security.CsrfTokens;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Import;
@@ -38,7 +40,7 @@ class ApiContractTest {
     static class Fixture {
         record Login(String loginName, String password, Boolean rememberMe) {}
 
-        @PostMapping("/api/v1/sessions")
+        @PostMapping("/api/v1/test-sessions")
         Map<String, Boolean> login(@RequestBody Login login) {
             return Map.of("remember_me", Boolean.TRUE.equals(login.rememberMe()));
         }
@@ -76,7 +78,8 @@ class ApiContractTest {
         return multipart("https://localhost:443/api/v1/claims/{id}/attachments", UUID.randomUUID())
                 .secure(true)
                 .header("Origin", "https://localhost")
-                .header("X-CSRF-Token", UUID.randomUUID().toString())
+                .cookie(guestCookie())
+                .header("X-CSRF-Token", csrf())
                 .header("Idempotency-Key", UUID.randomUUID().toString());
     }
 
@@ -110,12 +113,22 @@ class ApiContractTest {
 
     private ResultActions login(String fields) throws Exception {
         return mvc.perform(
-                post("https://localhost:443/api/v1/sessions")
+                post("https://localhost:443/api/v1/test-sessions")
                         .secure(true)
                         .header("Origin", "https://localhost")
-                        .header("X-CSRF-Token", UUID.randomUUID().toString())
+                        .cookie(guestCookie())
+                        .header("X-CSRF-Token", csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"sample\"," + fields + "}"));
+    }
+
+    private Cookie guestCookie() {
+        return new Cookie(CsrfTokens.GUEST_COOKIE, "a".repeat(43));
+    }
+
+    private String csrf() {
+        return context.getBean(CsrfTokens.class).issue(CsrfTokens.guestBinding("a".repeat(43)));
     }
 
     @ParameterizedTest
@@ -146,5 +159,20 @@ class ApiContractTest {
         login("\"login_name\":\"sample\"")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.remember_me").value(false));
+    }
+
+    @Test
+    void rejectsCsrfTokenThatIsNotBoundToGuestContext() throws Exception {
+        mvc.perform(
+                        post("https://localhost:443/api/v1/test-sessions")
+                                .secure(true)
+                                .header("Origin", "https://localhost")
+                                .cookie(guestCookie())
+                                .header("X-CSRF-Token", "b".repeat(43))
+                                .header("Idempotency-Key", UUID.randomUUID().toString())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"login_name\":\"sample\",\"password\":\"sample\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 }

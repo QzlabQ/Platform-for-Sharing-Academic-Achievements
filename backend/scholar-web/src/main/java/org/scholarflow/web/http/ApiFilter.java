@@ -4,6 +4,7 @@ import static org.scholarflow.common.api.ApplicationError.Code.*;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -13,8 +14,13 @@ import java.util.Collections;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.scholarflow.auth.api.AuthenticatedSession;
+import org.scholarflow.auth.api.Sessions;
+import org.scholarflow.common.api.Operator;
 import org.scholarflow.common.api.RequestContext;
 import org.scholarflow.web.infrastructure.SearchHealthIndicator;
+import org.scholarflow.web.security.CsrfTokens;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
@@ -29,10 +35,23 @@ final class ApiFilter extends OncePerRequestFilter {
     private static final String VERSION = "X-Schema-Version";
     private final ObjectMapper mapper;
     private final SearchHealthIndicator search;
+    private final Sessions sessions;
+    private final CsrfTokens csrfTokens;
 
     ApiFilter(ObjectMapper mapper, SearchHealthIndicator search) {
+        this(mapper, null, null, search);
+    }
+
+    @Autowired
+    ApiFilter(
+            ObjectMapper mapper,
+            Sessions sessions,
+            CsrfTokens csrfTokens,
+            SearchHealthIndicator search) {
         this.mapper = mapper;
         this.search = search;
+        this.sessions = sessions;
+        this.csrfTokens = csrfTokens;
     }
 
     @Override
@@ -56,8 +75,17 @@ final class ApiFilter extends OncePerRequestFilter {
         String supplied = request.getHeader(ID);
         boolean validId = uuid(supplied) && single(request, ID);
         UUID id = validId ? UUID.fromString(supplied) : UUID.randomUUID();
-        var context = new RequestContext(id, "1.0", Optional.empty());
+        String sessionToken = cookie(request, CsrfTokens.SESSION_COOKIE);
+        Optional<AuthenticatedSession> authenticated =
+                sessions == null ? Optional.empty() : sessions.resolve(sessionToken);
+        var context =
+                new RequestContext(
+                        id,
+                        "1.0",
+                        authenticated.map(value -> new Operator.Human(value.account().id())));
         request.setAttribute(RequestContext.class.getName(), context);
+        authenticated.ifPresent(
+                value -> request.setAttribute(AuthenticatedSession.class.getName(), value));
         response.setHeader(ID, id.toString());
         response.setHeader(VERSION, context.schemaVersion());
         response.setHeader("Cache-Control", "no-store");
@@ -88,6 +116,11 @@ final class ApiFilter extends OncePerRequestFilter {
     private void validate(HttpServletRequest request) {
         String path = request.getRequestURI();
         String method = request.getMethod();
+        String sessionToken = cookie(request, CsrfTokens.SESSION_COOKIE);
+        Optional<AuthenticatedSession> authenticated =
+                Optional.ofNullable(
+                        (AuthenticatedSession)
+                                request.getAttribute(AuthenticatedSession.class.getName()));
         if (method.equals("GET")
                 && Set.of("/api/v1/search", "/api/v1/suggestions").contains(path)) {
             SearchParameters.validate(request.getParameterMap(), path.endsWith("/suggestions"));
@@ -103,6 +136,18 @@ final class ApiFilter extends OncePerRequestFilter {
                 || csrf.length() > 256
                 || csrf.isBlank()) {
             throw new ApiFailure(FORBIDDEN, "请求来源或防伪校验失败");
+        }
+        if (sessions != null && csrfTokens != null) {
+            String binding =
+                    authenticated.isPresent()
+                            ? CsrfTokens.sessionBinding(sessionToken)
+                            : Optional.ofNullable(cookie(request, CsrfTokens.GUEST_COOKIE))
+                                    .filter(CsrfTokens::validGuestToken)
+                                    .map(CsrfTokens::guestBinding)
+                                    .orElse(null);
+            if (binding == null || !csrfTokens.verify(csrf, binding)) {
+                throw new ApiFailure(FORBIDDEN, "请求来源或防伪校验失败");
+            }
         }
         if (method.equals("DELETE")) return;
         boolean upload = path.matches("/api/v1/(claims/[^/]+/attachments|sources/[^/]+/imports)");
@@ -125,6 +170,15 @@ final class ApiFilter extends OncePerRequestFilter {
         } catch (InvalidMediaTypeException invalid) {
             return false;
         }
+    }
+
+    private static String cookie(HttpServletRequest request, String name) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) return null;
+        for (Cookie cookie : cookies) {
+            if (name.equals(cookie.getName())) return cookie.getValue();
+        }
+        return null;
     }
 
     private static boolean sameOrigin(HttpServletRequest request) {

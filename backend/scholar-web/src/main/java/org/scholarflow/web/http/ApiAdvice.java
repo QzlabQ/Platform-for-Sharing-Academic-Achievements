@@ -4,6 +4,8 @@ import static org.scholarflow.common.api.ApplicationError.Code.*;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
+import org.scholarflow.auth.api.LoginNameTakenException;
+import org.scholarflow.auth.api.UnauthenticatedException;
 import org.scholarflow.common.api.AuditWriteException;
 import org.scholarflow.common.api.RequestContext;
 import org.scholarflow.web.infrastructure.AuditFailures;
@@ -87,6 +89,9 @@ final class ApiAdvice implements ResponseBodyAdvice<Object> {
         var failure =
                 switch (error) {
                     case ApiFailure expected -> expected;
+                    case UnauthenticatedException ignored ->
+                            new ApiFailure(UNAUTHENTICATED, "需要登录或登录信息无效");
+                    case LoginNameTakenException ignored -> new ApiFailure(CONFLICT, "登录名已被使用");
                     case AuditWriteException ignored -> auditWriteFailed();
                     case DataIntegrityViolationException failureOfWrite
                             when AuditFailures.isAuditWrite(failureOfWrite) ->

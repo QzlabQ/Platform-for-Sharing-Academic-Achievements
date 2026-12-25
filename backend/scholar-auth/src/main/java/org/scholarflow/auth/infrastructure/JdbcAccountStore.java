@@ -45,17 +45,33 @@ public final class JdbcAccountStore implements AccountStore {
     @Override
     public Account insertResearcher(
             UUID id, String normalizedName, String credentialRef, String hash) {
+        return insertResearcher(id, normalizedName, credentialRef, hash, null, null, null);
+    }
+
+    @Override
+    public Account insertResearcher(
+            UUID id,
+            String normalizedName,
+            String credentialRef,
+            String hash,
+            String displayName,
+            String email,
+            String institutionName) {
         // 以唯一索引裁定并发冲突，预先查询只能用于页面提示。
         int inserted =
                 jdbc.sql(
                                 """
-                INSERT INTO scholar.user_account(id,login_name,credential_ref,roles)
-                VALUES (:id,:name,:reference,ARRAY['researcher'])
+                INSERT INTO scholar.user_account(
+                    id,login_name,credential_ref,roles,display_name,email,institution_name)
+                VALUES (:id,:name,:reference,ARRAY['researcher'],:displayName,:email,:institutionName)
                 ON CONFLICT (lower(btrim(login_name))) DO NOTHING
                 """)
                         .param("id", id)
                         .param("name", normalizedName)
                         .param("reference", credentialRef)
+                        .param("displayName", displayName)
+                        .param("email", email)
+                        .param("institutionName", institutionName)
                         .update();
         if (inserted == 0) {
             throw new LoginNameTakenException();
