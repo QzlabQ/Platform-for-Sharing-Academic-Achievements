@@ -147,7 +147,8 @@ final class HuaweiObsStorage implements ObjectStorage, AutoCloseable {
     }
 
     private static boolean missing(ObsException error) {
-        return error.getResponseCode() == 404 && !"NoSuchBucket".equals(error.getErrorCode());
+        // 代理和桶也可能返回 404。没有明确的对象错误码时保留失败信号。
+        return error.getResponseCode() == 404 && "NoSuchKey".equals(error.getErrorCode());
     }
 
     private static IOException failure(ObsException error) {

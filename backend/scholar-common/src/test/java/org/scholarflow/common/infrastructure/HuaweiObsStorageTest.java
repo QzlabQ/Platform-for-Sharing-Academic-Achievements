@@ -48,6 +48,78 @@ class HuaweiObsStorageTest {
         return obj;
     }
 
+    private static ObsClient loopbackClient(HttpServer server) {
+        var config = new ObsConfiguration();
+        config.setEndPoint("http://127.0.0.1:" + server.getAddress().getPort());
+        config.setPathStyle(true);
+        config.setHttpsOnly(false);
+        config.setAuthTypeNegotiation(false);
+        config.setAuthType(AuthTypeEnum.OBS);
+        config.setMaxErrorRetry(0);
+        return new ObsClient(UUID.randomUUID().toString(), UUID.randomUUID().toString(), config);
+    }
+
+    @Test
+    void ambiguousGateway404CannotConfirmAbsenceOrDeletion() throws IOException {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/sources/batch/1",
+                exchange -> {
+                    try (exchange) {
+                        if ("GET".equals(exchange.getRequestMethod())) {
+                            exchange.sendResponseHeaders(200, 3);
+                            exchange.getResponseBody().write(new byte[] {1, 2, 3});
+                        } else {
+                            exchange.sendResponseHeaders(404, -1);
+                        }
+                    }
+                });
+        server.start();
+        try (var adapter =
+                new HuaweiObsStorage(() -> loopbackClient(server), Area.SOURCE, "sources")) {
+            org.junit.jupiter.api.Assertions.assertAll(
+                    () ->
+                            assertThatThrownBy(() -> adapter.exists(reference))
+                                    .isInstanceOf(IOException.class)
+                                    .isNotInstanceOf(java.nio.file.NoSuchFileException.class)
+                                    .hasMessageNotContaining(reference.key()),
+                    () ->
+                            assertThatThrownBy(() -> adapter.delete(reference))
+                                    .isInstanceOf(IOException.class)
+                                    .isNotInstanceOf(java.nio.file.NoSuchFileException.class)
+                                    .hasMessageNotContaining(reference.key()),
+                    () -> {
+                        try (var content = adapter.open(reference)) {
+                            assertThat(content.readAllBytes()).containsExactly(1, 2, 3);
+                        }
+                    });
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static ObsException missingKey() {
+        var error = failure(404);
+        error.setErrorCode("NoSuchKey");
+        return error;
+    }
+
+    @Test
+    void onlyExplicitMissingKeyCountsAsAbsent() throws IOException {
+        var bucket = failure(404);
+        bucket.setErrorCode("NoSuchBucket");
+        when(client.getObjectMetadata("sources", reference.key()))
+                .thenThrow(bucket)
+                .thenThrow(missingKey());
+        assertThatThrownBy(() -> storage.exists(reference))
+                .isInstanceOf(IOException.class)
+                .isNotInstanceOf(java.nio.file.NoSuchFileException.class);
+        assertThat(storage.exists(reference)).isFalse();
+        doThrow(bucket).doThrow(missingKey()).when(client).deleteObject("sources", reference.key());
+        assertThatThrownBy(() -> storage.delete(reference)).isInstanceOf(IOException.class);
+        storage.delete(reference);
+    }
+
     @Test
     void sdkSendsProtectionHeadersAndBytesToLoopback() throws IOException {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -67,16 +139,7 @@ class HuaweiObsStorageTest {
                 });
         server.start();
         try {
-            var config = new ObsConfiguration();
-            config.setEndPoint("http://127.0.0.1:" + server.getAddress().getPort());
-            config.setPathStyle(true);
-            config.setHttpsOnly(false);
-            config.setAuthTypeNegotiation(false);
-            config.setAuthType(AuthTypeEnum.OBS);
-            config.setMaxErrorRetry(0);
-            var sdk =
-                    new ObsClient(
-                            UUID.randomUUID().toString(), UUID.randomUUID().toString(), config);
+            var sdk = loopbackClient(server);
             try (var adapter = new HuaweiObsStorage(() -> sdk, Area.SOURCE, "sources")) {
                 adapter.put(reference.key(), stored().getObjectContent(), "text/csv");
             }
@@ -112,7 +175,7 @@ class HuaweiObsStorageTest {
                         });
         when(client.getObjectMetadata("sources", reference.key()))
                 .thenReturn(new ObjectMetadata())
-                .thenThrow(failure(404));
+                .thenThrow(missingKey());
         when(client.getObject("sources", reference.key())).thenReturn(stored());
         try (storage) {
             assertThat(storage.put(reference.key(), stored().getObjectContent(), "text/csv"))

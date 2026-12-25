@@ -21,6 +21,11 @@ class WorkerApplicationTest {
                         database.start(
                                 WorkerApplication.class, storage, RoleDatabase.Role.WORKER)) {
             assertThat(context.isActive()).isTrue();
+            assertThat(
+                            org.slf4j.LoggerFactory.getLogger(
+                                            "com.obs.services.internal.RestStorageService")
+                                    .isWarnEnabled())
+                    .isFalse();
             assertThat(context.getBeansOfType(ObjectStorage.class))
                     .containsOnlyKeys("sourceStorage");
             assertThat(context.getEnvironment().getProperty("local.server.port")).isNull();

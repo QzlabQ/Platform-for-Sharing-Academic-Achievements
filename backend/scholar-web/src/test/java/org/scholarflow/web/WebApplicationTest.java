@@ -18,6 +18,11 @@ class WebApplicationTest {
                 ConfigurableApplicationContext context =
                         database.start(WebApplication.class, storage, RoleDatabase.Role.WEB)) {
             assertThat(context.isActive()).isTrue();
+            assertThat(
+                            org.slf4j.LoggerFactory.getLogger(
+                                            "com.obs.services.internal.RestStorageService")
+                                    .isWarnEnabled())
+                    .isFalse();
             assertThat(context.getBeansOfType(ObjectStorage.class))
                     .containsOnlyKeys("sourceStorage", "proofStorage");
             assertThat(context.getEnvironment().getProperty("server.address"))

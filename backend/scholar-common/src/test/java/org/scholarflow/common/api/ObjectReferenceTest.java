@@ -14,6 +14,28 @@ class ObjectReferenceTest {
                 .isThrownBy(() -> new ObjectReference(ObjectReference.Area.SOURCE, key));
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "proof/person@example.invalid",
+                "proof/person%40example.invalid",
+                "source/13800000000.pdf",
+                "proof/138-0000-0000",
+                "proof/私人证明.pdf"
+            })
+    void rejectsContactDataAndUserFilenames(String key) {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new ObjectReference(ObjectReference.Area.PROOF, key))
+                .withMessageNotContaining(key);
+    }
+
+    @Test
+    void allowsGeneratedIdentifiersAndDigests() {
+        new ObjectReference(
+                ObjectReference.Area.SOURCE,
+                "batch/00000000-0000-4000-8000-000000000001/" + "1".repeat(64));
+    }
+
     @Test
     void rejectsAbsoluteAndTraversalKeys() {
         assertThatIllegalArgumentException()
