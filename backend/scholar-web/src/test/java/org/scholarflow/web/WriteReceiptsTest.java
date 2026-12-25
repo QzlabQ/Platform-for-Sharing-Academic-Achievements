@@ -17,6 +17,9 @@ import org.scholarflow.web.application.WriteReceipts;
 import org.scholarflow.web.application.WriteReceipts.*;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -130,6 +133,48 @@ class WriteReceiptsTest {
                                         body,
                                         this::unexpected))
                 .isInstanceOf(Conflict.class);
+    }
+
+    @Test
+    void replaysContractTextReferenceWithoutParsingItAsUuid() {
+        UUID key = UUID.randomUUID();
+        var input = json("{}");
+        // 与 contract.sql 的文本引用一致。
+        execute(request(key), input, k -> new Result(200, "local/receipt"));
+        var replay = execute(request(key), input, this::unexpected);
+        assertThat(replay.replayed()).isTrue();
+        assertThat(replay.result().reference()).isEqualTo("local/receipt");
+    }
+
+    @Test
+    void staleOuterSnapshotReturnsConflictThenFreshTransactionReplays() {
+        UUID key = UUID.randomUUID();
+        var input = json("{}");
+        var result = new Result(200, UUID.randomUUID());
+        var manager = context.getBean(PlatformTransactionManager.class);
+        var outer = new TransactionTemplate(manager);
+        outer.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        var other = new TransactionTemplate(manager);
+        other.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        assertThatThrownBy(
+                        () ->
+                                outer.executeWithoutResult(
+                                        status -> {
+                                            assertThat(
+                                                            jdbc.sql(
+                                                                            "SELECT count(*) FROM request_receipt WHERE request_key=?")
+                                                                    .param(key)
+                                                                    .query(Integer.class)
+                                                                    .single())
+                                                    .isZero();
+                                            other.executeWithoutResult(
+                                                    s -> execute(request(key), input, k -> result));
+                                            execute(request(key), input, this::unexpected);
+                                        }))
+                .isInstanceOf(Conflict.class);
+        var replay = execute(request(key), input, this::unexpected);
+        assertThat(replay.replayed()).isTrue();
+        assertThat(replay.result()).isEqualTo(result);
     }
 
     @Test

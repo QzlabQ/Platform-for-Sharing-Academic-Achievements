@@ -6,6 +6,7 @@ import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 在线写入由调用方提供当前权限检查、加锁读版本及首次办理逻辑。 */
@@ -46,10 +47,15 @@ public class WriteReceipts {
         }
     }
 
-    /** 只引用受限的业务结果，回放时由业务服务按权限读取原版本。 */
-    public record Result(int status, UUID reference) {
+    /** result_ref 是服务端生成的受限文本引用，例如 UUID 或 local/receipt。不能传入请求正文或凭据。 */
+    public record Result(int status, String reference) {
+        public Result(int status, UUID id) {
+            this(status, id.toString());
+        }
+
         public Result {
-            Objects.requireNonNull(reference);
+            if (reference == null || reference.isBlank())
+                throw new IllegalArgumentException("Missing result reference");
             if (status < 200 || status > 202)
                 throw new IllegalArgumentException("Invalid result status");
         }
@@ -71,8 +77,8 @@ public class WriteReceipts {
         this.fingerprints = fingerprints;
     }
 
-    /** 附件摘要在进入事务前由 RequestFingerprint 计算。仅在首次办理时调用 lockAndReadVersion。 */
-    @Transactional
+    /** 附件摘要在进入事务前计算，仅首次办理时加锁读取版本。 新事务使用 READ COMMITTED。加入外层事务时沿用其隔离级别，旧快照冲突须回滚后用原键重试。 */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Outcome execute(
             Request request,
             RequestFingerprint.Content content,
