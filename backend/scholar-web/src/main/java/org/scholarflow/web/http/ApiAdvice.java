@@ -29,6 +29,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import tools.jackson.databind.ObjectMapper;
@@ -103,6 +104,7 @@ final class ApiAdvice implements ResponseBodyAdvice<Object> {
                                 || error instanceof MethodArgumentTypeMismatchException
                                 || error instanceof ServletRequestBindingException
                                 || error instanceof HttpRequestMethodNotSupportedException
+                                || error instanceof MissingServletRequestPartException
                                 || error instanceof MultipartException
                                 || (error instanceof HandlerMethodValidationException validation
                                         && !validation.isForReturnValue())) {

@@ -6,6 +6,7 @@ import java.util.Map;
 import org.scholarflow.common.api.ApplicationError;
 import org.scholarflow.common.api.ApplicationError.Code;
 import org.scholarflow.common.api.RequestContext;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 /** 只接受可给调用方的提示，不转发依赖的异常文本。 */
@@ -47,7 +48,8 @@ public final class ApiFailure extends RuntimeException {
                     case INTERNAL_ERROR, AUDIT_WRITE_FAILED -> 500;
                     case SERVICE_UNAVAILABLE -> 503;
                 };
-        var response = ResponseEntity.status(status);
+        // 文件下载只在成功时返回二进制，错误始终使用 OpenAPI 的 JSON Problem。
+        var response = ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON);
         if (code == UNAUTHENTICATED)
             response.header("WWW-Authenticate", "Session realm=\"ScholarFlow\"");
         if (code == RATE_LIMITED) response.header("Retry-After", Integer.toString(retrySeconds));
