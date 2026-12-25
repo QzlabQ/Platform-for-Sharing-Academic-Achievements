@@ -88,8 +88,7 @@ public final class StorageConfiguration {
     private static void requireVersioningDisabled(Environment env) {
         String configured =
                 env.getProperty(
-                        "scholarflow.storage.versioning",
-                        env.getProperty("SF_OBS_VERSIONING", ""));
+                        "scholarflow.storage.versioning", env.getProperty("SF_OBS_VERSIONING", ""));
         if (!"disabled".equalsIgnoreCase(configured)) {
             throw new IllegalStateException("SF_OBS_VERSIONING");
         }
