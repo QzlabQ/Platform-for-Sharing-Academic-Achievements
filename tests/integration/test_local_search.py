@@ -68,6 +68,8 @@ class LocalSearchTest(unittest.TestCase):
     def test_aliases_queries_and_restart(self):
         node = self.node
         node.prepare()
+        # 以编号逆序写入同分记录，夹入一条不可见记录。
+        records = [(3, "public"), (2, "private"), (1, "public")]
         for kind in KINDS:
             alias = f"sf-{kind}"
             index = alias + "-v1"
@@ -81,7 +83,7 @@ class LocalSearchTest(unittest.TestCase):
                 field = "title"
                 data.update(type="paper", identifiers=["10.1234/alpha"])
             data[field] = "学术成果检索研究"
-            for number, visibility in enumerate(("public", "private"), start=1):
+            for number, visibility in records:
                 identifier = f"00000000-0000-4000-8000-{number:012d}"
                 data[kind + "_id"] = identifier
                 data["visibility"] = visibility
@@ -91,12 +93,15 @@ class LocalSearchTest(unittest.TestCase):
             file = "search-example" if kind == "achievement" else kind + "-query"
             query = json.loads((MAPPINGS / f"{file}.json").read_text(encoding="utf-8"))
             result = node.request("POST", f"/{alias}/_search", query)
-            self.assertEqual([hit["_id"] for hit in result["hits"]["hits"]], ["00000000-0000-4000-8000-000000000001"])
+            first, second = result["hits"]["hits"]
+            self.assertEqual(first["_score"], second["_score"])
+            self.assertEqual(first["_id"], "00000000-0000-4000-8000-000000000001")
+            self.assertEqual(second["_id"], "00000000-0000-4000-8000-000000000003")
             if kind == "achievement":
                 buckets = result["aggregations"]["by_domain"]["buckets"]
-                self.assertEqual({b["key"]: b["doc_count"] for b in buckets}, {"a": 1, "b": 1})
+                self.assertEqual({b["key"]: b["doc_count"] for b in buckets}, {"a": 2, "b": 2})
                 query["query"]["bool"]["should"][0]["multi_match"]["query"] = "unmatched"
-                self.assertEqual(node.request("POST", f"/{alias}/_search", query)["hits"]["total"]["value"], 1)
+                self.assertEqual(node.request("POST", f"/{alias}/_search", query)["hits"]["total"]["value"], 2)
 
         before = node.request("GET", "/sf-*")
         with patch.object(node, "request", wraps=node.request) as requests:
@@ -104,12 +109,12 @@ class LocalSearchTest(unittest.TestCase):
             self.assertTrue(all(call.args[0] == "GET" for call in requests.call_args_list))
         self.assertEqual(node.request("GET", "/sf-*"), before)
         for kind in KINDS:
-            self.assertEqual(node.request("GET", f"/sf-{kind}/_count")["count"], 2)
+            self.assertEqual(node.request("GET", f"/sf-{kind}/_count")["count"], len(records))
 
         # A missing alias can be restored without reindexing documents.
         node.request("DELETE", "/sf-scholar-v1/_alias/sf-scholar")
         node.prepare()
-        self.assertEqual(node.request("GET", "/sf-scholar/_count")["count"], 2)
+        self.assertEqual(node.request("GET", "/sf-scholar/_count")["count"], len(records))
 
         # Never switch an existing alias or silently repair an incompatible mapping.
         node.request("PUT", "/sf-institution-v1/_alias/sf-scholar")
@@ -120,7 +125,7 @@ class LocalSearchTest(unittest.TestCase):
         node.request("PUT", "/sf-scholar-v1/_mapping", {"properties": {"extra": {"type": "keyword"}}})
         with self.assertRaisesRegex(SearchError, "Mapping"):
             node.prepare()
-        self.assertEqual(node.request("GET", "/sf-scholar/_count")["count"], 2)
+        self.assertEqual(node.request("GET", "/sf-scholar/_count")["count"], len(records))
 
     def test_rejects_nonlocal_url_and_wrong_cluster(self):
         with self.assertRaises(SearchError):

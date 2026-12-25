@@ -1,0 +1,230 @@
+package org.scholarflow.auth.infrastructure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.scholarflow.auth.api.Account;
+import org.scholarflow.auth.api.Accounts;
+import org.scholarflow.auth.api.LoginNameTakenException;
+import org.scholarflow.auth.application.AccountService;
+import org.scholarflow.auth.application.Passwords;
+import org.scholarflow.auth.config.AccountConfiguration;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.support.JdbcTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+/** AUTH-01：UC-07、T-31 重名拒绝及 T-36 凭据隔离的持久化部分。 */
+class AccountPersistenceTest {
+    private static final PostgreSQLContainer DATABASE =
+            new PostgreSQLContainer("postgres:16.16")
+                    .withDatabaseName("scholarflow_test")
+                    .withPassword(UUID.randomUUID().toString());
+    private static JdbcClient jdbc;
+    private static Accounts accounts;
+    private static TransactionTemplate transaction;
+    private static AnnotationConfigApplicationContext context;
+
+    @BeforeAll
+    static void setup() throws Exception {
+        String localUrl = System.getenv("SF_AUTH_TEST_JDBC_URL");
+        DriverManagerDataSource dataSource;
+        if (localUrl == null) {
+            DATABASE.start();
+            dataSource =
+                    new DriverManagerDataSource(
+                            DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword());
+        } else {
+            // 仅允许专用本机空库；已有结构会在迁移第一步报错，测试不删除已有数据。
+            if (!localUrl.matches(
+                    "jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/scholarflow_auth_test")) {
+                throw new IllegalArgumentException("SF_AUTH_TEST_JDBC_URL");
+            }
+            dataSource =
+                    new DriverManagerDataSource(
+                            localUrl,
+                            System.getenv("SF_AUTH_TEST_DB_USER"),
+                            System.getenv("SF_AUTH_TEST_DB_PASSWORD"));
+        }
+        try (var connection = dataSource.getConnection();
+                var statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            for (String file :
+                    new String[] {
+                        "V001__initial_schema.sql",
+                        "V002__business_rules.sql",
+                        "V003__queries.sql",
+                        "V004__api_contract.sql",
+                        "V005__accounts.sql"
+                    }) {
+                statement.execute(Files.readString(Path.of("../db/migration", file)));
+                connection.commit();
+            }
+        }
+        jdbc = JdbcClient.create(dataSource);
+        var manager = new JdbcTransactionManager(dataSource);
+        transaction = new TransactionTemplate(manager);
+        context = new AnnotationConfigApplicationContext();
+        context.registerBean(javax.sql.DataSource.class, () -> dataSource);
+        context.registerBean(
+                org.springframework.transaction.PlatformTransactionManager.class, () -> manager);
+        context.register(AccountConfiguration.class);
+        context.refresh();
+        accounts = context.getBean(Accounts.class);
+    }
+
+    @AfterAll
+    static void stop() {
+        if (context != null) {
+            context.close();
+        }
+        DATABASE.close();
+    }
+
+    @Test
+    void savesNormalizedAccountAndVerifiesPasswordWithoutExposingHash() {
+        String name = name();
+        Account account =
+                accounts.createResearcher(
+                        "  " + name.toUpperCase(java.util.Locale.ROOT) + "  ", "example-password");
+        assertThat(account.loginName()).isEqualTo(name);
+        assertThat(account.displayName()).isEqualTo(name);
+        assertThat(account.roles()).isEqualTo(Set.of(Account.Role.researcher));
+        assertThat(accounts.findById(account.id())).contains(account);
+        assertThat(accounts.findByLoginName(" " + name + " ")).contains(account);
+        assertThat(accounts.isLoginNameTaken(name)).isTrue();
+        assertThat(accounts.verify(name, "example-password")).contains(account);
+        assertThat(accounts.verify(name, "incorrect-password")).isEmpty();
+        assertThat(accounts.verify("unknown", "example-password")).isEmpty();
+        assertThat(accounts.findById(UUID.randomUUID())).isEmpty();
+        assertThat(accounts.isLoginNameTaken("unknown")).isFalse();
+        jdbc.sql("UPDATE scholar.user_account SET enabled=false WHERE id=?")
+                .param(account.id())
+                .update();
+        assertThat(accounts.verify(name, "example-password")).isEmpty();
+    }
+
+    @Test
+    void duplicateNameLeavesOriginalPasswordAndCredentialUnchanged() {
+        String name = name();
+        Account original = accounts.createResearcher(name, "original-password");
+        assertThatThrownBy(
+                        () ->
+                                accounts.createResearcher(
+                                        " " + name.toUpperCase(java.util.Locale.ROOT),
+                                        "different-password"))
+                .isInstanceOf(LoginNameTakenException.class);
+        assertThat(accounts.findById(original.id())).contains(original);
+        assertThat(accounts.verify(name, "original-password")).contains(original);
+        assertThat(accounts.verify(name, "different-password")).isEmpty();
+    }
+
+    @Test
+    void credentialFailureRollsBackAccountInsert() {
+        String name = name();
+        Passwords invalid =
+                new Passwords() {
+                    public String encode(String value) {
+                        return "not-an-argon2-hash";
+                    }
+
+                    public boolean matches(String value, String encoded) {
+                        return false;
+                    }
+                };
+        var service = new AccountService(new JdbcAccountStore(jdbc), invalid, transaction);
+        assertThatThrownBy(() -> service.createResearcher(name, "example-password"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(accounts.findByLoginName(name)).isEmpty();
+    }
+
+    @Test
+    void joinsOuterRegistrationTransaction() {
+        String name = name();
+        UUID id =
+                transaction.execute(
+                        status -> {
+                            var account = accounts.createResearcher(name, "example-password");
+                            status.setRollbackOnly();
+                            return account.id();
+                        });
+        assertThat(accounts.findById(id)).isEmpty();
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT count(*) FROM scholar.account_credential WHERE account_id=?")
+                                .param(id)
+                                .query(Integer.class)
+                                .single())
+                .isZero();
+    }
+
+    @Test
+    void databaseRejectsMismatchedCredentialReference() {
+        UUID id = UUID.randomUUID();
+        jdbc.sql(
+                        "INSERT INTO scholar.user_account(id,login_name,credential_ref) VALUES (?,?,'expected')")
+                .param(id)
+                .param(name())
+                .update();
+        assertThatThrownBy(
+                        () ->
+                                jdbc.sql(
+                                                """
+                INSERT INTO scholar.account_credential(account_id,credential_ref,password_hash)
+                VALUES (?, 'mismatch', '$argon2id$test')
+                """)
+                                        .param(id)
+                                        .update())
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void concurrentDuplicateCreatesExactlyOneAccountAndCredential() throws Exception {
+        String name = name();
+        CountDownLatch start = new CountDownLatch(1);
+        Callable<Boolean> create =
+                () -> {
+                    assertThat(start.await(10, TimeUnit.SECONDS)).isTrue();
+                    try {
+                        accounts.createResearcher(name, "example-password");
+                        return true;
+                    } catch (LoginNameTakenException expected) {
+                        return false;
+                    }
+                };
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(create);
+            var second = executor.submit(create);
+            start.countDown();
+            assertThat(first.get(30, TimeUnit.SECONDS) ^ second.get(30, TimeUnit.SECONDS)).isTrue();
+        }
+        assertThat(
+                        jdbc.sql(
+                                        """
+                SELECT count(*) FROM scholar.user_account a JOIN scholar.account_credential c
+                ON c.account_id=a.id AND c.credential_ref=a.credential_ref WHERE a.login_name=?
+                """)
+                                .param(name)
+                                .query(Integer.class)
+                                .single())
+                .isEqualTo(1);
+    }
+
+    private static String name() {
+        return "u_" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
+    }
+}
