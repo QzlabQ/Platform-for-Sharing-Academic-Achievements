@@ -32,6 +32,7 @@ import org.scholarflow.statistics.domain.StatisticsSnapshot.AnnualCoverage;
 public final class PublicStatisticsService implements StatisticsService {
     private static final String UNKNOWN_KEY = "unknown";
     private static final String UNASSIGNED_KEY = "unassigned";
+    private static final int MAX_LABEL_CODE_POINTS = 200;
 
     private final StatisticsRepository repository;
     private final Clock clock;
@@ -229,7 +230,7 @@ public final class PublicStatisticsService implements StatisticsService {
     }
 
     private static DimensionValue domainValue(StatisticsSnapshot snapshot, UUID id) {
-        String label = snapshot.domainNames().getOrDefault(id, id.toString());
+        String label = displayLabel(snapshot.domainNames().get(id), id);
         return new DimensionValue(Dimension.DOMAIN, id.toString(), label);
     }
 
@@ -245,9 +246,19 @@ public final class PublicStatisticsService implements StatisticsService {
                                 new DimensionValue(
                                         Dimension.INSTITUTION,
                                         id.toString(),
-                                        snapshot.institutionNames()
-                                                .getOrDefault(id, id.toString())))
+                                        displayLabel(snapshot.institutionNames().get(id), id)))
                 .toList();
+    }
+
+    private static String displayLabel(String name, UUID id) {
+        if (name == null || name.isBlank()) {
+            return id.toString();
+        }
+        if (name.codePointCount(0, name.length()) <= MAX_LABEL_CODE_POINTS) {
+            return name;
+        }
+        int end = name.offsetByCodePoints(0, MAX_LABEL_CODE_POINTS - 1);
+        return name.substring(0, end) + "…";
     }
 
     private static DimensionValue typeValue(AchievementType type) {

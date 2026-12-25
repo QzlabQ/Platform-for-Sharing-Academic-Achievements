@@ -166,35 +166,24 @@ public final class JdbcStatisticsRepository implements StatisticsRepository {
 
     private Map<Integer, AnnualCoverage> annualCoverage(StatisticsQuery query, long dataVersion) {
         String scopeDigest = scopeDigest(query);
-        List<CoverageRow> rows =
+        // 登记覆盖依据本身会推进公开版本，不能要求每一年都与当前版本完全相等。
+        List<Integer> years =
                 jdbc.sql(
                                 """
-                                SELECT year, data_version
+                                SELECT DISTINCT year
                                 FROM annual_coverage
                                 WHERE scope_digest = :scope
                                   AND data_version <= :data_version
-                                ORDER BY year, data_version DESC
+                                ORDER BY year
                                 """)
                         .param("scope", scopeDigest)
                         .param("data_version", dataVersion)
-                        .query(
-                                (resultSet, rowNumber) ->
-                                        new CoverageRow(
-                                                resultSet.getInt("year"),
-                                                resultSet.getLong("data_version")))
+                        .query(Integer.class)
                         .list();
-        Map<Integer, Long> latest = new LinkedHashMap<>();
-        for (CoverageRow row : rows) {
-            latest.putIfAbsent(row.year(), row.dataVersion());
-        }
         Map<Integer, AnnualCoverage> coverage = new LinkedHashMap<>();
-        latest.forEach(
-                (year, version) ->
-                        coverage.put(
-                                year,
-                                version == dataVersion
-                                        ? AnnualCoverage.KNOWN
-                                        : AnnualCoverage.UNKNOWN));
+        for (int year : years) {
+            coverage.put(year, AnnualCoverage.KNOWN);
+        }
         return coverage;
     }
 
@@ -247,8 +236,6 @@ public final class JdbcStatisticsRepository implements StatisticsRepository {
     }
 
     private record WorkRow(UUID id, AchievementType type, Integer year, Instant updatedAt) {}
-
-    private record CoverageRow(int year, long dataVersion) {}
 
     private static final class MutableWork {
         private final UUID id;

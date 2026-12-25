@@ -172,6 +172,63 @@ class PublicStatisticsServiceTest {
     }
 
     @Test
+    void clipsLongDomainAndInstitutionLabelsToApiLimit() {
+        PublicStatisticsService service =
+                service(
+                        new StatisticsSnapshot(
+                                41,
+                                UPDATED_AT,
+                                List.of(
+                                        work(
+                                                id("4101"),
+                                                2025,
+                                                Set.of(D1),
+                                                D1,
+                                                Set.of(I1),
+                                                Set.of(S1))),
+                                Map.of(D1, "域".repeat(201)),
+                                Map.of(I1, "校".repeat(201)),
+                                Map.of()));
+        StatisticsQuery query =
+                new StatisticsQuery(
+                        Metric.ACHIEVEMENT_COUNT,
+                        List.of(Dimension.DOMAIN, Dimension.INSTITUTION),
+                        DomainMode.PRIMARY,
+                        null,
+                        null,
+                        Set.of(),
+                        Set.of(),
+                        Set.of(),
+                        Set.of());
+
+        StatisticsResult result = service.statistics(query);
+
+        assertThat(result.groups())
+                .singleElement()
+                .satisfies(
+                        group -> {
+                            assertThat(group.values().get(0).key()).isEqualTo(D1.toString());
+                            assertThat(group.values().get(0).label())
+                                    .isEqualTo("域".repeat(199) + "…");
+                            assertThat(group.values().get(1).key()).isEqualTo(I1.toString());
+                            assertThat(group.values().get(1).label())
+                                    .isEqualTo("校".repeat(199) + "…");
+                            assertThat(
+                                            group.values().stream()
+                                                    .mapToInt(
+                                                            value ->
+                                                                    value.label()
+                                                                            .codePointCount(
+                                                                                    0,
+                                                                                    value.label()
+                                                                                            .length()))
+                                                    .max()
+                                                    .orElseThrow())
+                                    .isEqualTo(200);
+                        });
+    }
+
+    @Test
     void unknownYearIsReportedSeparatelyFromMissingCoverage() {
         PublicStatisticsService service = service(snapshot(true));
         StatisticsQuery query =
