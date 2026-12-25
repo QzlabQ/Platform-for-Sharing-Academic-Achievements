@@ -177,7 +177,11 @@ export function createApiClient({
       method === 'delete' || (method === 'post' && path === '/sessions')
         ? undefined
         : crypto.randomUUID()
+    // 已发出的操作须能按原键找回执。注册响应丢失时先查询会话，不能重发密码。
+    const replayable = key !== undefined && path !== '/registrations'
     let pending: Promise<Result<M, P>> | undefined
+    let activeSignal: AbortSignal | undefined
+    let sent = false
 
     async function submit(signal?: AbortSignal) {
       signal?.throwIfAborted()
@@ -188,24 +192,36 @@ export function createApiClient({
       const headers = new Headers({ 'X-CSRF-Token': value })
       if (key) headers.set('Idempotency-Key', key)
       if (typeof body === 'string') headers.set('Content-Type', 'application/json')
+      sent = true
       return send(method.toUpperCase(), path, url, headers, body, signal) as Promise<Result<M, P>>
     }
 
     return {
       send(signal?: AbortSignal) {
-        if (pending && start === session()) return pending
-        pending = submit(signal).catch((error: unknown) => {
-          if (
-            key &&
-            path !== '/registrations' &&
-            error instanceof ApiError &&
-            (error.status === 0 || error.status >= 500)
-          ) {
-            pending = undefined
-          }
-          throw error
-        })
-        return pending
+        // abort() 同步生效，旧请求可能在用户重试之后才结束。
+        const retryCancelled = activeSignal?.aborted && (!sent || replayable)
+        if (pending && !retryCancelled && start === session()) return pending
+
+        const attempt = submit(signal)
+        pending = attempt
+        activeSignal = signal
+        attempt.then(
+          () => {
+            if (pending === attempt) activeSignal = undefined
+          },
+          (error: unknown) => {
+            if (pending !== attempt) return
+            activeSignal = undefined
+            const cancelled =
+              (signal?.aborted && error === signal.reason) ||
+              (error instanceof DOMException && error.name === 'AbortError')
+            const transient =
+              error instanceof ApiError && (error.status === 0 || error.status >= 500)
+            if ((cancelled && !sent) || (replayable && (cancelled || transient)))
+              pending = undefined
+          },
+        )
+        return attempt
       },
     }
   }

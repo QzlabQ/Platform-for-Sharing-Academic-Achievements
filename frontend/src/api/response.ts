@@ -1,3 +1,4 @@
+import { isProblem, successResponses } from 'virtual:api-responses'
 import type { ApiResult } from './contract'
 import type { components } from './generated/schema'
 
@@ -42,10 +43,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function isDetail(value: unknown): value is Detail {
-  return isRecord(value) && typeof value.name === 'string' && typeof value.reason === 'string'
-}
-
 function hint(
   code: ErrorCode,
   operation: string,
@@ -71,20 +68,10 @@ function problem(
 ) {
   // 反向代理可能只返回错误页。页面只显示本地提示，不能展示原始正文或异常堆栈。
   const fallback = [502, 503, 504].includes(status) ? 'SERVICE_UNAVAILABLE' : 'INVALID_RESPONSE'
-  if (
-    !isRecord(value) ||
-    typeof value.code !== 'string' ||
-    !Object.hasOwn(messages, value.code) ||
-    typeof value.message !== 'string'
-  ) {
+  if (!isProblem(value)) {
     return new ApiError(status, fallback, requestId)
   }
-  const code = value.code as ErrorCode
-  const version =
-    typeof value.current_version === 'number' && Number.isSafeInteger(value.current_version)
-      ? value.current_version
-      : undefined
-  const details = Array.isArray(value.details) ? value.details.filter(isDetail) : []
+  const { code, current_version: version, details } = value
   return new ApiError(
     status,
     code,
@@ -122,13 +109,15 @@ export async function readResponse(
     if (!isRecord(data) || data.request_id !== requestId || data.schema_version !== '1.0')
       data = undefined
   }
-  if (!response.ok) throw problem(status, requestId, method + ' ' + path, retryAfter, data)
-  if (!matches || (method === 'DELETE') !== (status === 204)) throw invalid
-  if (path === '/claims/{application_id}/attachments/{attachment_id}') {
-    if (type !== 'application/pdf' && type !== 'image/png' && type !== 'image/jpeg') throw invalid
+  const operation = method + ' ' + path
+  if (!response.ok) throw problem(status, requestId, operation, retryAfter, data)
+  const expected = successResponses[operation + ' ' + status]
+  if (!matches || expected === undefined) throw invalid
+  if (typeof expected === 'function') {
+    if (!expected(data)) throw invalid
+  } else if (expected !== null) {
+    if (!type || !expected.includes(type)) throw invalid
     data = await response.blob()
-  } else if (status !== 204 && !data) {
-    throw invalid
   }
   return {
     data,

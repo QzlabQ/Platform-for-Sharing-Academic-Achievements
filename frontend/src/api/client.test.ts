@@ -6,6 +6,27 @@ import type { components } from './generated/schema'
 const me = '/accounts/me'
 const edit = { expected_version: 1, display_name: '研究员' }
 const csrf = '/api/v1/sessions/csrf'
+const account = {
+  account_id: crypto.randomUUID(),
+  login_name: 'reader',
+  roles: ['researcher'],
+} satisfies components['schemas']['Account']
+const profile = {
+  account: { ...account, display_name: '研究员', enabled: true, version: 1 },
+} satisfies Pick<components['schemas']['AccountResult'], 'account'>
+const searchPage = {
+  items: [],
+  total: 0,
+  page: 1,
+  page_size: 20,
+  has_next: false,
+  entity_type: 'achievement',
+  facets: { type: [], year: [], institution_id: [], domain_id: [] },
+  snapshot_token: crypto.randomUUID(),
+  index_version: 'v1',
+  visibility_changed: false,
+  updated_at: '2026-12-01T00:00:00Z',
+} satisfies Omit<components['schemas']['SearchPage'], 'request_id' | 'schema_version'>
 const uuid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/
 
 function reply(init: RequestInit | undefined, data: object = {}, status = 200, extra = {}) {
@@ -25,8 +46,33 @@ function stub(handle: typeof fetch) {
   return { api: createApiClient({ fetch: transport }), transport }
 }
 
+it.each([
+  ['缺少 account', {}],
+  ['缺少嵌套必填项', { account }],
+  ['资料为空', { account: null }],
+  ['角色枚举错误', { account: { ...profile.account, roles: ['unknown'] } }],
+  ['启用状态类型错误', { account: { ...profile.account, enabled: 'true' } }],
+  ['版本不合法', { account: { ...profile.account, version: 0 } }],
+  ['包含未声明属性', { account: { ...profile.account, private_note: '内部信息' } }],
+] as const)('GET /accounts/me 即使编号和结构版本正确也拒绝异常响应（%s）', async (_, data) => {
+  const { api } = stub(async (_, init) => reply(init, data))
+  await expect(api.get(me)).rejects.toMatchObject({
+    code: 'INVALID_RESPONSE',
+    status: 200,
+    requestId: expect.stringMatching(uuid),
+  })
+})
+
+it('按具体操作检查成功状态码和响应结构', async () => {
+  const { api, transport } = stub(async (_, init) => reply(init, profile))
+  transport.mockImplementationOnce(async (_, init) => reply(init, profile, 201))
+  await expect(api.get(me)).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  await expect(api.get('/search')).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  await expect(api.get(me)).resolves.toMatchObject({ data: profile })
+})
+
 it('查询只发往同源路径，多选条件重复传入，中文和保留字符只编码一次', async () => {
-  const { api, transport } = stub(async (_, init) => reply(init))
+  const { api, transport } = stub(async (_, init) => reply(init, searchPage))
   await api.get('/search', { query: { q: '检索 &+?', type: ['paper', 'project'] } })
   const [url, init] = transport.mock.calls[0]!
   expect(url).toBe('/api/v1/search?q=%E6%A3%80%E7%B4%A2+%26%2B%3F&type=paper&type=project')
@@ -55,7 +101,7 @@ it('双击只提交一次；断网后显式重试保留正文和键，新操作�
       lost = false
       throw new TypeError('网络中断')
     }
-    return reply(init)
+    return reply(init, profile)
   })
   const draft = { ...edit }
   const action = api.prepare('patch', me, { body: draft })
@@ -86,9 +132,12 @@ it('双击只提交一次；断网后显式重试保留正文和键，新操作�
 })
 
 it('注册、登录、改密和两种退出都更新防伪值，只有注册和改密带请求键', async () => {
-  const { api, transport } = stub(async (_, init) =>
-    reply(init, {}, init?.method === 'DELETE' ? 204 : init?.method === 'POST' ? 201 : 200),
-  )
+  const { api, transport } = stub(async (_, init) => {
+    if (init?.method === 'DELETE') return reply(init, {}, 204)
+    if (init?.method === 'POST')
+      return reply(init, { account, expires_at: '2026-12-31T12:00:00Z' }, 201)
+    return reply(init, { account_id: account.account_id, version: 2 })
+  })
   const credentials = { login_name: 'reader', password: '示例输入' }
   await api.prepare('post', '/registrations', { body: credentials }).send()
   await api.prepare('post', '/sessions', { body: credentials }).send()
@@ -115,7 +164,7 @@ it('取消等待防伪值的写入时，另一项仍可完成', async () => {
   })
   const transport = vi.fn<typeof fetch>(async (url, init) => {
     await gate
-    return reply(init, url === csrf ? { csrf_token: 'shared' } : {})
+    return reply(init, url === csrf ? { csrf_token: crypto.randomUUID() } : profile)
   })
   const api = createApiClient({ fetch: transport })
   const abort = new AbortController()
@@ -171,7 +220,7 @@ it('登录错误与过期分开处理，迟到的 401 不能注销新账号', as
 
 it('换账号后不能复用已完成的提交结果', async () => {
   let account = 'a'
-  const { transport } = stub(async (_, init) => reply(init))
+  const { transport } = stub(async (_, init) => reply(init, profile))
   const api = createApiClient({ fetch: transport, readSession: () => account })
   const action = api.prepare('patch', me, { body: edit })
   await action.send()
@@ -182,7 +231,7 @@ it('换账号后不能复用已完成的提交结果', async () => {
 
 it('登录收到 201 后遇到非法正文，下次提交仍要更新防伪值', async () => {
   const { api, transport } = stub(async (_, init) => {
-    if (init?.method !== 'POST') return reply(init)
+    if (init?.method !== 'POST') return reply(init, profile)
     return new Response('{', { status: 201, headers: reply(init).headers })
   })
   const login = api.prepare('post', '/sessions', {
@@ -222,7 +271,17 @@ it('文件上传交由浏览器补充分隔符，下载返回 Blob 并保留文�
   const file = new Blob(['示例'], { type: 'application/pdf' })
   const { api, transport } = stub(async (_, init) =>
     init?.method === 'POST'
-      ? reply(init, {}, 201, { Location: '/api/v1/claims/a/attachments/b' })
+      ? reply(
+          init,
+          {
+            attachment_id: crypto.randomUUID(),
+            application_id: crypto.randomUUID(),
+            media_type: file.type,
+            size_bytes: file.size,
+          },
+          201,
+          { Location: '/api/v1/claims/a/attachments/b' },
+        )
       : reply(init, file, 200, { 'Content-Disposition': 'attachment; filename="sample.pdf"' }),
   )
   const created = await api
@@ -249,11 +308,11 @@ it('文件上传交由浏览器补充分隔符，下载返回 Blob 并保留文�
 
 it('回执凭据只发到对应的查询请求头', async () => {
   const receiptToken = crypto.randomUUID()
-  const { api, transport } = stub(async (_, init) =>
-    init?.method === 'POST'
-      ? reply(init, { receipt_no: 'a', state: 'submitted' }, 201, { 'Receipt-Token': receiptToken })
-      : reply(init),
-  )
+  const receipt = { receipt_no: crypto.randomUUID(), state: 'submitted' }
+  const { api, transport } = stub(async (url, init) => {
+    if (init?.method === 'POST') return reply(init, receipt, 201, { 'Receipt-Token': receiptToken })
+    return reply(init, url === '/api/v1/search' ? searchPage : receipt)
+  })
   const result = await api
     .prepare('post', '/corrections', {
       body: {
@@ -273,7 +332,7 @@ it('回执凭据只发到对应的查询请求头', async () => {
     receiptToken,
   })
   await api.get('/search')
-  expect(transport.mock.calls[2]?.[0]).toBe('/api/v1/receipts/a')
+  expect(transport.mock.calls[2]?.[0]).toBe('/api/v1/receipts/' + receipt.receipt_no)
   expect(
     transport.mock.calls.map(([, init]) => new Headers(init?.headers).get('Receipt-Token')),
   ).toEqual([null, null, receiptToken, null])
@@ -311,4 +370,20 @@ it('不能把代理错误页、响应编号不符和未知版本当作业务结�
     code: 'SERVICE_UNAVAILABLE',
     message: expect.not.stringContaining('内部信息'),
   })
+})
+
+it('拒绝错误正文中的非法版本或错误码，保留传输编号', async () => {
+  const { api, transport } = stub(async (_, init) =>
+    reply(init, { code: 'CONFLICT', message: '冲突', current_version: -1 }, 409),
+  )
+  transport.mockImplementationOnce(async (_, init) =>
+    reply(init, { code: 'NETWORK_ERROR', message: '内部信息' }, 400),
+  )
+  for (const status of [400, 409]) {
+    await expect(api.get(me)).rejects.toMatchObject({
+      status,
+      code: 'INVALID_RESPONSE',
+      requestId: expect.stringMatching(uuid),
+    })
+  }
 })
