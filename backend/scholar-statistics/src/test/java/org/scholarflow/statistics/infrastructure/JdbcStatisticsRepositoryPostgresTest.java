@@ -18,6 +18,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.postgresql.ds.PGSimpleDataSource;
 import org.scholarflow.statistics.api.StatisticsQuery;
 import org.scholarflow.statistics.api.StatisticsQuery.AchievementType;
 import org.scholarflow.statistics.api.StatisticsQuery.Dimension;
@@ -27,7 +28,6 @@ import org.scholarflow.statistics.api.StatisticsResult;
 import org.scholarflow.statistics.api.StatisticsResult.Coverage;
 import org.scholarflow.statistics.api.StatisticsResult.Group;
 import org.scholarflow.statistics.application.PublicStatisticsService;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -39,16 +39,18 @@ class JdbcStatisticsRepositoryPostgresTest {
                     .withPassword(UUID.randomUUID().toString());
     private static final Instant NOW = Instant.parse("2026-12-25T00:00:00Z");
 
-    private static DriverManagerDataSource dataSource;
+    private static PGSimpleDataSource dataSource;
     private static PublicStatisticsService service;
     private static UUID sourceId;
 
     @BeforeAll
     static void setup() throws Exception {
         DATABASE.start();
-        dataSource =
-                new DriverManagerDataSource(
-                        DATABASE.getJdbcUrl(), DATABASE.getUsername(), DATABASE.getPassword());
+        dataSource = new PGSimpleDataSource();
+        dataSource.setUrl(DATABASE.getJdbcUrl());
+        dataSource.setUser(DATABASE.getUsername());
+        dataSource.setPassword(DATABASE.getPassword());
+        dataSource.setCurrentSchema("scholar");
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
             connection.setAutoCommit(false);
