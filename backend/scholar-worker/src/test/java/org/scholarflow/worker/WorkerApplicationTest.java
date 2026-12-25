@@ -9,6 +9,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.scholarflow.common.testing.RoleDatabase;
+import org.scholarflow.search.api.SearchReader;
+import org.scholarflow.search.api.SearchWriter;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
 
@@ -20,6 +22,8 @@ class WorkerApplicationTest {
                         database.start(
                                 WorkerApplication.class, storage, RoleDatabase.Role.WORKER)) {
             assertThat(context.isActive()).isTrue();
+            assertThat(context.getBeansOfType(SearchWriter.class)).hasSize(1);
+            assertThat(context.getBeansOfType(SearchReader.class)).isEmpty();
             assertThat(context.getEnvironment().getProperty("local.server.port")).isNull();
             RoleDatabase.verifyRole(
                     context,

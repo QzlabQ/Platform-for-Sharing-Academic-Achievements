@@ -7,6 +7,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.scholarflow.common.testing.RoleDatabase;
+import org.scholarflow.search.api.SearchReader;
+import org.scholarflow.search.api.SearchWriter;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
 
@@ -17,6 +19,8 @@ class WebApplicationTest {
                 ConfigurableApplicationContext context =
                         database.start(WebApplication.class, storage, RoleDatabase.Role.WEB)) {
             assertThat(context.isActive()).isTrue();
+            assertThat(context.getBeansOfType(SearchReader.class)).hasSize(1);
+            assertThat(context.getBeansOfType(SearchWriter.class)).isEmpty();
             assertThat(context.getEnvironment().getProperty("server.address"))
                     .isEqualTo("127.0.0.1");
             assertThat(context.getEnvironment().getProperty("local.server.port", Integer.class))
