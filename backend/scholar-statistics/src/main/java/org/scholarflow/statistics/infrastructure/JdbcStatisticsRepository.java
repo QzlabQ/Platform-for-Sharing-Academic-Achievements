@@ -47,11 +47,20 @@ public final class JdbcStatisticsRepository implements StatisticsRepository {
     @Override
     public StatisticsSnapshot load(StatisticsQuery query) {
         Objects.requireNonNull(query, "query");
-        StatisticsSnapshot snapshot = transactions.execute(status -> loadInTransaction(query));
+        return read(Optional.of(query));
+    }
+
+    public StatisticsSnapshot loadRelations() {
+        return read(Optional.empty());
+    }
+
+    private StatisticsSnapshot read(Optional<StatisticsQuery> annualQuery) {
+        StatisticsSnapshot snapshot =
+                transactions.execute(status -> loadInTransaction(annualQuery));
         return Objects.requireNonNull(snapshot, "transaction returned no snapshot");
     }
 
-    private StatisticsSnapshot loadInTransaction(StatisticsQuery query) {
+    private StatisticsSnapshot loadInTransaction(Optional<StatisticsQuery> annualQuery) {
         long dataVersion =
                 jdbc.sql("SELECT version FROM cache_epoch WHERE namespace = 'public'")
                         .query(Long.class)
@@ -70,8 +79,12 @@ public final class JdbcStatisticsRepository implements StatisticsRepository {
             }
         }
 
-        Map<UUID, String> domainNames = names("SELECT id, name FROM domain");
-        Map<UUID, String> institutionNames = names("SELECT id, name FROM institution");
+        Map<UUID, String> domainNames =
+                annualQuery.isPresent()
+                        ? names("SELECT id, name FROM domain WHERE enabled")
+                        : Map.of();
+        Map<UUID, String> institutionNames =
+                names("SELECT id, name FROM institution WHERE is_public");
 
         jdbc.sql(
                         """
@@ -119,9 +132,10 @@ public final class JdbcStatisticsRepository implements StatisticsRepository {
                         })
                 .list();
 
+        Map<UUID, String> scholarNames = new LinkedHashMap<>();
         jdbc.sql(
                         """
-                        SELECT c.achievement_id, c.scholar_id
+                        SELECT c.achievement_id, c.scholar_id, s.name
                         FROM contribution c
                         JOIN public_work w ON w.id = c.achievement_id
                         JOIN scholar s ON s.id = c.scholar_id AND s.is_public
@@ -132,14 +146,17 @@ public final class JdbcStatisticsRepository implements StatisticsRepository {
                             MutableWork work =
                                     works.get(resultSet.getObject("achievement_id", UUID.class));
                             if (work != null) {
-                                work.confirmedScholarIds.add(
-                                        resultSet.getObject("scholar_id", UUID.class));
+                                UUID id = resultSet.getObject("scholar_id", UUID.class);
+                                work.confirmedScholarIds.add(id);
+                                if (annualQuery.isEmpty())
+                                    scholarNames.putIfAbsent(id, resultSet.getString("name"));
                             }
                             return rowNumber;
                         })
                 .list();
 
-        Map<Integer, AnnualCoverage> coverage = annualCoverage(query, dataVersion);
+        Map<Integer, AnnualCoverage> coverage =
+                annualQuery.map(q -> annualCoverage(q, dataVersion)).orElseGet(Map::of);
         List<PublicWork> immutableWorks = works.values().stream().map(MutableWork::build).toList();
         Instant updatedAt =
                 immutableWorks.stream()
@@ -147,7 +164,13 @@ public final class JdbcStatisticsRepository implements StatisticsRepository {
                         .max(Instant::compareTo)
                         .orElse(Instant.EPOCH);
         return new StatisticsSnapshot(
-                dataVersion, updatedAt, immutableWorks, domainNames, institutionNames, coverage);
+                dataVersion,
+                updatedAt,
+                immutableWorks,
+                domainNames,
+                institutionNames,
+                coverage,
+                scholarNames);
     }
 
     private Map<UUID, String> names(String sql) {

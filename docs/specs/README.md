@@ -13,7 +13,7 @@
 | [MOD-01 数据清洗](MOD-01.md) | 来源记录转为可比对的资料 | [原件与行明细](../构件设计/数据库设计/sql/01_schema.sql) · `processing_entry` | [PROC-02 / #51](https://github.com/QzlabQ/ScholorFlow/issues/51)：`scholar-processing` 的 `RecordCleaner`、`CleaningService`、`RawRecord`，其余待实现 | `backend/scholar-processing/src/test/java/org/scholarflow/processing/cleaning/` 下的清洗测试；T-02、T-03、T-13 |
 | [MOD-02 去重与消歧](MOD-02.md) | 匹配、署名确认、合并与公开审核 | [合并约束](../构件设计/数据库设计/sql/02_rules.sql) · `validate_merge` | 待实现 | 待编写 |
 | [MOD-03 公开检索](MOD-03.md) | 索引同步、查询、详情与分页 | [成果分页](../构件设计/数据库设计/sql/03_query.sql) · `verify_work_page` | 待实现 | 待编写 |
-| [MOD-04 统计分析](MOD-04.md) | 年度统计、机构排名与合作网络 | [统计视图](../构件设计/数据库设计/sql/02_rules.sql) · `institution_ranking`、`collaboration` | 待实现 | 待编写 |
+| [MOD-04 统计分析](MOD-04.md) | 年度统计、机构排名与合作网络 | [统计视图](../构件设计/数据库设计/sql/02_rules.sql) · `institution_ranking`、`collaboration` | [STAT-01 / #63](https://github.com/QzlabQ/ScholorFlow/issues/63)（[PR #163](https://github.com/QzlabQ/ScholorFlow/pull/163)） · [STAT-02 / #64](https://github.com/QzlabQ/ScholorFlow/issues/64) · `scholar-statistics` 的 `PublicStatisticsService` 和 `PublicRelationStatistics` | `PublicStatisticsServiceTest`、`JdbcStatisticsRepositoryPostgresTest`、`PublicRelationStatisticsTest`、`RelationsIT` |
 | [MOD-05 采集与更新](MOD-05.md) | 来源、导入、调度与恢复 | [任务控制](../构件设计/数据库设计/sql/04_contract.sql) · `control_task`、`task_progress` | 待实现 | 待编写 |
 | [MOD-06 门户与认领](MOD-06.md) | 申请、授权与本人展示 | [审核事务](../构件设计/数据库设计/sql/02_rules.sql) · `decide_claim` | 待实现 | 待编写 |
 | [MOD-07 纠错与通知](MOD-07.md) | 纠错、申诉、通知与办理记录 | [修订与投递](../构件设计/数据库设计/sql/04_contract.sql) · `revision_guard`、`check_delivery` | 待实现 | 待编写 |
@@ -27,7 +27,8 @@
 
 [DEV-05 / #17](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/17) 提供[本地迁移命令](../../scripts/migrate.py)。迁移文件位于 `backend/db/migration/`，可通过[命令测试](../../scripts/test_migrate.py)和[数据库迁移验证](../测试与验证指南.md#数据库迁移验证)复查账号权限、升级和重复启动。
 
-[STAT-01 / #63](https://github.com/QzlabQ/ScholorFlow/issues/63) 已在 `backend/scholar-statistics` 提供公开统计服务、成果和关系去重、筛选、年度覆盖和一致读取入口；回归测试覆盖 T-12、T-27。机构排名、合作网络与缓存仍由 STAT-02、STAT-03 实现。
+在 `backend/scholar-statistics/src/test/java/org/scholarflow/statistics/` 下可以找到年度覆盖、并列名次和合作次数的测试（T-12、T-27）。网站的 `RelationsController` 提供机构榜与合作网络，`backend/scholar-web/src/test/java/org/scholarflow/web/http/RelationsIT.java` 用两个来源收录的同一篇论文，核对同名作者、发表后换校和论文撤回对结果的影响（T-27、T-28）。缓存由 STAT-03 实现。
+
 [DEV-12 / #24](https://github.com/QzlabQ/ScholorFlow/issues/24) 的[后端检查](../测试与验证指南.md#后端检查与报告)包含 T-20 事务回滚（`backend/scholar-web/src/test/java/org/scholarflow/web/TransactionIT.java`）、T-22 [并发验证](../构件设计/数据库设计/tests/concurrency.py)和 MOD-03 检索测试（`tests/integration/test_local_search.py`）。[覆盖率测试](../../scripts/test_backend_coverage.py)核对各模块的最低要求与报告缺失时的处理。
 
 ## 共同约定
