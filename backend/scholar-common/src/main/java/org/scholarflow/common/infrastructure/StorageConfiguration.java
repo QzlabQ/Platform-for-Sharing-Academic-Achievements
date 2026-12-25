@@ -49,6 +49,7 @@ public final class StorageConfiguration {
                 }
             }
             var config = configuration(env.getProperty("SF_OBS_ENDPOINT", ""));
+            requireVersioningDisabled(env);
             return new HuaweiObsStorage(
                     () -> new ObsClient(new EcsObsCredentialsProvider(0), config), area, selected);
         }
@@ -82,6 +83,16 @@ public final class StorageConfiguration {
             throw new IllegalStateException(name);
         }
         return value;
+    }
+
+    private static void requireVersioningDisabled(Environment env) {
+        String configured =
+                env.getProperty(
+                        "scholarflow.storage.versioning",
+                        env.getProperty("SF_OBS_VERSIONING", ""));
+        if (!"disabled".equalsIgnoreCase(configured)) {
+            throw new IllegalStateException("SF_OBS_VERSIONING");
+        }
     }
 
     private static ObsConfiguration configuration(String endpoint) {

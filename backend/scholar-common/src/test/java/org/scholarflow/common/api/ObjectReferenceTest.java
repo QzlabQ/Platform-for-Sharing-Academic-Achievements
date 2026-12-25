@@ -34,6 +34,9 @@ class ObjectReferenceTest {
         new ObjectReference(
                 ObjectReference.Area.SOURCE,
                 "batch/00000000-0000-4000-8000-000000000001/" + "1".repeat(64));
+        new ObjectReference(
+                ObjectReference.Area.SOURCE, "batch/5d62cbcf-fecb-463a-8afd-123456789012.csv");
+        new ObjectReference(ObjectReference.Area.SOURCE, "batch/" + "a".repeat(64) + ".jsonl");
     }
 
     @Test

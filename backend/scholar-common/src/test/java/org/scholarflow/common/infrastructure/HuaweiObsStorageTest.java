@@ -269,11 +269,26 @@ class HuaweiObsStorageTest {
                         .withProperty("scholarflow.storage.type", "obs")
                         .withProperty("SF_OBS_SOURCE_BUCKET", "sources")
                         .withProperty("SF_OBS_PROOF_BUCKET", "sources")
+                        .withProperty("SF_OBS_VERSIONING", "disabled")
                         .withProperty("SF_OBS_ENDPOINT", "http://example.invalid");
         env.setActiveProfiles("demo");
         assertThatThrownBy(() -> StorageConfiguration.create(env, Area.PROOF))
                 .hasMessage("SF_OBS_PROOF_BUCKET");
         assertThatThrownBy(() -> StorageConfiguration.create(env, Area.SOURCE))
                 .hasMessage("SF_OBS_ENDPOINT");
+    }
+
+    @Test
+    void rejectsObsVersioningUnlessExplicitlyDisabled() {
+        var env =
+                new MockEnvironment()
+                        .withProperty("scholarflow.storage.type", "obs")
+                        .withProperty("SF_OBS_SOURCE_BUCKET", "sources")
+                        .withProperty("SF_OBS_PROOF_BUCKET", "proofs")
+                        .withProperty("SF_OBS_ENDPOINT", "https://obs.example.invalid")
+                        .withProperty("SF_OBS_VERSIONING", "enabled");
+        env.setActiveProfiles("demo");
+        assertThatThrownBy(() -> StorageConfiguration.create(env, Area.SOURCE))
+                .hasMessage("SF_OBS_VERSIONING");
     }
 }

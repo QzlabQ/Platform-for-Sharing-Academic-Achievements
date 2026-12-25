@@ -10,7 +10,9 @@ public record ObjectReference(Area area, String key) {
     private static final Pattern PHONE =
             Pattern.compile("(?<![0-9])(?:[0-9][._-]?){10,15}(?![0-9])");
     private static final Pattern IDENTIFIER =
-            Pattern.compile("(?i)[0-9a-f]{64}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}");
+            Pattern.compile(
+                    "(?i)(?:[0-9a-f]{64}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})"
+                            + "(?:\\.[a-z0-9]{1,16})?");
 
     private static boolean invalidSegment(String segment) {
         if (!SEGMENT.matcher(segment).matches()) return true;
