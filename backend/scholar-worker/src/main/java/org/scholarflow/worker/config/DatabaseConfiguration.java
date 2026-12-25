@@ -20,6 +20,10 @@ class DatabaseConfiguration {
                             "SF_DB_WORKER_USER",
                             "SF_DB_WORKER_PASSWORD",
                             "SF_SEARCH_URL")) {
+                // 演示环境先开通网站和数据库，检索集群单独接入。
+                if (variable.equals("SF_SEARCH_URL") && environment.matchesProfiles("demo")) {
+                    continue;
+                }
                 if (environment.getProperty(variable, "").isBlank()) {
                     throw new IllegalStateException(variable);
                 }
