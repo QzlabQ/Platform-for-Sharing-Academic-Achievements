@@ -23,9 +23,9 @@ public record FileSource(
         if (file.area() != ObjectReference.Area.SOURCE
                 || version.isBlank()
                 || name.isBlank()
-                || name.length() > 200
+                || name.codePointCount(0, name.length()) > 200
                 || licenseNote.isBlank()
-                || licenseNote.length() > 2000) {
+                || licenseNote.codePointCount(0, licenseNote.length()) > 2_000) {
             throw new IllegalArgumentException("Invalid registered file source");
         }
         Objects.requireNonNull(collectedAt);

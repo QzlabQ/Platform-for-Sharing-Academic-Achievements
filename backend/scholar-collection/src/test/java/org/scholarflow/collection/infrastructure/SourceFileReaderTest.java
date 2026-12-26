@@ -7,6 +7,7 @@ import static org.scholarflow.processing.api.AchievementType.*;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -141,6 +142,50 @@ class SourceFileReaderTest {
         assertEquals("仅测试", metadata.licenseNote());
         assertEquals("conf/sim/p1", metadata.sourceRecordId().orElseThrow());
         assertEquals(Instant.EPOCH, metadata.collectedAt());
+    }
+
+    @Test
+    void projectAmountsOneCentApartRemainDistinct() throws IOException {
+        String project = sample("D05.jsonl").strip().replaceFirst("\\{", "{\"amount\":%s,");
+        String first = "123456789012345.68";
+        String second = "123456789012345.69";
+        read(source(PROJECT, JSONL), project.formatted(first) + "\n" + project.formatted(second));
+        var original = saved.getFirst().fields();
+        var revision = saved.getLast().fields();
+        assertNotEquals(original, revision);
+        assertEquals(new BigDecimal(first), original.get("amount").decimalValue());
+        assertEquals(new BigDecimal(second), revision.get("amount").decimalValue());
+    }
+
+    @Test
+    void onlyCsvSplitsPrincipalOnPipes() throws IOException {
+        String project = sample("D05.jsonl").strip().replace("模拟林甲", "甲|乙");
+        read(source(PROJECT, JSONL), project + "\n" + project.replace("\"甲|乙\"", "[\"甲|乙\"]"));
+        assertEquals(List.of("甲|乙"), saved.getFirst().people());
+        assertEquals(List.of("甲|乙"), saved.getLast().people());
+        read(
+                source(PROJECT, CSV),
+                HEADER.replace("authors", "principal,institutions")
+                        + ROW.replace("D02", "D05").replace("A|B", "甲|乙,单位"));
+        assertEquals(List.of("甲", "乙"), saved.getLast().people());
+    }
+
+    @Test
+    void sourceLimitsCountUnicodeCodePointsThroughMetadata() throws IOException {
+        String name = "甲".repeat(199) + "𠮷";
+        String note = "乙".repeat(1999) + "𠮷";
+        var file = source(PAPER, CSV).file();
+        var registered = new FileSource(file, "sim-v1", name, Instant.EPOCH, note, PAPER, CSV);
+        var batch = read(registered, HEADER + ROW.replace("模拟D02", name));
+        var metadata = batch.input().orElseThrow().rows().getFirst().source();
+        assertEquals(name, metadata.sourceName());
+        assertEquals(note, metadata.licenseNote());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new FileSource(file, "sim-v1", name + "甲", Instant.EPOCH, note, PAPER, CSV));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new FileSource(file, "sim-v1", name, Instant.EPOCH, note + "乙", PAPER, CSV));
     }
 
     @Test

@@ -35,6 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 public final class SourceFileReader implements Closeable {
     private static final JsonMapper JSON =
             JsonMapper.builder()
+                    .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
                     .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
                     .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
                     .build();
@@ -228,10 +229,11 @@ public final class SourceFileReader implements Closeable {
     private List<String> values(JsonNode fields, String key) {
         JsonNode node = fields.get(key);
         if (node == null || node.isNull()) return List.of();
-        if (node.isString() && (csv != null || key.equals("principal"))) {
-            return node.asString().isBlank()
-                    ? List.of()
-                    : List.of(node.asString().split("[|]", -1));
+        boolean csvFormat = source.format() == FileSource.Format.CSV;
+        if (node.isString() && (csvFormat || key.equals("principal"))) {
+            String value = node.asString();
+            if (value.isBlank()) return List.of();
+            return csvFormat ? List.of(value.split("[|]", -1)) : List.of(value);
         }
         if (!node.isArray()) throw new IllegalArgumentException();
         List<String> names = new ArrayList<>();
