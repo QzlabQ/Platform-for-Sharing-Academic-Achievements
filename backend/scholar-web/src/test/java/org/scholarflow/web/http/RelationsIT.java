@@ -8,6 +8,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.sql.Statement;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -97,15 +98,57 @@ class RelationsIT {
                         .isEqualTo("INVALID_INPUT");
             }
 
+            // 同一公开版本的资料时间不随请求变化。
+            assertThat(network.get("updated_at")).isEqualTo(ranks.get("updated_at"));
+            assertThat(get(client, "collaborations", 200).get("updated_at"))
+                    .isEqualTo(network.get("updated_at"));
+
+            seed.executeUpdate(
+                    """
+                    UPDATE achievement_institution SET institution_id=(SELECT id FROM institution WHERE name='C')
+                    WHERE institution_id=(SELECT id FROM institution WHERE name='A')
+                    """);
+            var reassigned = get(client, "institutions", 200);
+            assertThat(reassigned.at("/items/0/name").asString()).isEqualTo("B");
+            assertThat(reassigned.at("/items/1/name").asString()).isEqualTo("C");
+            assertNewVersion(ranks, reassigned);
+
+            seed.executeUpdate(
+                    """
+                    UPDATE scholar SET is_public=false
+                    WHERE id=(SELECT scholar_id FROM contribution WHERE position_no=2)
+                    """);
+            var hidden = get(client, "collaborations", 200);
+            assertThat(hidden.get("sample_count").intValue()).isOne();
+            assertThat(hidden.get("edges").size()).isZero();
+            assertNewVersion(reassigned, hidden);
+
+            seed.executeUpdate(
+                    """
+                    UPDATE scholar SET is_public=true
+                    WHERE id=(SELECT scholar_id FROM contribution WHERE position_no=2)
+                    """);
+            var restored = get(client, "collaborations", 200);
+            assertThat(restored.get("edges").size()).isOne();
+            assertNewVersion(hidden, restored);
+
             seed.executeUpdate(
                     "UPDATE achievement SET visibility='private', record_version=record_version+1");
             var withdrawn = get(client, "collaborations", 200);
-            assertThat(withdrawn.get("data_version").longValue())
-                    .isGreaterThan(network.get("data_version").longValue());
+            assertNewVersion(restored, withdrawn);
             assertThat(withdrawn.get("sample_count").intValue()).isZero();
             assertThat(withdrawn.get("edges").size()).isZero();
-            assertThat(get(client, "institutions", 200).get("items").size()).isZero();
+            var empty = get(client, "institutions", 200);
+            assertThat(empty.get("items").size()).isZero();
+            assertThat(empty.get("updated_at")).isEqualTo(withdrawn.get("updated_at"));
         }
+    }
+
+    private static void assertNewVersion(JsonNode before, JsonNode after) {
+        assertThat(after.get("data_version").longValue())
+                .isGreaterThan(before.get("data_version").longValue());
+        assertThat(Instant.parse(after.get("updated_at").asString()))
+                .isAfter(Instant.parse(before.get("updated_at").asString()));
     }
 
     private JsonNode get(HttpClient client, String path, int status) throws Exception {

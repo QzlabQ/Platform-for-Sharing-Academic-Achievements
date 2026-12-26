@@ -61,9 +61,14 @@ public final class JdbcStatisticsRepository implements StatisticsRepository {
     }
 
     private StatisticsSnapshot loadInTransaction(Optional<StatisticsQuery> annualQuery) {
-        long dataVersion =
-                jdbc.sql("SELECT version FROM cache_epoch WHERE namespace = 'public'")
-                        .query(Long.class)
+        // 关系变更和撤回都会推进公开版本，即使没有剩余公开成果也能读取更新时间。
+        PublicVersion version =
+                jdbc.sql("SELECT version, updated_at FROM cache_epoch WHERE namespace = 'public'")
+                        .query(
+                                (rs, row) ->
+                                        new PublicVersion(
+                                                rs.getLong("version"),
+                                                rs.getTimestamp("updated_at").toInstant()))
                         .single();
 
         Map<UUID, MutableWork> works = new LinkedHashMap<>();
@@ -156,16 +161,11 @@ public final class JdbcStatisticsRepository implements StatisticsRepository {
                 .list();
 
         Map<Integer, AnnualCoverage> coverage =
-                annualQuery.map(q -> annualCoverage(q, dataVersion)).orElseGet(Map::of);
+                annualQuery.map(q -> annualCoverage(q, version.number())).orElseGet(Map::of);
         List<PublicWork> immutableWorks = works.values().stream().map(MutableWork::build).toList();
-        Instant updatedAt =
-                immutableWorks.stream()
-                        .map(PublicWork::updatedAt)
-                        .max(Instant::compareTo)
-                        .orElse(Instant.EPOCH);
         return new StatisticsSnapshot(
-                dataVersion,
-                updatedAt,
+                version.number(),
+                version.updatedAt(),
                 immutableWorks,
                 domainNames,
                 institutionNames,
@@ -257,6 +257,8 @@ public final class JdbcStatisticsRepository implements StatisticsRepository {
     private static String sortedIds(Set<UUID> values) {
         return String.join(",", values.stream().map(UUID::toString).sorted().toList());
     }
+
+    private record PublicVersion(long number, Instant updatedAt) {}
 
     private record WorkRow(UUID id, AchievementType type, Integer year, Instant updatedAt) {}
 

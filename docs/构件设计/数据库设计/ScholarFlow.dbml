@@ -537,6 +537,7 @@ Table scholar.search_snapshot {
 Table scholar.cache_epoch {
   namespace "text" [pk, not null, note: '分类或公开资料']
   version "bigint" [not null, default: `1`, note: '对应范围的当前版本']
+  updated_at "timestamptz" [not null, default: `clock_timestamp()`, note: '当前版本的更新时间']
   Note: '公开结果的缓存版本'
 }
 
