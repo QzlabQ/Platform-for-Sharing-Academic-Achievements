@@ -4,7 +4,7 @@ import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Optional;
 
-final class Normalization {
+public final class Normalization {
     private Normalization() {}
 
     static String display(String value) {
@@ -14,7 +14,7 @@ final class Normalization {
         return Normalizer.normalize(value, Normalizer.Form.NFC).strip();
     }
 
-    static String comparison(String value) {
+    public static String comparison(String value) {
         if (value == null) {
             return "";
         }
@@ -22,7 +22,7 @@ final class Normalization {
         return caseFold(collapseWhitespace(normalized));
     }
 
-    static Optional<String> doi(String raw) {
+    public static Optional<String> doi(String raw) {
         if (raw == null) {
             return Optional.empty();
         }
@@ -47,7 +47,7 @@ final class Normalization {
                 : Optional.empty();
     }
 
-    static Optional<String> orcid(String raw) {
+    public static Optional<String> orcid(String raw) {
         if (raw == null) {
             return Optional.empty();
         }

@@ -11,7 +11,7 @@
 | 规范 | 负责的功能 | 已有设计或验证入口 | 业务代码及提交 | 业务测试 |
 | --- | --- | --- | --- | --- |
 | [MOD-01 数据清洗](MOD-01.md) | 来源记录转为可比对的资料 | [原件与行明细](../构件设计/数据库设计/sql/01_schema.sql) · `processing_entry` | [PROC-02 / #51](https://github.com/QzlabQ/ScholorFlow/issues/51)：`scholar-processing` 的 `RecordCleaner`、`CleaningService`、`RawRecord`，其余待实现 | `backend/scholar-processing/src/test/java/org/scholarflow/processing/cleaning/` 下的清洗测试；T-02、T-03、T-13 |
-| [MOD-02 去重与消歧](MOD-02.md) | 匹配、署名确认、合并与公开审核 | [合并约束](../构件设计/数据库设计/sql/02_rules.sql) · `validate_merge` | 待实现 | 待编写 |
+| [MOD-02 去重与消歧](MOD-02.md) | 匹配、署名确认、合并与公开审核 | [合并约束](../构件设计/数据库设计/sql/02_rules.sql) · `validate_merge` | [PROC-03 / #52](https://github.com/QzlabQ/ScholorFlow/issues/52) 在 `scholar-processing` 提供 `RecordMatcher` 和 `MatchingService`。人工决定与写入另行实现 | `backend/scholar-processing/src/test/java/org/scholarflow/processing/matching/` 下的 `WorkMatchingTest` 和 `ScholarMatchingTest` 覆盖 T-02、T-04、T-05、T-06、T-13、T-14、T-28 的候选计算 |
 | [MOD-03 公开检索](MOD-03.md) | 索引同步、查询、详情与分页 | [成果分页](../构件设计/数据库设计/sql/03_query.sql) · `verify_work_page` | 待实现 | 待编写 |
 | [MOD-04 统计分析](MOD-04.md) | 年度统计、机构排名与合作网络 | [统计视图](../构件设计/数据库设计/sql/02_rules.sql) · `institution_ranking`、`collaboration` | 待实现 | 待编写 |
 | [MOD-05 采集与更新](MOD-05.md) | 来源、导入、调度与恢复 | [任务控制](../构件设计/数据库设计/sql/04_contract.sql) · `control_task`、`task_progress` | 待实现 | 待编写 |
