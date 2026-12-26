@@ -74,20 +74,22 @@ public final class JdbcSessionStore implements SessionStore {
     }
 
     @Override
-    public void revoke(String tokenDigest) {
+    public void revoke(String tokenDigest, Instant revokedAt) {
         jdbc.sql(
-                        "UPDATE scholar.access_session SET revoked_at=clock_timestamp() "
+                        "UPDATE scholar.access_session SET revoked_at=GREATEST(:revokedAt, issued_at) "
                                 + "WHERE token_digest=:digest AND revoked_at IS NULL")
                 .param("digest", tokenDigest)
+                .param("revokedAt", java.sql.Timestamp.from(revokedAt))
                 .update();
     }
 
     @Override
-    public void revokeAll(UUID accountId) {
+    public void revokeAll(UUID accountId, Instant revokedAt) {
         jdbc.sql(
-                        "UPDATE scholar.access_session SET revoked_at=clock_timestamp() "
+                        "UPDATE scholar.access_session SET revoked_at=GREATEST(:revokedAt, issued_at) "
                                 + "WHERE account_id=:accountId AND revoked_at IS NULL")
                 .param("accountId", accountId)
+                .param("revokedAt", java.sql.Timestamp.from(revokedAt))
                 .update();
     }
 

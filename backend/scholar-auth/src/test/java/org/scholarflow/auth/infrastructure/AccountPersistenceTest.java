@@ -223,6 +223,28 @@ class AccountPersistenceTest {
     }
 
     @Test
+    void immediatelyRevokesCurrentAndAllDeviceSessions() {
+        String name = name();
+        Account account = accounts.createResearcher(name, "example-password");
+        var current = sessions.login(name, "example-password", false);
+        var otherDevice = sessions.login(name, "example-password", false);
+
+        sessions.logout(current.token());
+        assertThat(sessions.resolve(current.token())).isEmpty();
+        assertThat(sessions.resolve(otherDevice.token())).isPresent();
+
+        sessions.logoutAll(account.id());
+        assertThat(sessions.resolve(otherDevice.token())).isEmpty();
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT bool_and(revoked_at >= issued_at) FROM scholar.access_session WHERE account_id=?")
+                                .param(account.id())
+                                .query(Boolean.class)
+                                .single())
+                .isTrue();
+    }
+
+    @Test
     void concurrentDuplicateCreatesExactlyOneAccountAndCredential() throws Exception {
         String name = name();
         CountDownLatch start = new CountDownLatch(1);

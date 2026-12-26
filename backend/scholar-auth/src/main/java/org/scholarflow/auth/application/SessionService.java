@@ -62,12 +62,12 @@ public final class SessionService implements Sessions {
 
     @Override
     public void logout(String rawToken) {
-        if (validTokenShape(rawToken)) store.revoke(digest(rawToken));
+        if (validTokenShape(rawToken)) store.revoke(digest(rawToken), clock.instant());
     }
 
     @Override
     public void logoutAll(UUID accountId) {
-        store.revokeAll(accountId);
+        store.revokeAll(accountId, clock.instant());
     }
 
     private SessionGrant issue(Account account, boolean rememberMe) {

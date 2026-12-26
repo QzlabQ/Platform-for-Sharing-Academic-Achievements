@@ -193,8 +193,12 @@ class ApiContractTest {
     }
 
     private Cookie device(String password, UUID id) throws Exception {
+        return device("portal_owner", password, id);
+    }
+
+    private Cookie device(String loginName, String password, UUID id) throws Exception {
         var result =
-                signIn("portal_owner", password)
+                signIn(loginName, password)
                         .andExpect(status().isCreated())
                         .andExpect(jsonPath("$.account.account_id").value(id.toString()))
                         .andReturn();
@@ -260,6 +264,32 @@ class ApiContractTest {
         for (var cookie : java.util.List.of(first, second)) {
             mvc.perform(get(current).cookie(cookie)).andExpect(status().isUnauthorized());
         }
+    }
+
+    @Test
+    void immediatelyLogsOutOnlyTheCurrentDevice() throws Exception {
+        var password = UUID.randomUUID().toString();
+        var owner =
+                context.getBean(org.scholarflow.auth.api.Accounts.class)
+                        .createResearcher(
+                                "current_logout_"
+                                        + UUID.randomUUID()
+                                                .toString()
+                                                .replace("-", "")
+                                                .substring(0, 16),
+                                password);
+        var first = device(owner.loginName(), password, owner.id());
+        var second = device(owner.loginName(), password, owner.id());
+
+        mvc.perform(
+                        delete(SESSIONS + "/current")
+                                .secure(true)
+                                .cookie(first)
+                                .header("Origin", "https://localhost")
+                                .header("X-CSRF-Token", token(first)))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(SESSIONS + "/current").cookie(first)).andExpect(status().isUnauthorized());
+        mvc.perform(get(SESSIONS + "/current").cookie(second)).andExpect(status().isOk());
     }
 
     @Test

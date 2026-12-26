@@ -77,8 +77,17 @@ class SessionServiceTest {
         service.logout(token);
         String digest = SessionService.digest(token);
         verify(store).findValid(digest);
-        verify(store).revoke(digest);
+        verify(store).revoke(digest, NOW);
         assertThat(digest).hasSize(64).doesNotContain(token);
+    }
+
+    @Test
+    void logoutAllUsesTheApplicationClockForImmediateRevocation() {
+        UUID accountId = researcher.id();
+
+        service.logoutAll(accountId);
+
+        verify(store).revokeAll(accountId, NOW);
     }
 
     private static Account account(Set<Account.Role> roles) {

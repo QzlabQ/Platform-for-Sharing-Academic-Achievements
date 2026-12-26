@@ -18,9 +18,9 @@ public interface SessionStore {
 
     void lockAccount(UUID accountId);
 
-    void revoke(String tokenDigest);
+    void revoke(String tokenDigest, Instant revokedAt);
 
-    void revokeAll(UUID accountId);
+    void revokeAll(UUID accountId, Instant revokedAt);
 
     record Row(UUID id, Account account, Instant expiresAt) {}
 }
