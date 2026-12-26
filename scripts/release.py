@@ -308,10 +308,22 @@ def deploy_sequence(
             raise
         print("网站发布失败，已尝试恢复旧版采集程序。", file=sys.stderr)
         raise
-    version = check_web(web_host, web_dir)
-    if version != commit:
-        raise ReleaseError("网站主机已部署版本与发布包不一致，采集保持停止")
-    action(worker_host, worker_dir, "deploy-worker")
+    updated = [(web_host, web_dir, "web")]
+    try:
+        if check_web(web_host, web_dir) != commit:
+            raise ReleaseError("网站主机已部署版本与发布包不一致")
+        # SSH 断开时，远端可能已经完成更新。按本次提交核对后再回退。
+        updated.append((worker_host, worker_dir, "worker"))
+        action(worker_host, worker_dir, "deploy-worker")
+    except ReleaseError as failure:
+        failed = []
+        for host, folder, role in reversed(updated):
+            try:
+                action(host, folder, "rollback-" + role)
+            except ReleaseError:
+                failed.append(role)
+        result = f"{'、'.join(failed)} 回退未确认" if failed else "已执行回退"
+        raise ReleaseError(f"{failure}。{result}，请核对双机状态后再恢复任务领取") from failure
 
 
 def deploy(args: argparse.Namespace) -> None:
@@ -372,13 +384,23 @@ def update_env_tag(path: Path, commit: str) -> str:
 
 def docker_compose(role: str, tag: str, action: list[str]) -> subprocess.CompletedProcess[str]:
     compose, env_name = ROLE_CONFIG[role]
+    if tag == "unused":
+        # 首次部署尚无 current-worker，此时只查询容器状态。
+        current = INSTALL_ROOT / f"current-{role}"
+        folder = current.resolve() if current.is_symlink() else ROOT
+    elif HEX_40.fullmatch(tag):
+        folder = RELEASE_ROOT / tag
+    else:
+        raise ReleaseError(f"{role} 镜像版本无效")
+    if not (folder / compose).is_file():
+        raise ReleaseError(f"缺少 {role} 对应版本的 Compose 配置")
     env_file = STATE_ROOT / f"{env_name}.env"
     if not env_file.is_file():
         raise ReleaseError(f"缺少主机配置：{env_file}")
     environment = dict(os.environ, SF_IMAGE_TAG=tag)
-    command = ["docker", "compose", "--env-file", str(env_file), "-f", str(ROOT / compose), *action]
+    command = ["docker", "compose", "--env-file", str(env_file), "-f", str(folder / compose), *action]
     try:
-        return subprocess.run(command, cwd=ROOT, env=environment, text=True, capture_output=True, check=True)
+        return subprocess.run(command, cwd=folder, env=environment, text=True, capture_output=True, check=True)
     except (OSError, subprocess.CalledProcessError) as error:
         raise ReleaseError(f"{role} Compose 操作失败") from error
 
@@ -393,7 +415,7 @@ def host_verify(args: argparse.Namespace) -> None:
                 raise ReleaseError("主机上的镜像摘要与发布清单不符")
     except (OSError, subprocess.CalledProcessError) as error:
         raise ReleaseError("主机无法加载或核对发布镜像") from error
-    print("发布包和四个镜像均已核验")
+    print("发布包和五个镜像均已核验")
 
 
 def host_migrate(release: Path, manifest: dict[str, Any]) -> None:
@@ -473,17 +495,39 @@ def host_deploy(args: argparse.Namespace, role: str) -> None:
 
 
 def host_rollback(args: argparse.Namespace, role: str) -> None:
+    active_file = STATE_ROOT / f"active-{role}-sha"
+    current = INSTALL_ROOT / f"current-{role}"
+    # SHA 记录本身可能就是核验失败的原因，优先核对实际发布目录。
+    if current.is_symlink():
+        installed = current.resolve()
+        if installed.parent != RELEASE_ROOT or not HEX_40.fullmatch(installed.name):
+            raise ReleaseError(f"{role} 当前发布目录无效")
+        active_tag = installed.name
+    else:
+        active_tag = active_file.read_text(encoding="utf-8").strip() if active_file.is_file() else ""
+    # 人工回退从 current-* 调用，自动回退只撤销本次发布。
+    automatic = args.release != current
+    if automatic and (not HEX_40.fullmatch(args.release.name) or args.release.parent != RELEASE_ROOT):
+        raise ReleaseError("自动回退的发布目录无效")
+    if automatic and args.release.name != active_tag:
+        raise ReleaseError(f"{role} 当前版本与本次发布不符，停止回退")
     previous = STATE_ROOT / f"previous-{role}-tag"
     if not previous.is_file():
         raise ReleaseError(f"没有可恢复的 {role} 版本记录")
     tag = previous.read_text(encoding="utf-8").strip()
+    if not tag and automatic:
+        docker_compose(role, active_tag, ["down"])
+        update_env_tag(STATE_ROOT / f"{role}.env", "")
+        current.unlink(missing_ok=True)
+        active_file.unlink(missing_ok=True)
+        previous.unlink()
+        print(f"{role} 首次部署已撤销")
+        return
     if not HEX_40.fullmatch(tag):
         raise ReleaseError("先前版本标记无效")
     target = RELEASE_ROOT / tag
     if not target.is_dir():
         raise ReleaseError("先前版本的发布包已不存在")
-    active_file = STATE_ROOT / f"active-{role}-sha"
-    active_tag = active_file.read_text(encoding="utf-8").strip() if active_file.is_file() else ""
     update_env_tag(STATE_ROOT / f"{role}.env", tag)
     try:
         docker_compose(role, tag, ["config", "--quiet"])
@@ -496,7 +540,6 @@ def host_rollback(args: argparse.Namespace, role: str) -> None:
             except ReleaseError:
                 pass
         raise ReleaseError(f"{role} 回退健康检查失败，已尝试恢复当前版本")
-    current = INSTALL_ROOT / f"current-{role}"
     temporary_link = current.with_name(current.name + ".new")
     temporary_link.unlink(missing_ok=True)
     temporary_link.symlink_to(target, target_is_directory=True)
@@ -538,7 +581,8 @@ def run_mock() -> dict[str, Any]:
 
     for name in (
         "web-failure-keeps-worker-old", "web-version-mismatch-keeps-worker-stopped",
-        "staged-open-and-match-version", "worker-failure-rolls-back-worker",
+        "staged-open-and-match-version", "worker-failure-rolls-back-both",
+        "web-version-read-failure", "worker-reply-lost",
     ):
         web, worker = MockHost("web", old), MockHost("worker", old)
         events: list[str] = []
@@ -560,8 +604,11 @@ def run_mock() -> dict[str, Any]:
                     raise ReleaseError("simulated web health failure")
                 target.previous = target.version
                 target.version = new
+            elif action_name in ("rollback-web", "rollback-worker"):
+                if target.version == new:
+                    target.version = target.previous
             elif action_name == "deploy-worker":
-                if name == "worker-failure-rolls-back-worker":
+                if name == "worker-failure-rolls-back-both":
                     target.previous = target.version
                     target.version = old
                     target.running = True
@@ -569,11 +616,15 @@ def run_mock() -> dict[str, Any]:
                 target.previous = target.version
                 target.version = new
                 target.running = True
+                if name == "worker-reply-lost":
+                    raise ReleaseError("simulated lost worker response")
             return ""
 
         def mock_check(host: str, folder: str) -> str:
             del host, folder
             events.append("web-health-check")
+            if name == "web-version-read-failure":
+                raise ReleaseError("simulated version read failure")
             if name == "web-version-mismatch-keeps-worker-stopped":
                 return old
             return web.version
@@ -585,12 +636,14 @@ def run_mock() -> dict[str, Any]:
                 pass
         if name == "web-failure-keeps-worker-old":
             passed = web.version == old and worker.version == old and worker.running
-        elif name == "web-version-mismatch-keeps-worker-stopped":
-            passed = web.version == new and worker.version == old and not worker.running
+        elif name in ("web-version-mismatch-keeps-worker-stopped", "web-version-read-failure"):
+            passed = (web.version == worker.version == old and not worker.running
+                      and events[-1] == "rollback-web" and "deploy-worker" not in events)
         elif name == "staged-open-and-match-version":
             passed = web.version == new and worker.version == new and worker.running
         else:
-            passed = web.version == new and worker.version == old and worker.running
+            passed = (web.version == worker.version == old and worker.running
+                      and events[-3:] == ["deploy-worker", "rollback-worker", "rollback-web"])
         report["scenarios"].append({"name": name, "passed": passed, "events": events})
     report["passed"] = all(row["passed"] for row in report["scenarios"])
     return report

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tarfile
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -196,7 +197,7 @@ class ReleaseTests(unittest.TestCase):
             (state / "worker.env").write_text("SF_IMAGE_TAG=" + "b" * 40 + "\n")
             (state / "previous-worker-tag").write_text("a" * 40 + "\n")
             (state / "active-worker-sha").write_text("b" * 40 + "\n")
-            args = type("Args", (), {})()
+            args = SimpleNamespace(release=root / "opt/scholarflow/current-worker")
             operations = []
 
             def fail_old(role, tag, action):
@@ -214,10 +215,105 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(operations[-1], ("b" * 40, "up"))
             self.assertEqual((state / "active-worker-sha").read_text(), "b" * 40 + "\n")
 
+    def test_rollback_runs_previous_compose_and_updates_version(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            state, releases = root / "etc", root / "releases"
+            old, new = "a" * 40, "b" * 40
+            for tag in (old, new):
+                put(releases / tag / "deploy/web/compose.yaml", f"name: web-{tag}".encode())
+            put(state / "web.env", f"SF_IMAGE_TAG={new}\n".encode())
+            put(state / "previous-web-tag", old.encode())
+            put(state / "active-web-sha", new.encode())
+            current = root / "current-web"
+            with patch.object(release, "STATE_ROOT", state), \
+                 patch.object(release, "INSTALL_ROOT", root), \
+                 patch.object(release, "RELEASE_ROOT", releases), \
+                 patch.object(release, "ROOT", releases / new), \
+                 patch.object(release.subprocess, "run") as run, \
+                 patch.object(Path, "symlink_to", autospec=True) as link:
+                # Windows 普通用户可能没有创建符号链接的权限。
+                link.side_effect = lambda path, target, **kw: path.write_text(str(target))
+                release.host_rollback(SimpleNamespace(release=current), "web")
+                self.assertEqual(run.call_count, 2)
+                for call in run.call_args_list:
+                    command = call.args[0]
+                    self.assertEqual(Path(command[command.index("-f") + 1]),
+                                     releases / old / "deploy/web/compose.yaml")
+                    self.assertEqual(call.kwargs["cwd"], releases / old)
+                    self.assertEqual(call.kwargs["env"]["SF_IMAGE_TAG"], old)
+                self.assertEqual(current.read_text(), str(releases / old))
+                self.assertEqual((state / "active-web-sha").read_text().strip(), old)
+                self.assertEqual((state / "web.env").read_text().strip(), f"SF_IMAGE_TAG={old}")
+
+    def test_automatic_rollback_never_reverts_an_already_restored_worker(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            put(root / "active-worker-sha", b"a" * 40)
+            put(root / "previous-worker-tag", b"c" * 40)
+            args = SimpleNamespace(release=root / ("b" * 40))
+            with patch.object(release, "STATE_ROOT", root), \
+                 patch.object(release, "RELEASE_ROOT", root), \
+                 patch.object(release, "docker_compose") as compose:
+                with self.assertRaisesRegex(release.ReleaseError, "当前版本"):
+                    release.host_rollback(args, "worker")
+                compose.assert_not_called()
+
+    def test_mismatched_web_sha_uses_actual_release_link_for_recovery(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            tag = "b" * 40
+            package = root / "releases" / tag
+            put(root / "active-web-sha", b"wrong")
+            put(root / "previous-web-tag", b"\n")
+            put(root / "web.env", f"SF_IMAGE_TAG={tag}\n".encode())
+            with patch.object(release, "STATE_ROOT", root), \
+                 patch.object(release, "INSTALL_ROOT", root), \
+                 patch.object(release, "RELEASE_ROOT", root / "releases"), \
+                 patch.object(Path, "is_symlink", return_value=True), \
+                 patch.object(Path, "resolve", return_value=package), \
+                 patch.object(release, "docker_compose") as compose:
+                release.host_rollback(SimpleNamespace(release=package), "web")
+                compose.assert_called_once_with("web", tag, ["down"])
+
+    def test_first_release_is_stopped_only_by_automatic_rollback(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            tag = "b" * 40
+            put(root / "web.env", f"SF_IMAGE_TAG={tag}\n".encode())
+            put(root / "previous-web-tag", b"\n")
+            put(root / "active-web-sha", tag.encode())
+            put(root / "current-web", b"placeholder")
+            with patch.object(release, "STATE_ROOT", root), \
+                 patch.object(release, "INSTALL_ROOT", root), \
+                 patch.object(release, "RELEASE_ROOT", root / "releases"), \
+                 patch.object(release, "docker_compose") as compose:
+                with self.assertRaises(release.ReleaseError):
+                    release.host_rollback(SimpleNamespace(release=root / "current-web"), "web")
+                compose.assert_not_called()
+                release.host_rollback(SimpleNamespace(release=root / "releases" / tag), "web")
+                compose.assert_called_once_with("web", tag, ["down"])
+            self.assertFalse((root / "active-web-sha").exists())
+            self.assertFalse((root / "current-web").exists())
+            self.assertEqual((root / "web.env").read_text(), "SF_IMAGE_TAG=\n")
+
+    def test_worker_rollback_error_does_not_skip_web_rollback(self):
+        events = []
+
+        def action(host, folder, name):
+            events.append(name)
+            if name in ("deploy-worker", "rollback-worker"):
+                raise release.ReleaseError("worker unreachable")
+
+        with self.assertRaisesRegex(release.ReleaseError, "worker unreachable.*worker 回退未确认"):
+            release.deploy_sequence("web", "worker", "b" * 40, lambda host, tag: tag,
+                                    action, lambda host, folder: folder)
+        self.assertEqual(events[-2:], ["rollback-worker", "rollback-web"])
+
     def test_mock_exercises_staging_and_failure_cases(self):
         report = release.run_mock()
         self.assertTrue(report["passed"])
-        self.assertEqual(len(report["scenarios"]), 5)
+        self.assertEqual(len(report["scenarios"]), 7)
         self.assertTrue(all(row["passed"] for row in report["scenarios"]))
 
 
