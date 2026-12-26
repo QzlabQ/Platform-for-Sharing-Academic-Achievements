@@ -32,6 +32,7 @@ HEX_40 = re.compile(r"^[0-9a-f]{40}$")
 HEX_64 = re.compile(r"^sha256:[0-9a-f]{64}$")
 SHA_256 = re.compile(r"^[0-9a-f]{64}$")
 HOST = re.compile(r"^[A-Za-z0-9_.@:-]+$")
+MIGRATION_NAME = re.compile(r"^backend/db/migration/V([0-9]+)__[A-Za-z0-9_]+\.sql$")
 
 
 class ReleaseError(Exception):
@@ -56,7 +57,42 @@ def load_json(path: Path) -> dict[str, Any]:
     return value
 
 
-def validate_manifest(folder: Path) -> dict[str, Any]:
+def list_repo_migrations(commit: str | None = None, *, require_repo_default: bool = True) -> set[str] | None:
+    """获取目标提交对应的完整 Flyway 迁移文件清单。"""
+    if commit and (ROOT / ".git").exists():
+        try:
+            exists = subprocess.run(
+                ["git", "cat-file", "-e", f"{commit}^{{commit}}"],
+                cwd=ROOT, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            if exists.returncode == 0:
+                listed = subprocess.run(
+                    ["git", "ls-tree", "--name-only", commit, "backend/db/migration/"],
+                    cwd=ROOT, check=True, text=True, capture_output=True,
+                )
+                migrations = {
+                    line.strip() for line in listed.stdout.splitlines()
+                    if MIGRATION_NAME.fullmatch(line.strip())
+                }
+                if migrations:
+                    return migrations
+        except (OSError, subprocess.CalledProcessError):
+            pass
+    if not require_repo_default:
+        return None
+    migration_dir = ROOT / "backend/db/migration"
+    if migration_dir.is_dir():
+        migrations = {
+            f"backend/db/migration/{path.name}"
+            for path in migration_dir.iterdir()
+            if path.is_file() and MIGRATION_NAME.fullmatch(f"backend/db/migration/{path.name}")
+        }
+        if migrations:
+            return migrations
+    return None
+
+
+def validate_manifest(folder: Path, *, require_repo_default: bool = True) -> dict[str, Any]:
     manifest = load_json(folder / "release.json")
     if manifest.get("schema_version") != 1:
         raise ReleaseError("发布包版本不受支持")
@@ -95,16 +131,11 @@ def validate_manifest(folder: Path) -> dict[str, Any]:
     files = manifest.get("files")
     required = {
         "images.tar", "report.json", "deploy/web/compose.yaml",
-        "deploy/worker/compose.yaml", "backend/db/migration/V001__initial_schema.sql",
-        "backend/db/migration/V002__business_rules.sql",
-        "backend/db/migration/V003__queries.sql",
-        "backend/db/migration/V004__api_contract.sql",
-        "backend/db/migration/V005__accounts.sql",
-        "backend/db/permissions.sql",
+        "deploy/worker/compose.yaml", "backend/db/permissions.sql",
         "scripts/release.py",
     }
     if not isinstance(files, dict) or not required.issubset(files):
-        raise ReleaseError("发布包缺少镜像、报告、Compose 文件或迁移")
+        raise ReleaseError("发布包缺少镜像、报告、Compose 文件或权限脚本")
     actual_files = {
         path.relative_to(folder).as_posix()
         for path in folder.rglob("*")
@@ -121,11 +152,46 @@ def validate_manifest(folder: Path) -> dict[str, Any]:
         path = folder.joinpath(*relative.parts)
         if not path.is_file() or digest(path) != expected:
             raise ReleaseError(f"发布包文件摘要不符：{name}")
+
+    bundled_migrations = sorted(name for name in files if name.startswith("backend/db/migration/"))
+    if not bundled_migrations:
+        raise ReleaseError("发布包缺少数据库迁移脚本")
+    versions = []
+    for name in bundled_migrations:
+        match = MIGRATION_NAME.fullmatch(name)
+        if not match:
+            raise ReleaseError(f"数据库迁移文件名无效：{name}")
+        versions.append(int(match.group(1)))
+    versions.sort()
+    if versions != list(range(1, len(versions) + 1)):
+        raise ReleaseError("数据库迁移版本号不连续或存在重复")
+    if "migrations" in manifest:
+        declared = manifest["migrations"]
+        if (not isinstance(declared, list)
+                or any(not isinstance(item, str) for item in declared)
+                or len(declared) != len(set(declared))
+                or sorted(declared) != bundled_migrations):
+            raise ReleaseError("发布包迁移清单与实际迁移文件不一致")
+    expected_migrations = list_repo_migrations(manifest["commit"], require_repo_default=require_repo_default)
+    if expected_migrations is not None and set(bundled_migrations) != expected_migrations:
+        missing = sorted(expected_migrations - set(bundled_migrations))
+        extra = sorted(set(bundled_migrations) - expected_migrations)
+        details = []
+        if missing:
+            details.append("缺少 " + ", ".join(missing))
+        if extra:
+            details.append("多出 " + ", ".join(extra))
+        raise ReleaseError("发布包数据库迁移与目标提交不一致：" + "；".join(details))
+
     report = load_json(folder / "report.json")
     if set(report) != {"head_sha", "run_id", "rollback_compatible", "checks", "images"}:
         raise ReleaseError("测试报告包含不受支持的内容")
     if report.get("head_sha") != manifest["commit"] or str(report.get("run_id")) != str(manifest["run_id"]):
         raise ReleaseError("测试报告与发布包提交或运行编号不一致")
+    if report.get("rollback_compatible") is not True:
+        raise ReleaseError("测试报告未证明迁移与上一版本兼容")
+    if report.get("rollback_compatible") != manifest["rollback_compatible"]:
+        raise ReleaseError("测试报告与发布包的迁移兼容性结论不一致")
     if report.get("checks") != manifest["checks"] or report.get("images") != images:
         raise ReleaseError("测试报告中的检查或镜像与发布包清单不一致")
     return manifest
@@ -203,6 +269,11 @@ def pack(args: argparse.Namespace) -> None:
             else:
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, destination)
+        manifest_files = {
+            path.relative_to(package).as_posix(): digest(path)
+            for path in sorted(package.rglob("*")) if path.is_file()
+        }
+        migrations = sorted(name for name in manifest_files if MIGRATION_NAME.fullmatch(name))
         images = report.get("images", {})
         manifest = {
             "schema_version": 1,
@@ -215,10 +286,8 @@ def pack(args: argparse.Namespace) -> None:
             "rollback_compatible": True,
             "checks": report["checks"],
             "images": images,
-            "files": {
-                path.relative_to(package).as_posix(): digest(path)
-                for path in sorted(package.rglob("*")) if path.is_file()
-            },
+            "migrations": migrations,
+            "files": manifest_files,
         }
         (package / "release.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         validate_manifest(package)
@@ -380,14 +449,87 @@ def env_tag(path: Path) -> str:
     return matches[0].strip()
 
 
+def write_private_file(path: Path, content: str) -> None:
+    temp = path.with_name(path.name + ".release-tmp")
+    try:
+        temp.write_text(content, encoding="utf-8")
+        temp.chmod(0o600)
+        temp.replace(path)
+    except OSError:
+        temp.unlink(missing_ok=True)
+        raise
+
+
+def replace_symlink(link_path: Path, target: Path) -> None:
+    temp = link_path.with_name(link_path.name + ".new")
+    try:
+        temp.unlink(missing_ok=True)
+        temp.symlink_to(target, target_is_directory=True)
+        temp.replace(link_path)
+    except OSError:
+        temp.unlink(missing_ok=True)
+        raise
+
+
+def snapshot_file(path: Path) -> tuple[bool, bytes, int]:
+    if not path.is_file():
+        return (False, b"", 0o600)
+    return (True, path.read_bytes(), path.stat().st_mode & 0o777)
+
+
+def restore_file(path: Path, snapshot: tuple[bool, bytes, int]) -> None:
+    existed, content, mode = snapshot
+    if not existed:
+        path.unlink(missing_ok=True)
+        return
+    temp = path.with_name(path.name + ".release-tmp")
+    try:
+        temp.write_bytes(content)
+        temp.chmod(mode)
+        temp.replace(path)
+    except OSError:
+        temp.unlink(missing_ok=True)
+        raise
+
+
+def snapshot_link(path: Path) -> tuple[str, Path | bytes | None]:
+    if path.is_symlink():
+        return ("symlink", path.readlink())
+    if path.is_file():
+        return ("file", path.read_bytes())
+    return ("missing", None)
+
+
+def restore_link(path: Path, snapshot: tuple[str, Path | bytes | None]) -> None:
+    kind, value = snapshot
+    if kind == "missing":
+        path.unlink(missing_ok=True)
+        return
+    if kind == "symlink" and isinstance(value, Path):
+        replace_symlink(path, value)
+        return
+    if kind == "file" and isinstance(value, bytes):
+        temp = path.with_name(path.name + ".new")
+        try:
+            temp.write_bytes(value)
+            temp.replace(path)
+        except OSError:
+            temp.unlink(missing_ok=True)
+            raise
+
+
 def update_env_tag(path: Path, commit: str) -> str:
     previous = env_tag(path)
     content = path.read_text(encoding="utf-8")
     updated = re.sub(r"(?m)^SF_IMAGE_TAG=.*$", f"SF_IMAGE_TAG={commit}", content)
     temp = path.with_name(path.name + ".release-tmp")
-    temp.write_text(updated, encoding="utf-8")
-    temp.chmod(path.stat().st_mode & 0o777)
-    temp.replace(path)
+    try:
+        temp.write_text(updated, encoding="utf-8")
+        temp.chmod(path.stat().st_mode & 0o777)
+        temp.replace(path)
+    except OSError:
+        temp.unlink(missing_ok=True)
+        raise
     return previous
 
 
@@ -414,16 +556,26 @@ def docker_compose(role: str, tag: str, action: list[str]) -> subprocess.Complet
         raise ReleaseError(f"{role} Compose 操作失败") from error
 
 
+def verify_host_images(manifest: dict[str, Any]) -> None:
+    try:
+        for image in manifest["images"].values():
+            inspect = subprocess.run(
+                ["docker", "image", "inspect", image["reference"], "--format", "{{.Id}}"],
+                check=True, text=True, capture_output=True,
+            )
+            if inspect.stdout.strip() != image["image_id"]:
+                raise ReleaseError("主机上的镜像摘要与发布清单不符")
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise ReleaseError("主机无法核对发布镜像") from error
+
+
 def host_verify(args: argparse.Namespace) -> None:
     manifest = validate_manifest(args.release)
     try:
         subprocess.run(["docker", "load", "-i", str(args.release / "images.tar")], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for image in manifest["images"].values():
-            inspect = subprocess.run(["docker", "image", "inspect", image["reference"], "--format", "{{.Id}}"], check=True, text=True, capture_output=True)
-            if inspect.stdout.strip() != image["image_id"]:
-                raise ReleaseError("主机上的镜像摘要与发布清单不符")
     except (OSError, subprocess.CalledProcessError) as error:
-        raise ReleaseError("主机无法加载或核对发布镜像") from error
+        raise ReleaseError("主机无法加载发布镜像") from error
+    verify_host_images(manifest)
     print("发布包和五个镜像均已核验")
 
 
@@ -463,48 +615,56 @@ def host_deploy(args: argparse.Namespace, role: str) -> None:
     commit = manifest["commit"]
     active = STATE_ROOT / f"active-{role}-sha"
     previous_file = STATE_ROOT / f"previous-{role}-tag"
+    current = INSTALL_ROOT / f"current-{role}"
     if role == "web":
         host_migrate(args.release, manifest)
     env_file = STATE_ROOT / f"{role}.env"
-    prior_tag = update_env_tag(env_file, commit)
+    previous_snapshot = snapshot_file(previous_file)
+    active_snapshot = snapshot_file(active)
+    current_snapshot = snapshot_link(current)
+    try:
+        prior_tag = update_env_tag(env_file, commit)
+    except OSError as error:
+        raise ReleaseError(f"{role} 更新环境配置失败，未改动运行中的服务") from error
     try:
         docker_compose(role, commit, ["config", "--quiet"])
         docker_compose(role, commit, ["up", "-d", "--wait", "--wait-timeout", "180"])
         docker_compose(role, commit, ["ps", "--format", "json"])
-    except ReleaseError:
-        restored = bool(prior_tag)
-        if prior_tag:
-            update_env_tag(env_file, prior_tag)
-            try:
+        if prior_tag != commit:
+            write_private_file(previous_file, prior_tag + "\n")
+        replace_symlink(current, args.release)
+        write_private_file(active, commit + "\n")
+    except (ReleaseError, OSError) as failure:
+        restored = True
+        try:
+            if prior_tag:
+                update_env_tag(env_file, prior_tag)
                 docker_compose(role, prior_tag, ["up", "-d", "--wait", "--wait-timeout", "180"])
-            except ReleaseError:
-                restored = False
-        else:
-            update_env_tag(env_file, "")
-            try:
+            else:
+                update_env_tag(env_file, "")
                 docker_compose(role, commit, ["down"])
-                restored = True
-            except ReleaseError:
+        except (ReleaseError, OSError):
+            restored = False
+        for restore_fn, path, snap in (
+            (restore_file, previous_file, previous_snapshot),
+            (restore_link, current, current_snapshot),
+            (restore_file, active, active_snapshot),
+        ):
+            try:
+                restore_fn(path, snap)
+            except OSError:
                 restored = False
+        reason = "版本记录或发布目录更新失败" if isinstance(failure, OSError) else "健康验证失败"
         if restored:
-            raise ReleaseError(f"{role} 健康验证失败，已恢复原镜像配置或停止未验证服务")
-        raise ReleaseError(f"{role} 健康验证失败，未能确认旧版恢复状态")
-    if prior_tag != commit:
-        previous_file.write_text(prior_tag + "\n", encoding="utf-8")
-        previous_file.chmod(0o600)
-    current = INSTALL_ROOT / f"current-{role}"
-    temporary_link = current.with_name(current.name + ".new")
-    temporary_link.unlink(missing_ok=True)
-    temporary_link.symlink_to(args.release, target_is_directory=True)
-    temporary_link.replace(current)
-    active.write_text(commit + "\n", encoding="utf-8")
-    active.chmod(0o600)
+            raise ReleaseError(f"{role} {reason}，已恢复原镜像配置、版本记录或停止未验证服务") from failure
+        raise ReleaseError(f"{role} {reason}，未能确认旧版恢复状态") from failure
     print(f"{role} 已验证并记录版本 {commit}")
 
 
 def host_rollback(args: argparse.Namespace, role: str) -> None:
     active_file = STATE_ROOT / f"active-{role}-sha"
     current = INSTALL_ROOT / f"current-{role}"
+    env_file = STATE_ROOT / f"{role}.env"
     # SHA 记录本身可能就是核验失败的原因，优先核对实际发布目录。
     if current.is_symlink():
         installed = current.resolve()
@@ -525,7 +685,7 @@ def host_rollback(args: argparse.Namespace, role: str) -> None:
     tag = previous.read_text(encoding="utf-8").strip()
     if not tag and automatic:
         docker_compose(role, active_tag, ["down"])
-        update_env_tag(STATE_ROOT / f"{role}.env", "")
+        update_env_tag(env_file, "")
         current.unlink(missing_ok=True)
         active_file.unlink(missing_ok=True)
         previous.unlink()
@@ -538,24 +698,41 @@ def host_rollback(args: argparse.Namespace, role: str) -> None:
     target = RELEASE_ROOT / tag
     if not target.is_dir():
         raise ReleaseError("先前版本的发布包已不存在")
-    update_env_tag(STATE_ROOT / f"{role}.env", tag)
+    target_manifest = validate_manifest(target, require_repo_default=False)
+    if target_manifest["commit"] != tag:
+        raise ReleaseError("先前版本的发布清单与目录提交不一致")
+    verify_host_images(target_manifest)
+    previous_snapshot = snapshot_file(previous)
+    active_snapshot = snapshot_file(active_file)
+    current_snapshot = snapshot_link(current)
+    try:
+        update_env_tag(env_file, tag)
+    except OSError as error:
+        raise ReleaseError(f"{role} 回退环境配置更新失败，未改动运行中的服务") from error
     try:
         docker_compose(role, tag, ["config", "--quiet"])
         docker_compose(role, tag, ["up", "-d", "--wait", "--wait-timeout", "180"])
-    except ReleaseError:
+        replace_symlink(current, target)
+        write_private_file(active_file, tag + "\n")
+        previous.unlink()
+    except (ReleaseError, OSError) as failure:
         if active_tag and HEX_40.fullmatch(active_tag):
-            update_env_tag(STATE_ROOT / f"{role}.env", active_tag)
             try:
+                update_env_tag(env_file, active_tag)
                 docker_compose(role, active_tag, ["up", "-d", "--wait", "--wait-timeout", "180"])
-            except ReleaseError:
+            except (ReleaseError, OSError):
                 pass
-        raise ReleaseError(f"{role} 回退健康检查失败，已尝试恢复当前版本")
-    temporary_link = current.with_name(current.name + ".new")
-    temporary_link.unlink(missing_ok=True)
-    temporary_link.symlink_to(target, target_is_directory=True)
-    temporary_link.replace(current)
-    active_file.write_text(tag + "\n", encoding="utf-8")
-    previous.unlink()
+        for restore_fn, path, snap in (
+            (restore_link, current, current_snapshot),
+            (restore_file, active_file, active_snapshot),
+            (restore_file, previous, previous_snapshot),
+        ):
+            try:
+                restore_fn(path, snap)
+            except OSError:
+                pass
+        reason = "回退版本记录更新失败" if isinstance(failure, OSError) else "回退健康检查失败"
+        raise ReleaseError(f"{role} {reason}，已尝试恢复当前版本") from failure
     print(f"{role} 已恢复到 {tag}。数据库迁移不会自动降级")
 
 

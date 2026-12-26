@@ -18,8 +18,13 @@ def put(path: Path, content: bytes) -> None:
     path.write_bytes(content)
 
 
-def make_release(folder: Path) -> dict:
-    commit = "b" * 40
+def make_release(
+    folder: Path,
+    commit: str = "b" * 40,
+    compose_override: dict[str, bytes] | None = None,
+    migrations: list[str] | None = None,
+    include_declared_migrations: bool = False,
+) -> dict:
     contents = {
         "images.tar": b"test image archive",
         "deploy/web/compose.yaml": b"web compose",
@@ -27,11 +32,11 @@ def make_release(folder: Path) -> dict:
         "scripts/release.py": b"release tool",
         "backend/db/permissions.sql": b"select 1;",
     }
-    for version, name in enumerate((
-        "V001__initial_schema.sql", "V002__business_rules.sql", "V003__queries.sql",
-        "V004__api_contract.sql", "V005__accounts.sql",
-    ), 1):
-        contents[f"backend/db/migration/{name}"] = f"-- migration {version}".encode()
+    if compose_override:
+        contents.update(compose_override)
+    migration_paths = sorted(migrations if migrations is not None else (release.list_repo_migrations(commit) or set()))
+    for version, name in enumerate(migration_paths, 1):
+        contents[name] = f"-- migration {version}".encode()
     for name, content in contents.items():
         put(folder / name, content)
     report = {
@@ -40,7 +45,6 @@ def make_release(folder: Path) -> dict:
         "rollback_compatible": True,
         "checks": [{"name": "isolated-deploy", "conclusion": "success"}],
     }
-    put(folder / "report.json", (json.dumps(report) + "\n").encode())
     images = {
         name: {
             "reference": f"scholarflow/{name}:{commit}",
@@ -65,6 +69,8 @@ def make_release(folder: Path) -> dict:
             for name in contents | {"report.json": b""}
         },
     }
+    if include_declared_migrations:
+        manifest["migrations"] = migration_paths
     put(folder / "release.json", (json.dumps(manifest) + "\n").encode())
     return manifest
 
@@ -193,7 +199,7 @@ class ReleaseTests(unittest.TestCase):
             state = root / "etc/scholarflow"
             release_root = root / "opt/scholarflow/releases"
             state.mkdir(parents=True)
-            (release_root / ("a" * 40)).mkdir(parents=True)
+            make_release(release_root / ("a" * 40), commit="a" * 40)
             (state / "worker.env").write_text("SF_IMAGE_TAG=" + "b" * 40 + "\n")
             (state / "previous-worker-tag").write_text("a" * 40 + "\n")
             (state / "active-worker-sha").write_text("b" * 40 + "\n")
@@ -208,6 +214,7 @@ class ReleaseTests(unittest.TestCase):
             with patch.object(release, "STATE_ROOT", state), \
                  patch.object(release, "INSTALL_ROOT", root / "opt/scholarflow"), \
                  patch.object(release, "RELEASE_ROOT", release_root), \
+                 patch.object(release, "verify_host_images"), \
                  patch.object(release, "docker_compose", side_effect=fail_old):
                 with self.assertRaisesRegex(release.ReleaseError, "恢复当前版本"):
                     release.host_rollback(args, "worker")
@@ -221,7 +228,8 @@ class ReleaseTests(unittest.TestCase):
             state, releases = root / "etc", root / "releases"
             old, new = "a" * 40, "b" * 40
             for tag in (old, new):
-                put(releases / tag / "deploy/web/compose.yaml", f"name: web-{tag}".encode())
+                make_release(releases / tag, commit=tag,
+                             compose_override={"deploy/web/compose.yaml": f"name: web-{tag}".encode()})
             put(state / "web.env", f"SF_IMAGE_TAG={new}\n".encode())
             put(state / "previous-web-tag", old.encode())
             put(state / "active-web-sha", new.encode())
@@ -230,6 +238,7 @@ class ReleaseTests(unittest.TestCase):
                  patch.object(release, "INSTALL_ROOT", root), \
                  patch.object(release, "RELEASE_ROOT", releases), \
                  patch.object(release, "ROOT", releases / new), \
+                 patch.object(release, "verify_host_images"), \
                  patch.object(release.subprocess, "run") as run, \
                  patch.object(Path, "symlink_to", autospec=True) as link:
                 # Windows 普通用户可能没有创建符号链接的权限。
@@ -320,13 +329,14 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(role=role), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 packages = root / "releases"
-                (packages / old).mkdir(parents=True)
-                make_release(packages / new)
+                make_release(packages / old, commit=old)
+                make_release(packages / new, commit=new)
                 put(root / f"{role}.env", f"SF_IMAGE_TAG={old}\n".encode())
                 previous = root / f"previous-{role}-tag"
                 with patch.object(release, "STATE_ROOT", root), \
                      patch.object(release, "INSTALL_ROOT", root), \
                      patch.object(release, "RELEASE_ROOT", packages), \
+                     patch.object(release, "verify_host_images"), \
                      patch.object(release, "docker_compose"), patch.object(release, "host_migrate"), \
                      patch.object(Path, "symlink_to", autospec=True) as link:
                     link.side_effect = lambda path, target, **kw: path.write_text(str(target))
@@ -436,6 +446,160 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn("rollback-web", cases["late-worker-failure"])
         self.assertEqual(cases["staged-open-and-match-version"].count("deploy-web"), 1)
         self.assertTrue(all(row["passed"] for row in report["scenarios"]))
+
+    def test_version_record_write_failure_rolls_back_containers_and_records(self):
+        old, new = "a" * 40, "b" * 40
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            releases = root / "releases"
+            make_release(releases / old, commit=old)
+            make_release(releases / new, commit=new)
+            put(root / "web.env", f"SF_IMAGE_TAG={old}\n".encode())
+            put(root / "active-web-sha", f"{old}\n".encode())
+            put(root / "current-web", str(releases / old).encode())
+            real_write_private = release.write_private_file
+            actions = []
+
+            def fail_active(path, content):
+                if path.name == "active-web-sha":
+                    raise OSError("No space left on device")
+                real_write_private(path, content)
+
+            def record_compose(role, tag, action):
+                actions.append((role, tag, action[0]))
+
+            with patch.object(release, "STATE_ROOT", root), \
+                 patch.object(release, "INSTALL_ROOT", root), \
+                 patch.object(release, "RELEASE_ROOT", releases), \
+                 patch.object(release, "host_migrate"), \
+                 patch.object(release, "docker_compose", side_effect=record_compose), \
+                 patch.object(release, "write_private_file", side_effect=fail_active), \
+                 patch.object(Path, "symlink_to", autospec=True) as link:
+                link.side_effect = lambda path, target, **kw: path.write_text(str(target))
+                with self.assertRaisesRegex(release.ReleaseError, "已恢复"):
+                    release.host_deploy(SimpleNamespace(release=releases / new), "web")
+            self.assertEqual(actions[-1], ("web", old, "up"))
+            self.assertEqual((root / "web.env").read_text().strip(), f"SF_IMAGE_TAG={old}")
+            self.assertEqual((root / "active-web-sha").read_text().strip(), old)
+            self.assertEqual((root / "current-web").read_text(), str(releases / old))
+            self.assertFalse((root / "previous-web-tag").exists())
+            self.assertFalse((root / "active-web-sha.release-tmp").exists())
+            self.assertFalse((root / "current-web.new").exists())
+
+    def test_first_deploy_version_record_write_failure_stops_service_and_cleans_records(self):
+        new = "b" * 40
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            releases = root / "releases"
+            make_release(releases / new, commit=new)
+            put(root / "worker.env", b"SF_IMAGE_TAG=\n")
+            actions = []
+
+            def fail_previous(path, content):
+                if path.name == "previous-worker-tag":
+                    raise OSError("No space left on device")
+                release.write_private_file(path, content)
+
+            with patch.object(release, "STATE_ROOT", root), \
+                 patch.object(release, "INSTALL_ROOT", root), \
+                 patch.object(release, "RELEASE_ROOT", releases), \
+                 patch.object(release, "docker_compose", side_effect=lambda r, t, a: actions.append((r, t, a[0]))), \
+                 patch.object(release, "write_private_file", side_effect=fail_previous):
+                with self.assertRaisesRegex(release.ReleaseError, "已恢复"):
+                    release.host_deploy(SimpleNamespace(release=releases / new), "worker")
+            self.assertEqual(actions[-1], ("worker", new, "down"))
+            self.assertEqual((root / "worker.env").read_text(), "SF_IMAGE_TAG=\n")
+            self.assertFalse((root / "previous-worker-tag").exists())
+            self.assertFalse((root / "active-worker-sha").exists())
+            self.assertFalse((root / "current-worker").exists())
+
+    def test_rollback_rejects_tampered_previous_bundle_before_touching_host(self):
+        old, new = "a" * 40, "b" * 40
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            releases = root / "releases"
+            make_release(releases / old, commit=old)
+            (releases / old / "deploy/web/compose.yaml").write_text("tampered")
+            put(root / "web.env", f"SF_IMAGE_TAG={new}\n".encode())
+            put(root / "previous-web-tag", f"{old}\n".encode())
+            put(root / "active-web-sha", f"{new}\n".encode())
+            with patch.object(release, "STATE_ROOT", root), \
+                 patch.object(release, "INSTALL_ROOT", root), \
+                 patch.object(release, "RELEASE_ROOT", releases), \
+                 patch.object(release, "verify_host_images") as verify_images, \
+                 patch.object(release, "docker_compose") as compose:
+                with self.assertRaisesRegex(release.ReleaseError, "摘要不符"):
+                    release.host_rollback(SimpleNamespace(release=root / "current-web"), "web")
+                verify_images.assert_not_called()
+                compose.assert_not_called()
+            self.assertEqual((root / "web.env").read_text().strip(), f"SF_IMAGE_TAG={new}")
+            self.assertEqual((root / "active-web-sha").read_text().strip(), new)
+
+    def test_rollback_rejects_mismatched_host_image_before_touching_host(self):
+        old, new = "a" * 40, "b" * 40
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            releases = root / "releases"
+            make_release(releases / old, commit=old)
+            put(root / "web.env", f"SF_IMAGE_TAG={new}\n".encode())
+            put(root / "previous-web-tag", f"{old}\n".encode())
+            put(root / "active-web-sha", f"{new}\n".encode())
+            def fake_run(command, **kwargs):
+                if command[0] == "git":
+                    return SimpleNamespace(returncode=1, stdout="", stderr="")
+                return SimpleNamespace(returncode=0, stdout="sha256:" + "f" * 64 + "\n", stderr="")
+
+            with patch.object(release, "STATE_ROOT", root), \
+                 patch.object(release, "INSTALL_ROOT", root), \
+                 patch.object(release, "RELEASE_ROOT", releases), \
+                 patch.object(release.subprocess, "run", side_effect=fake_run), \
+                 patch.object(release, "docker_compose") as compose:
+                with self.assertRaisesRegex(release.ReleaseError, "镜像摘要与发布清单不符"):
+                    release.host_rollback(SimpleNamespace(release=root / "current-web"), "web")
+                compose.assert_not_called()
+            self.assertEqual((root / "web.env").read_text().strip(), f"SF_IMAGE_TAG={new}")
+            self.assertEqual((root / "active-web-sha").read_text().strip(), new)
+
+    def test_missing_migration_from_current_repo_is_rejected(self):
+        full_migrations = sorted(release.list_repo_migrations() or set())
+        self.assertIn("backend/db/migration/V006__cache_epoch.sql", full_migrations)
+        for dropped in ("backend/db/migration/V006__cache_epoch.sql", full_migrations[-1]):
+            with self.subTest(dropped=dropped), tempfile.TemporaryDirectory() as temp:
+                folder = Path(temp)
+                subset = [name for name in full_migrations if name != dropped]
+                make_release(folder, migrations=subset, include_declared_migrations=True)
+                with self.assertRaisesRegex(release.ReleaseError, "迁移"):
+                    release.validate_manifest(folder)
+
+    def test_rollback_validation_allows_contiguous_older_migration_set(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            older = [
+                "backend/db/migration/V001__initial_schema.sql",
+                "backend/db/migration/V002__business_rules.sql",
+                "backend/db/migration/V003__queries.sql",
+                "backend/db/migration/V004__api_contract.sql",
+                "backend/db/migration/V005__accounts.sql",
+            ]
+            make_release(folder, commit="a" * 40, migrations=older, include_declared_migrations=True)
+            manifest = release.validate_manifest(folder, require_repo_default=False)
+            self.assertEqual(manifest["commit"], "a" * 40)
+            with self.assertRaisesRegex(release.ReleaseError, "缺少"):
+                release.validate_manifest(folder, require_repo_default=True)
+
+    def test_report_rollback_incompatible_is_rejected(self):
+        for bad_value in (False, "true", None):
+            with self.subTest(value=bad_value), tempfile.TemporaryDirectory() as temp:
+                folder = Path(temp)
+                manifest = make_release(folder)
+                report_path = folder / "report.json"
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                report["rollback_compatible"] = bad_value
+                report_path.write_text(json.dumps(report) + "\n", encoding="utf-8")
+                manifest["files"]["report.json"] = release.digest(report_path)
+                (folder / "release.json").write_text(json.dumps(manifest) + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(release.ReleaseError, "兼容"):
+                    release.validate_manifest(folder)
 
 
 if __name__ == "__main__":
