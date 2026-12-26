@@ -15,8 +15,9 @@ record WorkIdentifiers(Set<StrongEvidence> strong, Set<Conflict> conflicts) {
     static WorkIdentifiers compare(NormalizedRecord a, NormalizedRecord b) {
         Set<StrongEvidence> matches = new HashSet<>();
         Set<Conflict> conflicts = new HashSet<>();
-        Set<Key> right = keys(b);
-        for (Key x : keys(a)) {
+        Set<Key> left = keys(a, conflicts);
+        Set<Key> right = keys(b, conflicts);
+        for (Key x : left) {
             for (Key y : right) {
                 if (x.kind() != y.kind()) continue;
                 if (x.equals(y)) {
@@ -33,7 +34,7 @@ record WorkIdentifiers(Set<StrongEvidence> strong, Set<Conflict> conflicts) {
         return new WorkIdentifiers(matches, conflicts);
     }
 
-    private static Set<Key> keys(NormalizedRecord r) {
+    private static Set<Key> keys(NormalizedRecord r, Set<Conflict> conflicts) {
         Set<Key> keys = new HashSet<>();
         String source = Normalization.comparison(r.source().sourceName());
         r.source()
@@ -65,18 +66,28 @@ record WorkIdentifiers(Set<StrongEvidence> strong, Set<Conflict> conflicts) {
                 continue;
             }
             String scope = Normalization.comparison(id.issuingScope());
-            if (scope.equals("unknown")) continue;
-            // 有些目录的发号范围已写成“颁奖机构/年度”，只补充缺少的年度。
             if (id.kind() == IdentifierKind.AWARD) {
-                if (scope.matches(".+/[0-9]{4}")) {
-                    if (r.year() != null && !scope.endsWith("/" + r.year())) continue;
-                } else {
-                    if (r.year() == null) continue;
-                    scope = scope + "/" + r.year();
-                }
+                scope = awardScope(scope, r.year(), conflicts);
             }
+            if (scope.isBlank() || scope.equals("unknown")) continue;
             keys.add(new Key(id.kind(), scope, value));
         }
         return keys;
+    }
+
+    /** 目录可在发号范围中附带年度。与成果年度矛盾时保留冲突，避免高分掩盖。 */
+    private static String awardScope(String scope, Integer year, Set<Conflict> conflicts) {
+        int slash = scope.lastIndexOf('/');
+        if (slash >= 0 && scope.substring(slash + 1).matches("[0-9]{4}")) {
+            int directoryYear = Integer.parseInt(scope.substring(slash + 1));
+            if (year != null && year != directoryYear) {
+                conflicts.add(Conflict.ISSUING_SCOPE);
+                return "";
+            }
+            scope = scope.substring(0, slash).strip();
+            year = directoryYear;
+        }
+        if (scope.isBlank() || scope.equals("unknown") || year == null || year < 1800) return "";
+        return scope + "/" + year;
     }
 }

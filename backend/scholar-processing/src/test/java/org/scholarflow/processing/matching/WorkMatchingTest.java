@@ -224,12 +224,91 @@ class WorkMatchingTest {
         assertThat(result.candidate().decision()).isEqualTo(MatchCandidate.Decision.PENDING);
     }
 
+    @Test
+    void t14VerifiedJournalAliasesSupportReviewButMissingAuthorsGiveNoSourceBonus() {
+        var original = paper(1, "成果检索", 2025, List.of(), null);
+        var reprint = paper(3, "成果检索", 2025, List.of(), null);
+        var journal = Optional.of(new UUID(0, 23));
+        var left =
+                new Work(original.id(), original.record(), Optional.of(new Venue("旧刊名", journal)));
+        var right =
+                new Work(reprint.id(), reprint.record(), Optional.of(new Venue("新名称", journal)));
+
+        var match = matcher.compareWorks(left, right);
+        assertThat(match.rawScore()).isEqualByComparingTo("0.75");
+        assertThat(match.candidate().evidenceLevel()).isEqualTo(REVIEW);
+        assertThat(match.candidate().featureScores().get(Feature.VENUE_OR_INSTITUTION)).isOne();
+        assertThat(match.candidate().featureScores().get(Feature.SOURCE_CONSISTENCY)).isZero();
+        assertThat(match.missingLeft())
+                .containsExactlyInAnyOrder(Feature.AUTHORS, Feature.SOURCE_CONSISTENCY);
+        assertThat(match.missingRight()).isEqualTo(match.missingLeft());
+    }
+
+    @Test
+    void sourceRecordIdsUseTheSameComparisonAsCleaning() {
+        var original = withSource(BASE, "Ｄ０１", "Ｗ123");
+        var revised = withSource(paper(2, "新标题", 2019, AUTHORS, null), "d01", "w123");
+        var anotherSource = withSource(paper(3, "新标题", 2019, AUTHORS, null), "d02", "w123");
+        var results = matcher.findWorks(original, List.of(revised, anotherSource));
+        assertThat(results).hasSize(1);
+        var match = results.getFirst();
+        assertThat(match.strongEvidence()).containsExactly(StrongEvidence.SOURCE_RECORD);
+        assertThat(match.left().record().source().sourceRecordId()).contains("Ｗ123");
+        assertThat(match.candidate().decision()).isEqualTo(MatchCandidate.Decision.PENDING);
+
+        var same = withSource(paper(4, "成果检索", 2025, AUTHORS, null), "d01", "w123");
+        assertThat(
+                        matcher.compareWorks(original, same)
+                                .candidate()
+                                .featureScores()
+                                .get(Feature.SOURCE_CONSISTENCY))
+                .isZero();
+    }
+
+    @Test
+    void t14InconsistentAwardYearOverridesHighScoreOnEitherSide() {
+        var left = identified(BASE, AchievementType.AWARD, AWARD, "学会/2024", "01");
+        var right =
+                identified(
+                        paper(2, "成果检索", 2025, AUTHORS, "abcdefghij"),
+                        AchievementType.AWARD,
+                        AWARD,
+                        "学会",
+                        "01");
+        for (var result :
+                List.of(matcher.compareWorks(left, right), matcher.compareWorks(right, left))) {
+            assertThat(result.rawScore()).isEqualByComparingTo("0.95");
+            assertThat(result.candidate().evidenceLevel()).isEqualTo(CONFLICT);
+            assertThat(result.conflicts()).containsExactly(Conflict.ISSUING_SCOPE);
+            assertThat(result.strongEvidence()).isEmpty();
+            assertThat(result.candidate().decision()).isEqualTo(MatchCandidate.Decision.PENDING);
+        }
+    }
+
+    @Test
+    void unknownAwardIssuerWithYearIsNotStrongEvidence() {
+        var left = identified(BASE, AchievementType.AWARD, AWARD, "unknown/2025", "01");
+        var right =
+                identified(
+                        paper(2, "另一项", 2025, AUTHORS, null),
+                        AchievementType.AWARD,
+                        AWARD,
+                        "unknown/2025",
+                        "01");
+        assertThat(matcher.compareWorks(left, right).strongEvidence()).isEmpty();
+        assertThat(matcher.findWorks(left, List.of(right))).isEmpty();
+    }
+
     private static Work withSourceId(Work work, String id) {
+        return withSource(work, work.record().source().sourceName(), id);
+    }
+
+    private static Work withSource(Work work, String sourceName, String id) {
         var r = work.record();
         var s = r.source();
         var metadata =
                 new SourceMetadata(
-                        s.sourceName(),
+                        sourceName,
                         s.sourceUrl(),
                         s.collectedAt(),
                         s.licenseNote(),

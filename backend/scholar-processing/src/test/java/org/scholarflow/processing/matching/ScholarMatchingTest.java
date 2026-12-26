@@ -133,6 +133,30 @@ class ScholarMatchingTest {
                 .isEqualTo(mobile.id());
     }
 
+    @Test
+    void t28SameOrcidAcrossSchoolsNeedsReviewDespiteLowScore() {
+        var signature = person(1, "王宁", ORCID, Set.of(), FIRST);
+        var transferred = person(2, "王宁", ORCID, Set.of(), SECOND);
+        var namesake = person(3, "王宁", "0000-0001-5109-3700", Set.of(), SECOND);
+        var results = matcher.findContributors(signature, List.of(transferred, namesake));
+        assertThat(results).hasSize(2);
+        var change = results.getFirst();
+        assertThat(change.rawScore()).isEqualByComparingTo("0.65");
+        assertThat(change.candidate().evidenceLevel()).isEqualTo(REVIEW);
+        assertThat(change.strongEvidence()).containsExactly(StrongEvidence.ORCID);
+        assertThat(change.left().affiliations()).containsExactly(FIRST);
+        assertThat(change.right().affiliations()).containsExactly(SECOND);
+        var conflict = results.getLast();
+        assertThat(conflict.rawScore()).isEqualByComparingTo("0.45");
+        assertThat(conflict.candidate().evidenceLevel()).isEqualTo(CONFLICT);
+        assertThat(conflict.conflicts()).containsExactly(Conflict.ORCID);
+        assertThat(results)
+                .allSatisfy(
+                        result ->
+                                assertThat(result.candidate().decision())
+                                        .isEqualTo(Decision.PENDING));
+    }
+
     private static Person person(
             int id, String name, String orcid, Set<UUID> coauthors, Affiliation... positions) {
         var author = new Author(" " + name + " ", name, Optional.ofNullable(orcid), List.of());
