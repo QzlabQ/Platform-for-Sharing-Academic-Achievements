@@ -102,6 +102,8 @@ final class ApiAdvice implements ResponseBodyAdvice<Object> {
                     case DataAccessResourceFailureException ignored -> databaseUnavailable();
                     case CannotCreateTransactionException ignored -> databaseUnavailable();
                     case QueryTimeoutException ignored -> databaseUnavailable();
+                    case org.scholarflow.web.application.WriteReceipts.Conflict conflict ->
+                            new ApiFailure(CONFLICT, conflict.getMessage());
                     case RestClientException ignored ->
                             new ApiFailure(
                                     SERVICE_UNAVAILABLE,

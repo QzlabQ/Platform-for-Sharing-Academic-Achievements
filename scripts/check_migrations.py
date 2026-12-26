@@ -198,7 +198,14 @@ def check_upgrade(folder: Path, settings: dict[str, str], expected: list[str]) -
         raise AssertionError("V005 accepted duplicate credential references")
 
     psql(env, "UPDATE scholar.user_account SET credential_ref=id::text")
+    flyway(env, "5")
+    versions = "SELECT namespace,version FROM scholar.cache_epoch ORDER BY namespace"
+    before_epoch = psql(env, versions)
     migrate(settings)
+    assert psql(env, versions) == before_epoch
+    timestamps = "SELECT namespace,updated_at FROM scholar.cache_epoch ORDER BY namespace"
+    after_epoch = psql(env, timestamps)
+    assert psql(env, "SELECT count(updated_at) FROM scholar.cache_epoch") == "2"
     assert psql(env, snapshot) == before
     account_state = """
         SELECT count(*) FROM scholar.valid_session;
@@ -209,7 +216,7 @@ def check_upgrade(folder: Path, settings: dict[str, str], expected: list[str]) -
     assert psql(env, account_state) == "0\n1\n2"
     compare(expected, env)
     current = history(env)
-    assert current.startswith(previous + "\n") and len(current.splitlines()) == 6
+    assert current.startswith(previous + "\n") and len(current.splitlines()) == 7
     psql(
         env,
         """
@@ -228,6 +235,7 @@ def check_upgrade(folder: Path, settings: dict[str, str], expected: list[str]) -
         restart_applications(folder, settings, reserved.getsockname()[1])
     assert psql(env, "SELECT count(*) FROM scholar.valid_session") == "1"
     assert history(env) == current and psql(env, snapshot) == before
+    assert psql(env, timestamps) == after_epoch
     compare(expected, env)
     print(
         "PASS: rejected unsafe upgrade, preserved data, revoked sessions, no fabricated credentials, repeat migration"
@@ -263,7 +271,7 @@ def run(folder: Path, settings: dict[str, str]) -> None:
         SELECT count(*) FROM public.flyway_schema_history
         WHERE installed_by=current_user AND success;
     """
-    assert psql(env, installed) == "6"
+    assert psql(env, installed) == "7"
     for role, can_read in (("WEB", "t"), ("WORKER", "f")):
         client = dict(
             env, PGUSER=settings[f"SF_DB_{role}_USER"], PGPASSWORD=settings[f"SF_DB_{role}_PASSWORD"]

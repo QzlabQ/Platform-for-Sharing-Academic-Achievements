@@ -72,7 +72,8 @@ class AccountPersistenceTest {
                         "V003__queries.sql",
                         "V004__api_contract.sql",
                         "V005__accounts.sql",
-                        "V006__session_revocation_clock.sql"
+                        "V006__cache_epoch.sql",
+                        "V007__session_revocation_clock.sql"
                     }) {
                 statement.execute(Files.readString(Path.of("../db/migration", file)));
                 connection.commit();
