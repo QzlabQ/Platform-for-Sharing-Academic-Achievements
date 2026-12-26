@@ -12,7 +12,7 @@ public record ObjectReference(Area area, String key) {
     private static final Pattern IDENTIFIER =
             Pattern.compile(
                     "(?i)(?:[0-9a-f]{64}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})"
-                            + "(?:\\.[a-z0-9]{1,16})?");
+                            + "(?:\\.(?:csv|jsonl?|xml|pdf|png|jpe?g|txt|gz))?");
 
     private static boolean invalidSegment(String segment) {
         if (!SEGMENT.matcher(segment).matches()) return true;

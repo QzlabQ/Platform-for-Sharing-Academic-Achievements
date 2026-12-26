@@ -20,6 +20,7 @@ class ObjectReferenceTest {
                 "proof/person@example.invalid",
                 "proof/person%40example.invalid",
                 "source/13800000000.pdf",
+                "batch/5d62cbcf-fecb-463a-8afd-123456789012.13800000000",
                 "proof/138-0000-0000",
                 "proof/私人证明.pdf"
             })
