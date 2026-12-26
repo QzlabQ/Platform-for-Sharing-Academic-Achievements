@@ -22,6 +22,14 @@ JSONL 的 `source_name`、`file_version`、`title`、`source_url` 和 `source_re
 
 `listTasks`、`taskStats` 和 `getTask` 展示进度。通过 `listBatches`、`listEntries` 与 `getOriginal` 查找具体输入。全部批次及必要的索引同步完成后才能显示成功。
 
+## 后台任务调度
+
+在 local 或 demo 环境设置 `SF_COLLECTION_ENABLED=true` 并提供 `CollectionRunner` 后，后台每秒检查到期任务。开关默认关闭。[COL-10](https://github.com/QzlabQ/ScholorFlow/issues/49) 接入实际读取程序前，单独打开开关会记录警告，任务继续排队。各进程使用相同的 `SF_COLLECTION_MAX_CONCURRENCY`，可选 1 或 2，默认 2。同一来源同时最多运行一个任务。
+
+领取顺序和重试间隔见[调度器与采集进程](../构件设计/数据处理与查询/采集与更新.md#采集任务与来源限制)。执行权有效期为 90 秒，每 30 秒续期。续期失败时中断读取。执行权过期后，后台结束本次尝试，按重试计划从最后确认的位置继续。收到停止请求、来源停用或配置版本失效时停止任务。
+
+读取程序每次访问来源前检查执行权。写入批次时，先在同一事务内调用 `TaskLeases.lockForBatch` 核对执行编号、来源和起点，取得锁后再写入。提交前调用 `confirm_batch`，确认失败时回滚整批。停止请求等待正在写入的批次结束，版本有变化时按最新版本重新提交。全部批次和必要的索引同步完成后，读取程序才能正常返回。
+
 ## 验收
 
 - T-03 在同一批次放入空标题、无效出处和完整记录，核对前两条的错误与原件位置，确认第三条可继续处理。
