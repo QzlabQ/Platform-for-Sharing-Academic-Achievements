@@ -38,16 +38,6 @@ public final class AccountService implements Accounts {
 
     @Override
     public Account createResearcher(String loginName, String password) {
-        return createResearcher(loginName, password, null, null, null);
-    }
-
-    @Override
-    public Account createResearcher(
-            String loginName,
-            String password,
-            String displayName,
-            String email,
-            String institutionName) {
         String name = LoginName.forCreation(loginName);
         int length = password == null ? 0 : password.codePointCount(0, password.length());
         if (length < 12 || length > 128) {
@@ -56,18 +46,7 @@ public final class AccountService implements Accounts {
         String hash = passwords.encode(password);
         UUID id = UUID.randomUUID();
         String reference = UUID.randomUUID().toString();
-        return transaction.execute(
-                status ->
-                        displayName == null && email == null && institutionName == null
-                                ? store.insertResearcher(id, name, reference, hash)
-                                : store.insertResearcher(
-                                        id,
-                                        name,
-                                        reference,
-                                        hash,
-                                        displayName,
-                                        email,
-                                        institutionName));
+        return transaction.execute(status -> store.insertResearcher(id, name, reference, hash));
     }
 
     @Override

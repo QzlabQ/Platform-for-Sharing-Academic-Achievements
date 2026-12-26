@@ -40,28 +40,6 @@ public final class SessionService implements Sessions {
     }
 
     @Override
-    public SessionGrant register(String loginName, String password, boolean rememberMe) {
-        return register(loginName, password, rememberMe, null, null, null);
-    }
-
-    @Override
-    public SessionGrant register(
-            String loginName,
-            String password,
-            boolean rememberMe,
-            String displayName,
-            String email,
-            String institutionName) {
-        return transaction.execute(
-                status -> {
-                    Account account =
-                            accounts.createResearcher(
-                                    loginName, password, displayName, email, institutionName);
-                    return issue(account, rememberMe);
-                });
-    }
-
-    @Override
     public SessionGrant login(String loginName, String password, boolean rememberMe) {
         return transaction.execute(
                 status -> {

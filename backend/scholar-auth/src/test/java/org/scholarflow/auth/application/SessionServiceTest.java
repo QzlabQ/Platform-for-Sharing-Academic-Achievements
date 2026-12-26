@@ -37,14 +37,12 @@ class SessionServiceTest {
                         store,
                         new TransactionTemplate(mock(PlatformTransactionManager.class)),
                         Clock.fixed(NOW, ZoneOffset.UTC));
-        when(accounts.createResearcher(anyString(), anyString())).thenReturn(researcher);
-        when(accounts.createResearcher(anyString(), anyString(), any(), any(), any()))
-                .thenReturn(researcher);
+        when(accounts.verify(anyString(), anyString())).thenReturn(Optional.of(researcher));
     }
 
     @Test
     void researcherSessionsHaveConfiguredLifetimesAndOnlyDigestIsStored() {
-        SessionGrant normal = service.register("alice", "a-long-password", false);
+        SessionGrant normal = service.login("alice", "a-long-password", false);
         assertThat(normal.expiresAt()).isEqualTo(NOW.plusSeconds(7 * 24 * 3600));
         verify(store)
                 .insert(
@@ -54,7 +52,7 @@ class SessionServiceTest {
                         eq(NOW),
                         eq(normal.expiresAt()));
 
-        SessionGrant remembered = service.register("alice", "a-long-password", true);
+        SessionGrant remembered = service.login("alice", "a-long-password", true);
         assertThat(remembered.expiresAt()).isEqualTo(NOW.plusSeconds(30 * 24 * 3600));
         assertThat(remembered.token()).hasSize(43).matches("[A-Za-z0-9_-]{43}");
     }
@@ -62,9 +60,8 @@ class SessionServiceTest {
     @Test
     void staffSessionsIgnoreRememberMeAndInvalidTokensNeverReachStore() {
         Account staff = account(Set.of(Account.Role.reviewer, Account.Role.researcher));
-        when(accounts.createResearcher(anyString(), anyString(), any(), any(), any()))
-                .thenReturn(staff);
-        SessionGrant grant = service.register("reviewer", "a-long-password", true);
+        when(accounts.verify(anyString(), anyString())).thenReturn(Optional.of(staff));
+        SessionGrant grant = service.login("reviewer", "a-long-password", true);
         assertThat(grant.expiresAt()).isEqualTo(NOW.plusSeconds(2 * 3600));
         assertThat(service.resolve("bad-token")).isEmpty();
         verify(store, never()).findValid("bad-token");

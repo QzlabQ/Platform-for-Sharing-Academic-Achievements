@@ -5,9 +5,7 @@ import static org.scholarflow.common.api.ApplicationError.Code.UNAUTHENTICATED;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.Duration;
@@ -54,25 +52,6 @@ public class SessionController {
                     "Set-Cookie", cookie(CsrfTokens.GUEST_COOKIE, guest, Duration.ofDays(30)));
         }
         return Map.of("csrf_token", csrfTokens.issue(CsrfTokens.guestBinding(guest)));
-    }
-
-    @PostMapping("/api/v1/registrations")
-    ResponseEntity<Map<String, Object>> register(
-            @RequestBody @jakarta.validation.Valid Registration input,
-            HttpServletResponse response) {
-        SessionGrant grant =
-                sessions.register(
-                        input.loginName(),
-                        input.password(),
-                        Boolean.TRUE.equals(input.rememberMe()),
-                        input.displayName(),
-                        input.email(),
-                        input.institutionName());
-        setSession(response, grant);
-        clearGuest(response);
-        return ResponseEntity.status(201)
-                .header("Location", "/api/v1/sessions/current")
-                .body(sessionBody(grant));
     }
 
     @PostMapping("/api/v1/sessions")
@@ -184,16 +163,4 @@ public class SessionController {
             @NotBlank @Size(max = 128) String loginName,
             @NotBlank @Size(max = 1024) String password,
             Boolean rememberMe) {}
-
-    record Registration(
-            @NotBlank @Size(min = 4, max = 32) @Pattern(regexp = "[A-Za-z0-9_]+") String loginName,
-            @NotBlank @Size(min = 12, max = 128) String password,
-            @Size(min = 1, max = 80) @Pattern(regexp = ".*\\S.*") String displayName,
-            @Email @Size(max = 254) String email,
-            @Size(min = 1, max = 200) @Pattern(regexp = ".*\\S.*") String institutionName,
-            Boolean rememberMe) {
-        Registration {
-            if (loginName != null) loginName = loginName.strip();
-        }
-    }
 }
