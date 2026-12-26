@@ -22,3 +22,8 @@ management:
       status:
         order: down,out-of-service,degraded,up,unknown
       show-details: never
+
+# OBS SDK 在 WARN 级别输出完整对象路径。业务层仅向调用者报告脱敏后的失败类型。
+logging:
+  level:
+    com.obs: "OFF"
