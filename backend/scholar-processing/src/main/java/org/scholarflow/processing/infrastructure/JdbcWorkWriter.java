@@ -31,7 +31,7 @@ public class JdbcWorkWriter implements WorkWriter {
         this.jdbc = jdbc;
         this.audit = audit;
         this.matcher = matcher;
-        this.pool = new JdbcMatchPool(jdbc);
+        this.pool = new JdbcMatchPool(jdbc, JSON);
         this.relations = new JdbcWorkRelations(jdbc);
     }
 
@@ -47,15 +47,23 @@ public class JdbcWorkWriter implements WorkWriter {
         var context =
                 new AuditTrail.Context(
                         request, "collection", record.recordId(), batch, row.ruleVersion());
-        var previous = existing(row);
+        var input = MatchInput.from(row);
+        var previous = existing(row, input);
+        if (previous.isPresent() && previous.get().status() == Status.DUPLICATE) {
+            return previous.get();
+        }
+        int inserted =
+                jdbc.sql(
+                                "UPDATE source_record SET match_input=?::jsonb WHERE id=? AND match_input IS NULL")
+                        .params(JSON.writeValueAsString(input), record.recordId())
+                        .update();
+        if (inserted != 1) throw new IllegalStateException("Source already processed");
         if (previous.isPresent()) {
-            Saved saved = previous.get();
-            if (saved.status() == Status.REVISION_PENDING) {
-                audit.record(
-                        context,
-                        new AuditTrail.Action(
-                                "achievement", saved.achievementId(), "revision_pending"));
-            }
+            var saved = previous.get();
+            audit.record(
+                    context,
+                    new AuditTrail.Action(
+                            "achievement", saved.achievementId(), "revision_pending"));
             return saved;
         }
 
@@ -99,17 +107,21 @@ public class JdbcWorkWriter implements WorkWriter {
         return new Saved(id, 1, Status.CREATED);
     }
 
-    private Optional<Saved> existing(ProcessingResult row) {
+    private record Source(UUID id, boolean processed) {}
+
+    private Optional<Saved> existing(ProcessingResult row, MatchInput input) {
         var record = row.normalizedRecord();
         var location = row.location();
-        UUID source =
+        Source source =
                 jdbc.sql(
                                 """
-                SELECT s.id FROM processing_batch b
+                SELECT s.id, r.match_input IS NOT NULL FROM processing_batch b
                   JOIN data_source s ON s.id=b.source_id
                   JOIN source_record r ON r.source_id=s.id
                  WHERE b.id=? AND b.task_id=? AND r.id=? AND r.raw_ref=?
                    AND s.source_name=? AND r.source_record_id IS NOT DISTINCT FROM ?
+                   AND (r.match_input IS NOT NULL OR
+                        (r.source_url=? AND r.license_note=? AND r.collected_at=?::timestamptz))
                  FOR UPDATE OF r
                 """)
                         .params(
@@ -118,8 +130,11 @@ public class JdbcWorkWriter implements WorkWriter {
                                 record.recordId(),
                                 row.rawRecordRef().key(),
                                 record.source().sourceName(),
-                                record.source().sourceRecordId().orElse(null))
-                        .query(UUID.class)
+                                record.source().sourceRecordId().orElse(null),
+                                record.source().sourceUrl().toString(),
+                                record.source().licenseNote(),
+                                record.source().collectedAt().toString())
+                        .query((rs, n) -> new Source(rs.getObject(1, UUID.class), rs.getBoolean(2)))
                         .optional()
                         .orElseThrow(() -> new IllegalArgumentException("Batch source mismatch"));
 
@@ -130,15 +145,20 @@ public class JdbcWorkWriter implements WorkWriter {
                 SELECT DISTINCT a.id,a.record_version,r.id=? AS replay
                   FROM source_record r JOIN achievement_source x ON x.record_id=r.id
                   JOIN achievement a ON a.id=x.achievement_id
-                 WHERE r.source_id=? AND a.type=? AND (r.id=? OR r.source_record_id=?)
+                 WHERE r.source_id=? AND a.type=? AND (r.id=? OR EXISTS (
+                     SELECT FROM jsonb_array_elements(?::jsonb) AS k(item)
+                      WHERE r.match_input->'sourceKeys' @> jsonb_build_array(k.item)
+                         OR (r.match_input IS NULL AND k.item->>'scope'='source'
+                             AND lower(normalize(r.source_record_id,NFKC))=k.item->>'value')
+                 ))
                  ORDER BY replay DESC LIMIT 2
                 """)
                         .params(
                                 record.recordId(),
-                                source,
+                                source.id(),
                                 record.type().value(),
                                 record.recordId(),
-                                record.source().sourceRecordId().orElse(null))
+                                JSON.writeValueAsString(input.sourceKeys()))
                         .query(
                                 (rs, n) ->
                                         new Saved(
@@ -150,6 +170,11 @@ public class JdbcWorkWriter implements WorkWriter {
                         .list();
         if (matches.size() > 1 && matches.getFirst().status() != Status.DUPLICATE) {
             throw new IllegalStateException("Ambiguous source record");
+        }
+        if (source.processed() && !matches.isEmpty()) {
+            var current = matches.getFirst();
+            return Optional.of(
+                    new Saved(current.achievementId(), current.version(), Status.DUPLICATE));
         }
         return matches.stream().findFirst();
     }
@@ -193,13 +218,12 @@ public class JdbcWorkWriter implements WorkWriter {
         if (c.evidenceLevel() == MatchCandidate.EvidenceLevel.INDEPENDENT) return;
         var scores = new LinkedHashMap<String, Object>();
         c.featureScores().forEach((key, value) -> scores.put(key.value(), value));
-        // matching/<候选编号> 指向本行的比对快照，正式资料后续更新也能复查原判断。
-        scores.put("evidence", result);
+        // 分项得分保持为数字。快照与候选同次保存，避免后续修订改变判断依据。
         jdbc.sql(
                         """
                 INSERT INTO match_candidate(id,entity_type,left_id,right_id,feature_scores,score,
-                    evidence_level,evidence_ref,algorithm_version,batch_id)
-                VALUES (?,?,?,?,?::jsonb,?,?,?,?,?)
+                    evidence_level,evidence_ref,algorithm_version,batch_id,evidence)
+                VALUES (?,?,?,?,?::jsonb,?,?,?,?,?,?::jsonb)
                 """)
                 .params(
                         c.candidateId(),
@@ -211,7 +235,8 @@ public class JdbcWorkWriter implements WorkWriter {
                         c.evidenceLevel().value(),
                         c.evidenceRef(),
                         c.algorithmVersion(),
-                        batch)
+                        batch,
+                        JSON.writeValueAsString(result))
                 .update();
     }
 }

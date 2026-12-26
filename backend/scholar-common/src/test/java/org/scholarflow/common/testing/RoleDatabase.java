@@ -62,6 +62,7 @@ public final class RoleDatabase implements AutoCloseable {
             \\i /tmp/design/04_contract.sql
             \\i /tmp/design/05_accounts.sql
             \\i /tmp/design/06_cache_epoch.sql
+            \\i /tmp/design/07_match_evidence.sql
             \\i /tmp/permissions.sql
             SQL
             """);

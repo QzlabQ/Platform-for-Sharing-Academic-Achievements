@@ -322,9 +322,9 @@ class WorkWriterIT {
                      WHERE entity_type='achievement' AND left_id IN (?,?) AND right_id IN (?,?)
                        AND decision='pending' AND reviewer_id IS NULL AND algorithm_version='match-v1'
                        AND evidence_ref='matching/'||id AND evidence_level='high'
-                       AND feature_scores->'evidence'->'strongEvidence' @> '["DOI"]'
-                       AND feature_scores#>>'{evidence,left,record,recordVersion}'='1'
-                       AND feature_scores#>>'{evidence,right,record,recordVersion}'='1'
+                       AND evidence->'strongEvidence' @> '["DOI"]'
+                       AND evidence#>>'{left,record,recordVersion}'='1'
+                       AND evidence#>>'{right,record,recordVersion}'='1'
                        AND feature_scores->>'title'='1'
                     """)
                                     .params(left, right, left, right)
@@ -468,8 +468,8 @@ class WorkWriterIT {
                                         """
                 SELECT m.evidence_level FROM contribution c JOIN match_candidate m ON m.left_id=c.id
                 WHERE c.achievement_id=? AND c.position_no=1 AND m.entity_type='contribution_scholar'
-                  AND m.decision='pending' AND m.feature_scores#>>'{evidence,right,version}'='1'
-                  AND m.feature_scores#>>'{evidence,right,affiliations,0,start}'='2021-01-01'
+                  AND m.decision='pending' AND m.evidence#>>'{right,version}'='1'
+                  AND m.evidence#>>'{right,affiliations,0,start}'='2021-01-01'
                 ORDER BY m.evidence_level
                 """)
                                 .param(saved.achievementId())
@@ -522,7 +522,7 @@ class WorkWriterIT {
                         web.sql(
                                         """
                 SELECT score FROM match_candidate WHERE left_id=? AND right_id=? AND decision='pending' AND evidence_level='review'
-                AND feature_scores->'evidence'->'missingLeft' @> '["VENUE_OR_INSTITUTION"]'
+                AND evidence->'missingLeft' @> '["VENUE_OR_INSTITUTION"]'
                 """)
                                 .params(next.achievementId(), first.achievementId())
                                 .query(java.math.BigDecimal.class)
@@ -585,7 +585,37 @@ class WorkWriterIT {
                         List.of(new ProcessingResult.Issue("SCHEMA_INVALID", "来源校验")),
                         valid.rawRecordRef(),
                         "clean-v1");
-        for (var invalid : List.of(mismatched, rejected)) {
+        var r = valid.normalizedRecord();
+        var source =
+                new SourceMetadata(
+                        r.source().sourceName(),
+                        java.net.URI.create("https://other.invalid"),
+                        r.source().collectedAt(),
+                        r.source().licenseNote(),
+                        r.source().sourceRecordId());
+        var forged =
+                new NormalizedRecord(
+                        r.recordId(),
+                        r.type(),
+                        r.title(),
+                        r.titleNormalized(),
+                        r.year(),
+                        r.identifiers(),
+                        r.authors(),
+                        r.institutions(),
+                        r.domains(),
+                        source,
+                        r.recordVersion());
+        var wrongUrl =
+                new ProcessingResult(
+                        valid.location(),
+                        valid.status(),
+                        forged,
+                        List.of(),
+                        List.of(),
+                        valid.rawRecordRef(),
+                        valid.ruleVersion());
+        for (var invalid : List.of(mismatched, rejected, wrongUrl)) {
             assertThatThrownBy(() -> tx.execute(status -> writer.save(request, invalid)))
                     .isInstanceOf(IllegalArgumentException.class);
         }
@@ -619,7 +649,7 @@ class WorkWriterIT {
                         web.sql(
                                         """
                 SELECT evidence_level FROM match_candidate WHERE left_id=? AND right_id=?
-                AND feature_scores#>>'{evidence,conflicts,0}'='ISSUING_SCOPE'
+                AND evidence#>>'{conflicts,0}'='ISSUING_SCOPE'
                 """)
                                 .params(second.achievementId(), first.achievementId())
                                 .query(String.class)
@@ -646,5 +676,156 @@ class WorkWriterIT {
                 sample.domains(),
                 sample.source(),
                 0);
+    }
+
+    private NormalizedRecord scopedPaper(String scope) {
+        var p = paper(null);
+        var id =
+                new NormalizedRecord.Identifier(
+                        NormalizedRecord.IdentifierKind.SOURCE_RECORD,
+                        scope,
+                        "42",
+                        Optional.of("42"));
+        return new NormalizedRecord(
+                p.recordId(),
+                p.type(),
+                p.title(),
+                p.titleNormalized(),
+                p.year(),
+                List.of(id),
+                p.authors(),
+                p.institutions(),
+                p.domains(),
+                p.source(),
+                0);
+    }
+
+    @Test
+    void t13SourceNumbersAreComparedWithinTheirIssuingScope() {
+        var b = batch();
+        tx.executeWithoutResult(
+                status -> {
+                    begin(b, 1);
+                    var journal =
+                            writer.save(request, row(b, 1, scopedPaper("Journal"), "期刊甲", "42"));
+                    var conference =
+                            writer.save(request, row(b, 2, scopedPaper("conference"), "会议乙", "42"));
+                    assertThat(conference.status()).isEqualTo(Status.CREATED);
+                    assertThat(conference.achievementId()).isNotEqualTo(journal.achievementId());
+                    var revision = row(b, 3, scopedPaper("ＪＯＵＲＮＡＬ"), "期刊修订", "４２");
+                    assertThat(writer.save(request, revision))
+                            .isEqualTo(
+                                    new Saved(journal.achievementId(), 1, Status.REVISION_PENDING));
+                });
+    }
+
+    @Test
+    void rereadingAnUnreviewedRevisionDoesNotQueueAnotherDecision() {
+        var b = batch();
+        tx.executeWithoutResult(
+                status -> {
+                    begin(b, 1);
+                    var original = writer.save(request, row(b, 1, paper(null), "版本甲", "unchanged"));
+                    var revision = row(b, 2, paper(null), "版本乙", "unchanged");
+                    assertThat(writer.save(request, revision).status())
+                            .isEqualTo(Status.REVISION_PENDING);
+                    assertThat(writer.save(request, revision))
+                            .isEqualTo(new Saved(original.achievementId(), 1, Status.DUPLICATE));
+                });
+        assertThat(count("audit_log WHERE batch_id=? AND action='revision_pending'", b.batch()))
+                .isOne();
+    }
+
+    @Test
+    void storedDoiUsesTheSameRulesAsTheIncomingIdentifier() {
+        var sample = paper("10.9999/ß");
+        var original = create(batch(), sample);
+        var b = batch();
+        var other =
+                tx.execute(
+                        status -> {
+                            begin(b, 1);
+                            return writer.save(request, row(b, 1, sample, "题名不同", "other"));
+                        });
+        assertThat(
+                        web.sql(
+                                        """
+                SELECT count(*) FROM match_candidate WHERE left_id=? AND right_id=?
+                AND decision='pending' AND evidence->'strongEvidence' @> '["DOI"]'
+                """)
+                                .params(other.achievementId(), original.achievementId())
+                                .query(Integer.class)
+                                .single())
+                .isOne();
+    }
+
+    @Test
+    void normalizedScholarNameStillFindsAConflictingOrcid() {
+        web.sql("INSERT INTO scholar(name,orcid) VALUES ('Ｌｉ   Hua','0000-0003-1419-2405')")
+                .update();
+        var p = paper(null);
+        var author =
+                new NormalizedRecord.Author(
+                        "Li Hua", "li hua", Optional.of("0000-0002-1825-0097"), List.of());
+        var work =
+                new NormalizedRecord(
+                        p.recordId(),
+                        p.type(),
+                        "署名测试",
+                        "署名测试",
+                        2024,
+                        List.of(),
+                        List.of(author),
+                        List.of(),
+                        List.of(),
+                        p.source(),
+                        0);
+        var saved = create(batch(), work);
+        assertThat(
+                        count(
+                                """
+                contribution c JOIN match_candidate m ON c.id=m.left_id
+                WHERE c.achievement_id=? AND m.entity_type='contribution_scholar' AND m.evidence_level='conflict'
+                """,
+                                saved.achievementId()))
+                .isOne();
+    }
+
+    @Test
+    void legacySourceWithoutSnapshotRetainsItsOfficialIdentifierAndBylines() {
+        var a = batch();
+        var sample = paper("10.9999/legacy");
+        var first = create(a, sample);
+        // 模拟 V006 留下的原件。历史版本只有正式资料和出处可用。
+        tx.executeWithoutResult(
+                status ->
+                        jdbc.sql(
+                                        """
+                UPDATE source_record SET match_input=NULL WHERE source_id=?
+                """)
+                                .param(a.source())
+                                .update());
+        var second = create(batch(), sample);
+        assertThat(
+                        web.sql(
+                                        """
+                SELECT count(*) FROM match_candidate
+                 WHERE left_id=? AND right_id=? AND algorithm_version='match-v1'
+                   AND jsonb_typeof(feature_scores->'authors')='number'
+                   AND evidence->'strongEvidence' @> '["DOI"]'
+                   AND jsonb_array_length(evidence#>'{right,record,authors}')=2
+                """)
+                                .params(second.achievementId(), first.achievementId())
+                                .query(Integer.class)
+                                .single())
+                .isOne();
+        var b = new Batch(a.task(), UUID.randomUUID(), a.source(), a.name());
+        var result =
+                tx.execute(
+                        status -> {
+                            begin(b, 2);
+                            return writer.save(request, row(b, 1, sample, "修订甲", "original"));
+                        });
+        assertThat(result).isEqualTo(new Saved(first.achievementId(), 1, Status.REVISION_PENDING));
     }
 }

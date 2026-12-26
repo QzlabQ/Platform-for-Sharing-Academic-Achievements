@@ -201,11 +201,22 @@ def check_upgrade(folder: Path, settings: dict[str, str], expected: list[str]) -
     flyway(env, "5")
     versions = "SELECT namespace,version FROM scholar.cache_epoch ORDER BY namespace"
     before_epoch = psql(env, versions)
-    migrate(settings)
+    flyway(env, "6")
     assert psql(env, versions) == before_epoch
     timestamps = "SELECT namespace,updated_at FROM scholar.cache_epoch ORDER BY namespace"
     after_epoch = psql(env, timestamps)
     assert psql(env, "SELECT count(updated_at) FROM scholar.cache_epoch") == "2"
+    psql(env, """
+        SET search_path=scholar,pg_catalog;
+        WITH s AS (INSERT INTO data_source(source_name,endpoint,license_note)
+                   VALUES ('fixture','https://example.invalid','test') RETURNING id)
+        INSERT INTO source_record(source_id,source_record_id,source_url,collected_at,last_seen_at,
+                                  license_note,raw_ref,digest)
+        SELECT id,'legacy','https://example.invalid',now(),now(),'test','old',repeat('1',64) FROM s;
+    """)
+    migrate(settings)
+    assert psql(env, "SELECT raw_ref FROM scholar.source_record WHERE match_input IS NULL") == "old"
+    assert psql(env, timestamps) == after_epoch
     assert psql(env, snapshot) == before
     account_state = """
         SELECT count(*) FROM scholar.valid_session;
@@ -216,7 +227,7 @@ def check_upgrade(folder: Path, settings: dict[str, str], expected: list[str]) -
     assert psql(env, account_state) == "0\n1\n2"
     compare(expected, env)
     current = history(env)
-    assert current.startswith(previous + "\n") and len(current.splitlines()) == 6
+    assert current.startswith(previous + "\n") and len(current.splitlines()) == 7
     psql(
         env,
         """
@@ -271,7 +282,7 @@ def run(folder: Path, settings: dict[str, str]) -> None:
         SELECT count(*) FROM public.flyway_schema_history
         WHERE installed_by=current_user AND success;
     """
-    assert psql(env, installed) == "6"
+    assert psql(env, installed) == "7"
     for role, can_read in (("WEB", "t"), ("WORKER", "f")):
         client = dict(
             env, PGUSER=settings[f"SF_DB_{role}_USER"], PGPASSWORD=settings[f"SF_DB_{role}_PASSWORD"]

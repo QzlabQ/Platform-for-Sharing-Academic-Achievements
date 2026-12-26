@@ -7,6 +7,7 @@ import org.scholarflow.processing.api.NormalizedRecord.IdentifierKind;
 import org.scholarflow.processing.api.RecordMatcher.Conflict;
 import org.scholarflow.processing.api.RecordMatcher.StrongEvidence;
 import org.scholarflow.processing.cleaning.Normalization;
+import org.scholarflow.processing.cleaning.SourceKey;
 
 /** 同一串编号只有在相同成果类型和发号范围中才有意义。 */
 record WorkIdentifiers(Set<StrongEvidence> strong, Set<Conflict> conflicts) {
@@ -40,17 +41,13 @@ record WorkIdentifiers(Set<StrongEvidence> strong, Set<Conflict> conflicts) {
 
     static Set<Key> keys(NormalizedRecord r, Set<Conflict> conflicts) {
         Set<Key> keys = new HashSet<>();
-        var sourceId = r.source().sourceRecordId().map(Normalization::comparison);
+        for (var source : SourceKey.of(r)) {
+            keys.add(new Key(IdentifierKind.SOURCE_RECORD, source.scope(), source.value()));
+        }
         IdentifierKind expected = WorkNumber.kind(r.type());
         for (var id : r.identifiers()) {
             if (id.normalizedValue().isEmpty()) continue;
             String value = id.normalizedValue().get();
-            if (id.kind() == IdentifierKind.SOURCE_RECORD) {
-                keys.add(new Key(id.kind(), Normalization.comparison(id.issuingScope()), value));
-                // 同一编号已有明确范围时，元数据不能再提供无范围的匹配依据。
-                sourceId = sourceId.filter(number -> !number.equals(value));
-                continue;
-            }
             if (id.kind() != expected) continue;
             if (id.kind() == IdentifierKind.DOI) {
                 Normalization.doi(value).ifPresent(doi -> keys.add(new Key(id.kind(), "doi", doi)));
@@ -63,8 +60,6 @@ record WorkIdentifiers(Set<StrongEvidence> strong, Set<Conflict> conflicts) {
             if (scope.isBlank() || scope.equals("unknown")) continue;
             keys.add(new Key(id.kind(), scope, value));
         }
-        sourceId.ifPresent(
-                value -> keys.add(new Key(IdentifierKind.SOURCE_RECORD, "source", value)));
         return keys;
     }
 
