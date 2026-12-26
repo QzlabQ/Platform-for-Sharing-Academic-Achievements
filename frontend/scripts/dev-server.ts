@@ -18,6 +18,13 @@ function apiProxy(): ProxyOptions {
       // Vite 在 bypass 后和代理出错时会记录 req.url。仅在代理发出请求时恢复原地址。
       req.url = apiRoot
       if (!apiPath.test(url)) return false
+      // 后端按原 Host、HTTPS 监听端口和浏览器的 Origin/Referer 比对来源。
+      // 只有本机代理能填写转发信息，不能沿用客户端传入的值。
+      for (const name of Object.keys(req.headers)) {
+        if (name === 'forwarded' || name.startsWith('x-forwarded-')) delete req.headers[name]
+      }
+      req.headers['x-forwarded-proto'] = 'https'
+      req.headers['x-forwarded-port'] = String(req.socket.localPort ?? 5173)
       urls.set(req, url)
     },
     configure(proxy) {

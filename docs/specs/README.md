@@ -30,6 +30,8 @@
 
 [DEV-14 / #26](https://github.com/QzlabQ/ScholorFlow/issues/26) 为各模块提供[前端请求客户端](../开发约定/技术栈与开发环境.md#react-前端)和[本地 HTTPS 联调](../开发约定/本地开发环境与配置管理.md#前端-https-联调)。`frontend/src/api/` 下的 `client.ts`、`response.ts` 和 `mock.ts` 处理请求、响应校验与模拟数据。`frontend/scripts/` 下的 `dev-server.ts` 配置代理，`api-responses.ts` 根据 OpenAPI 生成校验函数。同目录的单元测试和 `frontend/src/routes/ApiPreview.test.tsx` 验证防伪、重复提交、取消后重试、响应结构和错误提示，覆盖[注册与会话](验收场景.md#注册与会话)中 T-31 至 T-36 的部分前端行为。
 
+`frontend/scripts/dev-server.test.ts` 和 `backend/scholar-web/src/test/java/org/scholarflow/web/http/LocalProxyTest.java` 核对 T-35 的来源与防伪校验。网站在 `application-local.yml` 中启用本机代理转发。`scripts/test_workflows.py` 检查 `scripts/build-images.sh` 的发布归档含有构建所需的接口定义和检索映射。
+
 [DEV-05 / #17](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/17) 提供[本地迁移命令](../../scripts/migrate.py)。迁移文件位于 `backend/db/migration/`，可通过[命令测试](../../scripts/test_migrate.py)和[数据库迁移验证](../测试与验证指南.md#数据库迁移验证)复查账号权限、升级和重复启动。
 
 在 `backend/scholar-statistics/src/test/java/org/scholarflow/statistics/` 下可以找到年度覆盖、并列名次和合作次数的测试（T-12、T-27）。网站的 `RelationsController` 提供机构榜与合作网络，`backend/scholar-web/src/test/java/org/scholarflow/web/http/RelationsIT.java` 用两个来源收录的同一篇论文，核对同名作者、发表后换校和论文撤回对结果的影响（T-27、T-28）。缓存由 STAT-03 实现。
