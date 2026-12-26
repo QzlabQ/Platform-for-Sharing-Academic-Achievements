@@ -75,17 +75,7 @@ final class ApiFilter extends OncePerRequestFilter {
         String supplied = request.getHeader(ID);
         boolean validId = uuid(supplied) && single(request, ID);
         UUID id = validId ? UUID.fromString(supplied) : UUID.randomUUID();
-        String sessionToken = cookie(request, CsrfTokens.SESSION_COOKIE);
-        Optional<AuthenticatedSession> authenticated =
-                sessions == null ? Optional.empty() : sessions.resolve(sessionToken);
-        var context =
-                new RequestContext(
-                        id,
-                        "1.0",
-                        authenticated.map(value -> new Operator.Human(value.account().id())));
-        request.setAttribute(RequestContext.class.getName(), context);
-        authenticated.ifPresent(
-                value -> request.setAttribute(AuthenticatedSession.class.getName(), value));
+        var context = new RequestContext(id, "1.0", Optional.empty());
         response.setHeader(ID, id.toString());
         response.setHeader(VERSION, context.schemaVersion());
         response.setHeader("Cache-Control", "no-store");
@@ -96,6 +86,25 @@ final class ApiFilter extends OncePerRequestFilter {
                             && !context.schemaVersion().equals(request.getHeader(VERSION)))) {
                 throw new ApiFailure(INVALID_INPUT, "请求编号或结构版本无效");
             }
+            Optional<AuthenticatedSession> authenticated;
+            try {
+                authenticated =
+                        sessions == null
+                                ? Optional.empty()
+                                : sessions.resolve(cookie(request, CsrfTokens.SESSION_COOKIE));
+            } catch (org.springframework.dao.DataAccessException
+                    | org.springframework.transaction.CannotCreateTransactionException
+                            unavailable) {
+                throw ApiAdvice.databaseUnavailable();
+            }
+            if (authenticated.isPresent()) {
+                var session = authenticated.orElseThrow();
+                context =
+                        new RequestContext(
+                                id, "1.0", Optional.of(new Operator.Human(session.account().id())));
+                request.setAttribute(AuthenticatedSession.class.getName(), session);
+            }
+            request.setAttribute(RequestContext.class.getName(), context);
             validate(request);
         } catch (ApiFailure failure) {
             var result = failure.response(context);

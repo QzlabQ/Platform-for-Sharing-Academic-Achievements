@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** 只把会话摘要交给数据库，原始 Cookie 令牌从不落库。 */
 public final class JdbcSessionStore implements SessionStore {
     private static final String ACCOUNT_COLUMNS =
-            "a.id, a.login_name, COALESCE(a.display_name,a.login_name) AS display_name, "
+            "a.id AS account_id, a.login_name, COALESCE(a.display_name,a.login_name) AS display_name, "
                     + "a.roles, a.enabled, a.version";
     private final JdbcClient jdbc;
 
@@ -47,9 +47,10 @@ public final class JdbcSessionStore implements SessionStore {
     public Optional<AuthenticatedSession> findValid(String tokenDigest) {
         return jdbc.sql(
                         """
-                        SELECT s.id, s.expires_at, %s
+                        SELECT s.id AS session_id, p.id AS managed_portal_id, s.expires_at, %s
                         FROM scholar.valid_session s
                         JOIN scholar.user_account a ON a.id=s.account_id
+                        LEFT JOIN scholar.scholar_portal p ON p.owner_id=a.id
                         WHERE s.token_digest=:digest
                         """
                                 .formatted(ACCOUNT_COLUMNS))
@@ -57,9 +58,10 @@ public final class JdbcSessionStore implements SessionStore {
                 .query(
                         (rs, row) ->
                                 new AuthenticatedSession(
-                                        rs.getObject("id", UUID.class),
+                                        rs.getObject("session_id", UUID.class),
                                         account(rs),
-                                        rs.getTimestamp("expires_at").toInstant()))
+                                        rs.getTimestamp("expires_at").toInstant(),
+                                        rs.getObject("managed_portal_id", UUID.class)))
                 .optional();
     }
 
@@ -93,7 +95,7 @@ public final class JdbcSessionStore implements SessionStore {
         var roles = rs.getArray("roles");
         try {
             return new Account(
-                    rs.getObject("id", UUID.class),
+                    rs.getObject("account_id", UUID.class),
                     rs.getString("login_name"),
                     rs.getString("display_name"),
                     Arrays.stream((String[]) roles.getArray())

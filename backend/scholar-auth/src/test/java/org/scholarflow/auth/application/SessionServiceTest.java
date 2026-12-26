@@ -74,7 +74,7 @@ class SessionServiceTest {
     void resolveAndLogoutUseSha256Digest() {
         String token = "a".repeat(43);
         AuthenticatedSession expected =
-                new AuthenticatedSession(UUID.randomUUID(), researcher, NOW.plusSeconds(60));
+                new AuthenticatedSession(UUID.randomUUID(), researcher, NOW.plusSeconds(60), null);
         when(store.findValid(anyString())).thenReturn(Optional.of(expected));
         assertThat(service.resolve(token)).contains(expected);
         service.logout(token);

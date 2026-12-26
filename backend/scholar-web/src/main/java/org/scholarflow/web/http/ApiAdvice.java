@@ -136,7 +136,7 @@ final class ApiAdvice implements ResponseBodyAdvice<Object> {
         return new ApiFailure(AUDIT_WRITE_FAILED, "操作记录保存失败，本次变更已取消。");
     }
 
-    private static ApiFailure databaseUnavailable() {
+    static ApiFailure databaseUnavailable() {
         return new ApiFailure(SERVICE_UNAVAILABLE, "数据库暂不可用，无法核实当前资料");
     }
 }

@@ -13,12 +13,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Optional;
 import org.scholarflow.auth.api.Account;
 import org.scholarflow.auth.api.AuthenticatedSession;
 import org.scholarflow.auth.api.SessionGrant;
 import org.scholarflow.auth.api.Sessions;
 import org.scholarflow.web.security.CsrfTokens;
+import org.scholarflow.web.security.LoginAttempts;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,18 +32,19 @@ public class SessionController {
     private final Sessions sessions;
     private final CsrfTokens csrfTokens;
     private final Clock clock;
+    private final LoginAttempts attempts;
 
     public SessionController(Sessions sessions, CsrfTokens csrfTokens, Clock clock) {
         this.sessions = sessions;
         this.csrfTokens = csrfTokens;
         this.clock = clock;
+        this.attempts = new LoginAttempts(clock);
     }
 
     @GetMapping("/api/v1/sessions/csrf")
     Map<String, String> csrf(HttpServletRequest request, HttpServletResponse response) {
         String session = cookie(request, CsrfTokens.SESSION_COOKIE);
-        Optional<AuthenticatedSession> current = sessions.resolve(session);
-        if (current.isPresent()) {
+        if (request.getAttribute(AuthenticatedSession.class.getName()) != null) {
             return Map.of("csrf_token", csrfTokens.issue(CsrfTokens.sessionBinding(session)));
         }
         String guest = cookie(request, CsrfTokens.GUEST_COOKIE);
@@ -63,7 +64,7 @@ public class SessionController {
                 sessions.register(
                         input.loginName(),
                         input.password(),
-                        input.rememberMe(),
+                        Boolean.TRUE.equals(input.rememberMe()),
                         input.displayName(),
                         input.email(),
                         input.institutionName());
@@ -78,8 +79,19 @@ public class SessionController {
     ResponseEntity<Map<String, Object>> login(
             @RequestBody @jakarta.validation.Valid Credentials input,
             HttpServletResponse response) {
-        SessionGrant grant =
-                sessions.login(input.loginName(), input.password(), input.rememberMe());
+        SessionGrant grant;
+        try {
+            grant =
+                    attempts.login(
+                            input.loginName(),
+                            () ->
+                                    sessions.login(
+                                            input.loginName(),
+                                            input.password(),
+                                            Boolean.TRUE.equals(input.rememberMe())));
+        } catch (LoginAttempts.Limited limited) {
+            throw ApiFailure.rateLimited(limited.seconds());
+        }
         setSession(response, grant);
         clearGuest(response);
         return ResponseEntity.status(201)
@@ -153,7 +165,10 @@ public class SessionController {
 
     private static Map<String, Object> sessionBody(AuthenticatedSession session) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("account", accountBody(session.account()));
+        var account = new LinkedHashMap<>(accountBody(session.account()));
+        if (session.managedPortalId() != null)
+            account.put("managed_portal_id", session.managedPortalId());
+        body.put("account", account);
         body.put("expires_at", session.expiresAt());
         return body;
     }
@@ -168,7 +183,7 @@ public class SessionController {
     record Credentials(
             @NotBlank @Size(max = 128) String loginName,
             @NotBlank @Size(max = 1024) String password,
-            boolean rememberMe) {}
+            Boolean rememberMe) {}
 
     record Registration(
             @NotBlank @Size(min = 4, max = 32) @Pattern(regexp = "[A-Za-z0-9_]+") String loginName,
@@ -176,5 +191,9 @@ public class SessionController {
             @Size(min = 1, max = 80) @Pattern(regexp = ".*\\S.*") String displayName,
             @Email @Size(max = 254) String email,
             @Size(min = 1, max = 200) @Pattern(regexp = ".*\\S.*") String institutionName,
-            boolean rememberMe) {}
+            Boolean rememberMe) {
+        Registration {
+            if (loginName != null) loginName = loginName.strip();
+        }
+    }
 }

@@ -175,4 +175,112 @@ class ApiContractTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
+
+    private static final String SESSIONS = "https://localhost:443/api/v1/sessions";
+
+    private ResultActions signIn(String name, String password) throws Exception {
+        return mvc.perform(
+                post(SESSIONS)
+                        .secure(true)
+                        .header("Origin", "https://localhost")
+                        .cookie(guestCookie())
+                        .header("X-CSRF-Token", csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                                context.getBean(tools.jackson.databind.ObjectMapper.class)
+                                        .writeValueAsString(
+                                                Map.of("login_name", name, "password", password))));
+    }
+
+    private Cookie device(String password, UUID id) throws Exception {
+        var result =
+                signIn("portal_owner", password)
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.account.account_id").value(id.toString()))
+                        .andReturn();
+        var cookie = result.getResponse().getCookie(CsrfTokens.SESSION_COOKIE);
+        org.assertj.core.api.Assertions.assertThat(cookie.getSecure() && cookie.isHttpOnly())
+                .isTrue();
+        return cookie;
+    }
+
+    private String token(Cookie device) throws Exception {
+        var result =
+                mvc.perform(get(SESSIONS + "/csrf").secure(true).cookie(device))
+                        .andExpect(status().isOk())
+                        .andReturn();
+        return context.getBean(tools.jackson.databind.ObjectMapper.class)
+                .readTree(result.getResponse().getContentAsByteArray())
+                .get("csrf_token")
+                .asString();
+    }
+
+    @Test
+    void restoresAccountAndCurrentPortalAndLogsOutBothDevices() throws Exception {
+        var password = UUID.randomUUID().toString();
+        var owner =
+                context.getBean(org.scholarflow.auth.api.Accounts.class)
+                        .createResearcher("portal_owner", password);
+        var first = device(password, owner.id());
+        var second = device(password, owner.id());
+        String current = SESSIONS + "/current";
+        mvc.perform(get(current).cookie(first))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.account.managed_portal_id").doesNotExist());
+        var portal = UUID.randomUUID();
+        context.getBean(org.springframework.jdbc.core.simple.JdbcClient.class)
+                .sql(
+                        """
+            WITH s AS (INSERT INTO scholar.scholar(name) VALUES ('示例') RETURNING id)
+            INSERT INTO scholar.scholar_portal(id,scholar_id,owner_id) SELECT ?,id,? FROM s
+            """)
+                .param(portal)
+                .param(owner.id())
+                .update();
+        for (var cookie : java.util.List.of(first, second)) {
+            mvc.perform(get(current).cookie(cookie))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.account.account_id").value(owner.id().toString()))
+                    .andExpect(jsonPath("$.account.managed_portal_id").value(portal.toString()));
+        }
+        mvc.perform(
+                        delete(SESSIONS)
+                                .secure(true)
+                                .cookie(first)
+                                .header("Origin", "https://localhost")
+                                .header("X-CSRF-Token", token(second)))
+                .andExpect(status().isForbidden());
+        mvc.perform(
+                        delete(SESSIONS)
+                                .secure(true)
+                                .cookie(first)
+                                .header("Origin", "https://localhost")
+                                .header("X-CSRF-Token", token(first)))
+                .andExpect(status().isNoContent());
+        for (var cookie : java.util.List.of(first, second)) {
+            mvc.perform(get(current).cookie(cookie)).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void onlyCountsLoginFailuresAfterCsrfAndLimitsByNormalizedName() throws Exception {
+        for (var path : java.util.List.of(SESSIONS, "https://localhost:443/api/v1/registrations")) {
+            mvc.perform(
+                            post(path)
+                                    .secure(true)
+                                    .cookie(guestCookie())
+                                    .header("Origin", "https://localhost"))
+                    .andExpect(status().isForbidden());
+        }
+        for (int i = 0; i < 5; i++) {
+            signIn("missing_user", "test")
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        }
+        signIn(" MISSING_USER ", "test")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+        signIn("other_user", "test").andExpect(status().isUnauthorized());
+    }
 }
