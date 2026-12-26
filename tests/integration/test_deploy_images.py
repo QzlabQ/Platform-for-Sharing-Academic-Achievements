@@ -87,6 +87,10 @@ class DeployImagesTest(unittest.TestCase):
 
     def start(self, role):
         network = f"{self.name}-{role}_default"
+        template = ROOT / "deploy" / role / f"{role}.env.example"
+        lines = template.read_text(encoding="utf-8").splitlines()
+        self.assertIn("SF_OBS_VERSIONING=disabled", lines)
+        self.env["SF_OBS_VERSIONING"] = "disabled"
         config = json.loads(self.compose(role, "config", "--format", "json"))
         app_env = config["services"][role]["environment"]
         self.assertEqual(app_env["SPRING_PROFILES_ACTIVE"], "demo")
@@ -94,6 +98,7 @@ class DeployImagesTest(unittest.TestCase):
                          else "SF_DB_WEB_PASSWORD"):
             self.assertNotIn(variable, app_env)
         self.assertEqual(app_env["SF_OBS_SOURCE_BUCKET"], "fixture-source")
+        self.assertEqual(app_env["SF_OBS_VERSIONING"], "disabled")
         if role == "web":
             self.assertEqual(app_env["SF_OBS_PROOF_BUCKET"], "fixture-proof")
             self.assertFalse(config["services"]["frontend"].get("environment"))
