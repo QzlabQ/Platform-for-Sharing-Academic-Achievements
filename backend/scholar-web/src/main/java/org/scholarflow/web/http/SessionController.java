@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.hibernate.validator.constraints.CodePointLength;
 import org.scholarflow.auth.api.Account;
 import org.scholarflow.auth.api.AuthenticatedSession;
 import org.scholarflow.auth.api.SessionGrant;
@@ -166,8 +167,8 @@ public class SessionController {
         @Size(max = 128)
         private String loginName;
 
-        @NotBlank
-        @Size(max = 1024)
+        @jakarta.validation.constraints.NotNull
+        @CodePointLength(min = 1, max = 1024)
         private String password;
 
         private boolean rememberMe;

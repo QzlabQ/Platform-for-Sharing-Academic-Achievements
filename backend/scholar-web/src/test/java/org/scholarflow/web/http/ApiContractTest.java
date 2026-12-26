@@ -187,6 +187,33 @@ class ApiContractTest {
     }
 
     @Test
+    void loginPasswordValidationMatchesAccountServiceWhitespaceRule() throws Exception {
+        String loginName =
+                "space_" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
+        String password = " ".repeat(12);
+        var account =
+                context.getBean(org.scholarflow.auth.api.Accounts.class)
+                        .createResearcher(loginName, password);
+
+        signIn(loginName, password)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.account.account_id").value(account.id().toString()));
+    }
+
+    @Test
+    void loginPasswordLengthUsesUnicodeCodePoints() throws Exception {
+        // 513 supplementary characters occupy 1026 UTF-16 code units and remain valid.
+        String password = "😀".repeat(513);
+        signIn("unknown_unicode_user", password)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+
+        signIn("unknown_unicode_user", "😀".repeat(1025))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    }
+
+    @Test
     void rejectsCsrfTokenThatIsNotBoundToGuestContext() throws Exception {
         mvc.perform(
                         post("https://localhost:443/api/v1/test-sessions")
