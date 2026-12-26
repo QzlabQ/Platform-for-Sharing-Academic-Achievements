@@ -14,6 +14,7 @@ scholarflow:
   request-hmac-key: ${SF_REQUEST_HMAC_KEY}
   storage:
     type: obs
+    versioning: ${SF_OBS_VERSIONING}
   search:
     url: ${SF_SEARCH_URL:}
     username: ${SF_SEARCH_USERNAME:}
