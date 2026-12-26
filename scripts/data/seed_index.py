@@ -1,0 +1,169 @@
+"""只为首次导入的公开快照建索引，后续业务修订交给正常的同步流程。"""
+
+from collections import defaultdict
+from collections.abc import Iterator
+import json
+from uuid import UUID, uuid4
+
+from psycopg import Connection
+from catalog import Row
+from local_search import LocalSearch, SearchError
+
+
+def documents(data: Row) -> Iterator[tuple[str, str, Row]]:
+    """白名单仅从已核对摘要的模拟资料投影，不序列化证明、账号或原件。"""
+    domains = {d["id"]: d["name"] for d in data["domains"]}
+    orgs = {i["id"]: i["name"] for i in data["institutions"]}
+    related = defaultdict(list)
+    for work in data["achievements"]:
+        topic = work["domain_assignment"]["domain_id"]
+        detail = work["detail"]
+        codes = [detail[key] for key in ("doi", "application_no", "approval_no", "award_no") if key in detail]
+        codes.extend(item["publication_no"] for item in detail.get("documents", []))
+        authors = work["contributions"]
+        for key in [c["scholar_id"] for c in authors] + work["institution_ids"]:
+            related[key].append(work)
+        doc = {k: work[k] for k in ("title", "title_normalized", "year", "type", "institution_ids")}
+        doc.update(authors=[c["raw_name"] for c in authors], author_ids=[c["scholar_id"] for c in authors],
+                   identifiers=codes, domain_ids=[topic], domains=[domains[topic]], primary_domain_id=topic,
+                   institutions=[orgs[i] for i in work["institution_ids"]])
+        yield "achievement", work["id"], doc
+    for kind in ("scholar", "institution"):
+        for row in data[kind + "s"]:
+            works = related[row["id"]]
+            topics = sorted({w["domain_assignment"]["domain_id"] for w in works})
+            doc = dict(name=row["name"], achievement_ids=sorted(w["id"] for w in works),
+                       domain_ids=topics, domains=[domains[t] for t in topics],
+                       year=max(w["year"] for w in works), identifiers=[])
+            if kind == "institution":
+                doc.update(institution_ids=[row["id"]], aliases=[])
+            else:
+                ids = [a["institution_id"] for a in row["affiliations"]]
+                doc.update(institution_ids=ids, institutions=[orgs[i] for i in ids])
+            yield kind, row["id"], doc
+
+
+def publish(node: LocalSearch, group: list[tuple[str, str, Row]]) -> None:
+    lines = []
+    for kind, key, doc in group:
+        lines.append(json.dumps({"create": {"_index": "sf-" + kind, "_id": key}}))
+        lines.append(json.dumps(doc, ensure_ascii=False))
+    result = node.request("POST", "/_bulk?require_alias=true", ("\n".join(lines) + "\n").encode())
+    conflicts = []
+    for (kind, key, doc), item in zip(group, result["items"], strict=True):
+        ack = item["create"]
+        if ack["_id"] != key or ack["_index"] != f"sf-{kind}-v1":
+            raise SearchError("unexpected destination")
+        if ack["status"] == 409:
+            conflicts.append((kind, key, doc))
+        elif ack["status"] != 201 or ack["_shards"]["failed"] or not ack["_shards"]["successful"]:
+            raise SearchError("create failed")
+    if conflicts:
+        # 超时可能实际写入成功。只接受内容完全相同的文档，不覆盖人工修改或更新版本。
+        refs = [{"_index": "sf-" + kind, "_id": key} for kind, key, _ in conflicts]
+        existing = node.request("POST", "/_mget", {"docs": refs})["docs"]
+        for (_, key, expected), actual in zip(conflicts, existing, strict=True):
+            if actual["_id"] != key or actual.get("_source") != expected:
+                raise SearchError("document changed")
+
+
+def original_epoch(db: Connection, request: UUID) -> bool:
+    return db.execute("""
+        SELECT 1 FROM audit_log l JOIN cache_epoch e ON e.namespace='public'
+        WHERE l.object_type='dataset' AND l.request_id=%s AND e.version=(l.after_ref->>'epoch')::bigint
+    """, (request,)).fetchone() is not None
+
+
+def unchanged(db: Connection, request: UUID) -> None:
+    if not original_epoch(db, request):
+        raise SearchError("public data changed during initial sync")
+
+
+def verify_counts(db: Connection, node: LocalSearch, request: UUID, data: Row) -> None:
+    # 同步状态保存在数据库。若有人清空或切换本机索引，不能把旧回执当作新索引的验收结果。
+    refresh = node.request("POST", "/sf-achievement,sf-scholar,sf-institution/_refresh")
+    if refresh["_shards"]["failed"]:
+        raise SearchError("refresh failed")
+    if not original_epoch(db, request):
+        return
+    for kind in ("achievement", "scholar", "institution"):
+        keys = [row["id"] for row in data[kind + "s"]]
+        query = {"query": {"ids": {"values": keys}}}
+        result = node.request("POST", f"/sf-{kind}/_count", query)
+        if result["_shards"]["failed"] or result["count"] != len(keys):
+            raise SearchError("incomplete index")
+
+
+def synchronize(db: Connection, node: LocalSearch, request: UUID, data: Row) -> None:
+    pending = db.execute("""
+        SELECT u.id, u.entity_type, u.entity_id::text, t.state, u.to_version,
+               coalesce(w.updated_at,u.changed_at), r.id::text,d.source_name,r.source_url,r.collected_at
+        FROM update_record u JOIN index_task t ON t.update_id=u.id JOIN audit_log l ON l.id=u.audit_id
+        LEFT JOIN public_work w ON u.entity_type='achievement' AND w.id=u.entity_id AND w.record_version=1
+        LEFT JOIN achievement a ON a.id=w.id
+        LEFT JOIN LATERAL (
+            SELECT ps.record_id FROM profile_source ps JOIN source_record sr ON sr.id=ps.record_id
+            WHERE ps.display_allowed AND (ps.scholar_id=u.entity_id OR ps.institution_id=u.entity_id)
+            ORDER BY sr.collected_at DESC,sr.id LIMIT 1
+        ) p ON u.entity_type<>'achievement'
+        JOIN source_record r ON r.id=coalesce(a.primary_source_id,p.record_id)
+        JOIN data_source d ON d.id=r.source_id
+        WHERE l.request_id=%s AND t.state NOT IN ('done','obsolete')
+    """, (request,)).fetchall()
+    remaining = db.execute("""
+        SELECT count(*) FROM index_task t JOIN update_record u ON t.update_id=u.id
+        JOIN audit_log l ON l.id=u.audit_id WHERE l.request_id=%s AND t.state NOT IN ('done','obsolete')
+    """, (request,)).fetchone()[0]
+    if len(pending) != remaining:
+        raise SearchError("missing public source")
+    if not pending:
+        verify_counts(db, node, request, data)
+        return
+    unchanged(db, request)
+    sources = {s["id"]: s["source_name"] for s in data["sources"]}
+    allowed = {r["id"]: (sources[r["source_id"]], r["source_url"])
+               for work in data["achievements"] for r in work["sources"]}
+    tasks = {}
+    for uid, kind, key, state, version, updated, record, name, url, collected in pending:
+        if allowed.get(record) != (name, url):
+            raise SearchError("source no longer matches the validated fixture")
+        if state not in ("pending", "failed", "running") or version != 1:
+            raise SearchError("unexpected task")
+        fields = dict(visibility="public", review_status="reviewed", record_version=1, quality_flags=[],
+                      source_name=name, source_url=url, updated_at=updated.isoformat(),
+                      collected_at=collected.isoformat())
+        tasks[kind, key] = (uid, fields)
+    queue = [(kind, key, {kind + "_id": key, **doc, **tasks[kind, key][1]})
+             for kind, key, doc in documents(data) if (kind, key) in tasks]
+    if len(queue) != remaining:
+        raise SearchError("unexpected task count")
+    for start in range(0, len(queue), 100):
+        group = queue[start:start + 100]
+        ids = [tasks[kind, key][0] for kind, key, _ in group]
+        unchanged(db, request)
+        lease = uuid4()
+        with db.transaction():
+            changed = db.execute("""
+                UPDATE index_task SET state='running',attempts=attempts+1,lease_id=%s,
+                    lease_until=clock_timestamp()+interval '90 seconds'
+                WHERE update_id=ANY(%s) AND (state IN ('pending','failed')
+                    OR (state='running' AND lease_until<=clock_timestamp()))
+            """, (lease, ids)).rowcount
+            if changed != len(ids):
+                raise SearchError("tasks already claimed")
+        try:
+            publish(node, group)
+            unchanged(db, request)
+        except (SearchError, KeyError, TypeError, ValueError) as exc:
+            db.execute("""
+                UPDATE index_task SET state='failed',lease_id=NULL,lease_until=NULL,last_error='INDEX_SYNC_FAILED'
+                WHERE update_id=ANY(%s) AND lease_id=%s
+            """, (ids, lease))
+            raise SearchError("seed sync failed") from exc
+        changed = db.execute("""
+            UPDATE index_task SET state='done',lease_id=NULL,lease_until=NULL,last_error=NULL
+            WHERE update_id=ANY(%s) AND lease_id=%s AND lease_until>clock_timestamp()
+        """, (ids, lease)).rowcount
+        if changed != len(ids):
+            raise SearchError("lease expired")
+    verify_counts(db, node, request, data)
