@@ -279,6 +279,68 @@ class SourceFileReaderTest {
     }
 
     @Test
+    void changedJsonTypesStopBeforeSavingOrReturningProgress() throws IOException {
+        var source = source(AWARD, JSONL);
+        String valid = sample("D07.jsonl").strip();
+        for (String changed :
+                List.of(
+                        valid.replace("\"title\":", "\"title\":{},\"original_title\":"),
+                        valid.replace("\"source_url\":", "\"source_url\":[],\"original_url\":"),
+                        valid.replace("\"模拟D07\"", "42"),
+                        valid.replace("\"sim-v1\"", "true"),
+                        valid.replace(
+                                "\"source_record_id\":\"SIM-J01\"", "\"source_record_id\":{}"))) {
+            try (var reader = open(source, changed + "\n" + changed)) {
+                var failure = assertThrows(StructureException.class, () -> next(reader));
+                assertEquals(new FileBatch.Position(source, 1), failure.position());
+                assertThrows(IllegalStateException.class, () -> next(reader));
+                assertTrue(saved.isEmpty());
+            }
+        }
+    }
+
+    @Test
+    void nonTextIdsAreRejectedAndOriginalValuesRemainTraceable() throws IOException {
+        String valid = sample("D07.jsonl").strip();
+        String id = "\"source_record_id\":\"SIM-J01\"";
+        var batch =
+                read(
+                        source(AWARD, JSONL),
+                        String.join(
+                                "\n",
+                                valid.replace(id, "\"source_record_id\":123"),
+                                valid.replace(id, "\"source_record_id\":{}"),
+                                valid.replace(id, "\"source_record_id\":\"00123\""),
+                                valid.replace(id, "\"source_record_id\":null"),
+                                valid.replace(id + ",", "")));
+        assertEquals(
+                List.of(1, 2), batch.rejected().stream().map(r -> r.location().rowNo()).toList());
+        for (var row : batch.rejected()) {
+            assertEquals("SCHEMA_INVALID", row.errors().getFirst().code());
+            assertEquals("rows/" + row.location().rowNo(), row.rawRecordRef().key());
+        }
+        assertEquals(123, saved.getFirst().fields().get("source_record_id").intValue());
+        assertTrue(saved.get(1).fields().get("source_record_id").isObject());
+        var rows = batch.input().orElseThrow().rows();
+        assertEquals(
+                List.of(Optional.of("00123"), Optional.empty(), Optional.empty()),
+                rows.stream().map(row -> row.source().sourceRecordId()).toList());
+    }
+
+    @Test
+    void invalidTextValuesRemainRowErrorsEvenWhenEveryRowFails() throws IOException {
+        String valid = sample("D07.jsonl").strip();
+        var batch =
+                read(
+                        source(AWARD, JSONL),
+                        valid.replace("模拟项目：分布式查询优化", " ")
+                                + "\n"
+                                + valid.replace("https://", "file://"));
+        assertEquals(2, batch.rejected().size());
+        assertEquals(2, batch.last().ordinal());
+    }
+
+    @Test
     void inconsistentSourceOrVersionStopsBeforeSaving() {
         for (String bad : List.of(ROW.replace("sim-v1", "v2"), ROW.replace("D02", "D05"))) {
             var failure =

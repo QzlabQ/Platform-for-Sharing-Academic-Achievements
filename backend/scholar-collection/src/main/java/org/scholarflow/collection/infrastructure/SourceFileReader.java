@@ -39,6 +39,8 @@ public final class SourceFileReader implements Closeable {
                     .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
                     .build();
     private static final int LIMIT = 100;
+    private static final List<String> TEXT_FIELDS =
+            List.of("source_name", "file_version", "title", "source_url", "source_record_id");
     private final FileSource source;
     private final BufferedReader reader;
     private Iterator<CSVRecord> csv;
@@ -182,6 +184,12 @@ public final class SourceFileReader implements Closeable {
         }
         if (!matchesSchema(fields::has)) {
             return new Parsed(raw, null, "记录缺少约定字段", true);
+        }
+        for (String key : TEXT_FIELDS) {
+            JsonNode value = fields.get(key);
+            if (value != null && !value.isNull() && !value.isString()) {
+                return new Parsed(raw, null, key + " 应为字符串", true);
+            }
         }
         try {
             raw =
