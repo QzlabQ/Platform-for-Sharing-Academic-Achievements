@@ -11,6 +11,7 @@ import com.obs.services.ObsConfiguration;
 import com.obs.services.exception.ObsException;
 import com.obs.services.model.AccessControlList;
 import com.obs.services.model.AuthTypeEnum;
+import com.obs.services.model.BucketVersioningConfiguration;
 import com.obs.services.model.ObjectMetadata;
 import com.obs.services.model.ObsObject;
 import com.obs.services.model.PutObjectRequest;
@@ -20,6 +21,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.net.SocketTimeoutException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
@@ -123,6 +125,26 @@ class HuaweiObsStorageTest {
     @Test
     void sdkSendsProtectionHeadersAndBytesToLoopback() throws IOException {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var versioning = new AtomicReference<>("");
+        server.createContext(
+                "/sources",
+                exchange -> {
+                    try (exchange) {
+                        if (!"GET".equals(exchange.getRequestMethod())
+                                || !"versioning".equals(exchange.getRequestURI().getQuery())) {
+                            exchange.sendResponseHeaders(400, -1);
+                            return;
+                        }
+                        byte[] xml =
+                                ("<VersioningConfiguration>"
+                                                + versioning.get()
+                                                + "</VersioningConfiguration>")
+                                        .getBytes(StandardCharsets.UTF_8);
+                        exchange.getResponseHeaders().set("Content-Type", "application/xml");
+                        exchange.sendResponseHeaders(200, xml.length);
+                        exchange.getResponseBody().write(xml);
+                    }
+                });
         var received = new AtomicReference<byte[]>();
         var encryption = new AtomicReference<String>();
         var noOverwrite = new AtomicReference<String>();
@@ -142,6 +164,19 @@ class HuaweiObsStorageTest {
             var sdk = loopbackClient(server);
             try (var adapter = new HuaweiObsStorage(() -> sdk, Area.SOURCE, "sources")) {
                 adapter.put(reference.key(), stored().getObjectContent(), "text/csv");
+                // 模拟桶在首次写入后开启或暂停多版本控制。服务端会接受同键覆盖。
+                for (String status : new String[] {"Enabled", "Suspended"}) {
+                    versioning.set("<Status>" + status + "</Status>");
+                    assertThatThrownBy(
+                                    () ->
+                                            adapter.put(
+                                                    reference.key(),
+                                                    InputStream.nullInputStream(),
+                                                    "text/csv"))
+                            .isInstanceOf(IOException.class)
+                            .hasMessageContaining("versioning");
+                    assertThat(received.get()).containsExactly(1, 2, 3);
+                }
             }
             assertThat(received.get()).containsExactly(1, 2, 3);
             assertThat(encryption.get()).isEqualTo("AES256");
@@ -152,7 +187,26 @@ class HuaweiObsStorageTest {
     }
 
     @Test
+    void failedVersioningChecksNeverUploadOrTriggerConflictRecovery() {
+        var proof = new HuaweiObsStorage(() -> client, Area.PROOF, "proofs");
+        when(client.getBucketVersioning("proofs"))
+                .thenReturn(null)
+                .thenThrow(failure(403))
+                .thenThrow(failure(409))
+                .thenThrow(failure(503));
+        for (int attempt = 0; attempt < 4; attempt++) {
+            assertThatThrownBy(() -> proof.put("entry", InputStream.nullInputStream(), "image/png"))
+                    .isInstanceOf(IOException.class)
+                    .hasMessageNotContaining("private")
+                    .hasNoCause();
+        }
+        verify(client, times(4)).getBucketVersioning("proofs");
+        verifyNoMoreInteractions(client);
+    }
+
+    @Test
     void sendsPrivateEncryptedObjectsAndClosesClient() throws IOException {
+        when(client.getBucketVersioning("sources")).thenReturn(new BucketVersioningConfiguration());
         when(client.putObject(any(PutObjectRequest.class)))
                 .thenAnswer(
                         call -> {
@@ -229,6 +283,7 @@ class HuaweiObsStorageTest {
 
     @Test
     void checksDuplicateContentBeforeReuse() throws IOException {
+        when(client.getBucketVersioning("sources")).thenReturn(new BucketVersioningConfiguration());
         when(client.putObject(any(PutObjectRequest.class))).thenThrow(failure(409));
         when(client.getObject("sources", reference.key())).thenAnswer(call -> stored());
         assertThat(storage.put(reference.key(), stored().getObjectContent(), "text/csv"))
@@ -243,6 +298,7 @@ class HuaweiObsStorageTest {
 
     @Test
     void timeoutDoesNotDeleteUnconfirmedUploadAndErrorsStayRedacted() {
+        when(client.getBucketVersioning("sources")).thenReturn(new BucketVersioningConfiguration());
         when(client.putObject(any(PutObjectRequest.class)))
                 .thenThrow(new ObsException("private response", new SocketTimeoutException()));
         assertThatThrownBy(
@@ -285,10 +341,14 @@ class HuaweiObsStorageTest {
                         .withProperty("scholarflow.storage.type", "obs")
                         .withProperty("SF_OBS_SOURCE_BUCKET", "sources")
                         .withProperty("SF_OBS_PROOF_BUCKET", "proofs")
-                        .withProperty("SF_OBS_ENDPOINT", "https://obs.example.invalid")
-                        .withProperty("SF_OBS_VERSIONING", "enabled");
+                        .withProperty("SF_OBS_ENDPOINT", "https://obs.example.invalid");
         env.setActiveProfiles("demo");
         assertThatThrownBy(() -> StorageConfiguration.create(env, Area.SOURCE))
                 .hasMessage("SF_OBS_VERSIONING");
+        for (String status : new String[] {"enabled", "suspended", ""}) {
+            env.setProperty("SF_OBS_VERSIONING", status);
+            assertThatThrownBy(() -> StorageConfiguration.create(env, Area.PROOF))
+                    .hasMessage("SF_OBS_VERSIONING");
+        }
     }
 }

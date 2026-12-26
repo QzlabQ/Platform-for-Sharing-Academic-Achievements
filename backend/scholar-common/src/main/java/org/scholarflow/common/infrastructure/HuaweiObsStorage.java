@@ -66,8 +66,10 @@ final class HuaweiObsStorage implements ObjectStorage, AutoCloseable {
             // SSE-OBS 使用 OBS 托管密钥，不能改用 SSE-KMS。
             request.addUserHeaders("x-obs-server-side-encryption", "AES256");
             request.addUserHeaders("x-obs-forbid-overwrite", "true");
+            IObsClient sdk = client();
+            checkBucketVersioning(sdk);
             try {
-                client().putObject(request);
+                sdk.putObject(request);
             } catch (ObsException error) {
                 if (error.getResponseCode() != 409 && error.getResponseCode() != 412) {
                     throw failure(error);
@@ -84,6 +86,19 @@ final class HuaweiObsStorage implements ObjectStorage, AutoCloseable {
             return reference;
         } finally {
             Files.deleteIfExists(staged);
+        }
+    }
+
+    private void checkBucketVersioning(IObsClient sdk) throws IOException {
+        // 从未开启多版本的桶返回空配置。开启或暂停后 OBS 会忽略禁止覆盖请求头。
+        try {
+            var config = sdk.getBucketVersioning(bucket);
+            if (config == null || config.getVersioningStatus() != null) {
+                throw new IOException("OBS bucket versioning must be disabled");
+            }
+        } catch (ObsException error) {
+            // 查询失败时拒绝写入，409 和 412 也不能当作对象已存在处理。
+            throw failure(error);
         }
     }
 
