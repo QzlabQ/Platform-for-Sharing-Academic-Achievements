@@ -28,6 +28,8 @@
 [DEV-05 / #17](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/17) 提供[本地迁移命令](../../scripts/migrate.py)。迁移文件位于 `backend/db/migration/`，可通过[命令测试](../../scripts/test_migrate.py)和[数据库迁移验证](../测试与验证指南.md#数据库迁移验证)复查账号权限、升级和重复启动。
 
 COL-08 的实现和测试分别位于 `backend/scholar-collection/src/main/java/org/scholarflow/collection/infrastructure/` 和 `backend/scholar-collection/src/test/java/org/scholarflow/collection/infrastructure/`。测试使用 D02、D05、D06、D07 模拟文件，核对 T-03 的单行拒绝和 T-01、T-26 的输入保留。原件复用、修订审核和批次提交由后续任务验证。
+
+[STAT-01 / #63](https://github.com/QzlabQ/ScholorFlow/issues/63) 已在 `backend/scholar-statistics` 提供公开统计服务、成果和关系去重、筛选、年度覆盖和一致读取入口；回归测试覆盖 T-12、T-27。机构排名、合作网络与缓存仍由 STAT-02、STAT-03 实现。
 [DEV-12 / #24](https://github.com/QzlabQ/ScholorFlow/issues/24) 的[后端检查](../测试与验证指南.md#后端检查与报告)包含 T-20 事务回滚（`backend/scholar-web/src/test/java/org/scholarflow/web/TransactionIT.java`）、T-22 [并发验证](../构件设计/数据库设计/tests/concurrency.py)和 MOD-03 检索测试（`tests/integration/test_local_search.py`）。[覆盖率测试](../../scripts/test_backend_coverage.py)核对各模块的最低要求与报告缺失时的处理。
 
 ## 共同约定
