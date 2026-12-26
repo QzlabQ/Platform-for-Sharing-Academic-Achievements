@@ -17,9 +17,13 @@ record WorkIdentifiers(Set<StrongEvidence> strong, Set<Conflict> conflicts) {
         Set<Conflict> conflicts = new HashSet<>();
         Set<Key> left = keys(a, conflicts);
         Set<Key> right = keys(b, conflicts);
+        boolean sameSource =
+                Normalization.comparison(a.source().sourceName())
+                        .equals(Normalization.comparison(b.source().sourceName()));
         for (Key x : left) {
             for (Key y : right) {
                 if (x.kind() != y.kind()) continue;
+                if (x.kind() == IdentifierKind.SOURCE_RECORD && !sameSource) continue;
                 if (x.equals(y)) {
                     matches.add(StrongEvidence.valueOf(x.kind().name()));
                 } else if (x.kind() != IdentifierKind.SOURCE_RECORD) {
@@ -36,16 +40,7 @@ record WorkIdentifiers(Set<StrongEvidence> strong, Set<Conflict> conflicts) {
 
     private static Set<Key> keys(NormalizedRecord r, Set<Conflict> conflicts) {
         Set<Key> keys = new HashSet<>();
-        String source = Normalization.comparison(r.source().sourceName());
-        r.source()
-                .sourceRecordId()
-                .ifPresent(
-                        id ->
-                                keys.add(
-                                        new Key(
-                                                IdentifierKind.SOURCE_RECORD,
-                                                source,
-                                                Normalization.comparison(id))));
+        var sourceId = r.source().sourceRecordId().map(Normalization::comparison);
         IdentifierKind expected =
                 switch (r.type()) {
                     case PAPER -> IdentifierKind.DOI;
@@ -57,7 +52,9 @@ record WorkIdentifiers(Set<StrongEvidence> strong, Set<Conflict> conflicts) {
             if (id.normalizedValue().isEmpty()) continue;
             String value = id.normalizedValue().get();
             if (id.kind() == IdentifierKind.SOURCE_RECORD) {
-                keys.add(new Key(id.kind(), source, value));
+                keys.add(new Key(id.kind(), Normalization.comparison(id.issuingScope()), value));
+                // 同一编号已有明确范围时，元数据不能再提供无范围的匹配依据。
+                sourceId = sourceId.filter(number -> !number.equals(value));
                 continue;
             }
             if (id.kind() != expected) continue;
@@ -67,16 +64,20 @@ record WorkIdentifiers(Set<StrongEvidence> strong, Set<Conflict> conflicts) {
             }
             String scope = Normalization.comparison(id.issuingScope());
             if (id.kind() == IdentifierKind.AWARD) {
-                scope = awardScope(scope, r.year(), conflicts);
+                scope = awardScope(scope, r, conflicts);
             }
             if (scope.isBlank() || scope.equals("unknown")) continue;
             keys.add(new Key(id.kind(), scope, value));
         }
+        sourceId.ifPresent(
+                value -> keys.add(new Key(IdentifierKind.SOURCE_RECORD, "source", value)));
         return keys;
     }
 
     /** 目录可在发号范围中附带年度。与成果年度矛盾时保留冲突，避免高分掩盖。 */
-    private static String awardScope(String scope, Integer year, Set<Conflict> conflicts) {
+    private static String awardScope(
+            String scope, NormalizedRecord record, Set<Conflict> conflicts) {
+        Integer year = record.year();
         int slash = scope.lastIndexOf('/');
         if (slash >= 0 && scope.substring(slash + 1).matches("[0-9]{4}")) {
             int directoryYear = Integer.parseInt(scope.substring(slash + 1));
@@ -87,7 +88,9 @@ record WorkIdentifiers(Set<StrongEvidence> strong, Set<Conflict> conflicts) {
             scope = scope.substring(0, slash).strip();
             year = directoryYear;
         }
-        if (scope.isBlank() || scope.equals("unknown") || year == null || year < 1800) return "";
+        if (scope.isBlank()
+                || scope.equals("unknown")
+                || !Normalization.validYear(year, record.source().collectedAt())) return "";
         return scope + "/" + year;
     }
 }

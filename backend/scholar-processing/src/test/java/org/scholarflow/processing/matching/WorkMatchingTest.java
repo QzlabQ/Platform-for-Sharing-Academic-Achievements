@@ -20,7 +20,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.scholarflow.common.api.ObjectReference;
 import org.scholarflow.processing.api.AchievementType;
+import org.scholarflow.processing.api.CleaningBatch;
+import org.scholarflow.processing.api.CleaningRow;
 import org.scholarflow.processing.api.MatchCandidate;
 import org.scholarflow.processing.api.MatchCandidate.Feature;
 import org.scholarflow.processing.api.NormalizedRecord;
@@ -28,12 +31,15 @@ import org.scholarflow.processing.api.NormalizedRecord.Author;
 import org.scholarflow.processing.api.NormalizedRecord.Identifier;
 import org.scholarflow.processing.api.NormalizedRecord.IdentifierKind;
 import org.scholarflow.processing.api.NormalizedRecord.Institution;
+import org.scholarflow.processing.api.ProcessingResult;
+import org.scholarflow.processing.api.RawRecord;
 import org.scholarflow.processing.api.RecordMatcher;
 import org.scholarflow.processing.api.RecordMatcher.Conflict;
 import org.scholarflow.processing.api.RecordMatcher.StrongEvidence;
 import org.scholarflow.processing.api.RecordMatcher.Venue;
 import org.scholarflow.processing.api.RecordMatcher.Work;
 import org.scholarflow.processing.api.SourceMetadata;
+import org.scholarflow.processing.cleaning.CleaningService;
 
 class WorkMatchingTest {
     private final RecordMatcher matcher = new MatchingService();
@@ -245,6 +251,98 @@ class WorkMatchingTest {
     }
 
     @Test
+    void t13SourceRecordNeedsBothSourceAndIssuingScope() {
+        var other = paper(2, "材料制备", 2011, List.of(), null);
+        var journal = identified(BASE, AchievementType.PAPER, SOURCE_RECORD, "Journal", "42");
+        var conference =
+                identified(other, AchievementType.PAPER, SOURCE_RECORD, "conference", "42");
+        var sameScope = identified(other, AchievementType.PAPER, SOURCE_RECORD, "ＪＯＵＲＮＡＬ", "42");
+        var match = matcher.compareWorks(journal, conference);
+        assertThat(match.strongEvidence()).isEmpty();
+        assertThat(match.candidate().evidenceLevel()).isEqualTo(INDEPENDENT);
+        assertThat(matcher.findWorks(journal, List.of(conference))).isEmpty();
+        assertThat(matcher.compareWorks(journal, sameScope).strongEvidence())
+                .containsExactly(StrongEvidence.SOURCE_RECORD);
+        assertThat(
+                        matcher.compareWorks(journal, withSource(sameScope, "other", "42"))
+                                .strongEvidence())
+                .isEmpty();
+
+        // 元数据重复同一编号时，不能绕开发号范围。
+        var left = withSourceId(journal, "４２");
+        assertThat(matcher.findWorks(left, List.of(withSourceId(conference, "42")))).isEmpty();
+        assertThat(matcher.findWorks(left, List.of(withSourceId(other, "42")))).isEmpty();
+        assertThat(
+                        matcher.compareWorks(
+                                        withSourceId(journal, "shared"),
+                                        withSourceId(conference, "shared"))
+                                .strongEvidence())
+                .containsExactly(StrongEvidence.SOURCE_RECORD);
+    }
+
+    @Test
+    void invalidYearFromCleaningCannotReturnThroughAwardScope() {
+        var source =
+                new RawRecord.Source(
+                        "目录",
+                        "https://example.invalid/award",
+                        Instant.parse("2024-12-31T23:59:59Z"),
+                        "模拟",
+                        null);
+        var raw =
+                new RawRecord(
+                        UUID.randomUUID(),
+                        source,
+                        "award",
+                        "材料制备",
+                        "2026",
+                        List.of(new RawRecord.Identifier(AWARD, "学会/2026", "01")),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        1);
+        var row =
+                new CleaningRow(
+                        1, new ObjectReference(ObjectReference.Area.SOURCE, "batch/1"), raw);
+        var batch =
+                new CleaningBatch(UUID.randomUUID(), UUID.randomUUID(), "clean-v1", List.of(row));
+        var result = new CleaningService().clean(batch).getFirst();
+        assertThat(result.warnings())
+                .extracting(ProcessingResult.Issue::code)
+                .contains("INVALID_YEAR");
+        assertThat(result.normalizedRecord().year()).isNull();
+
+        var invalid = new Work(UUID.randomUUID(), result.normalizedRecord(), Optional.empty());
+        var valid =
+                identified(
+                        paper(2, "成果检索", 2026, AUTHORS, null),
+                        AchievementType.AWARD,
+                        AWARD,
+                        "学会",
+                        "01");
+        assertThat(matcher.compareWorks(invalid, valid).strongEvidence()).isEmpty();
+        assertThat(matcher.findWorks(valid, List.of(invalid))).isEmpty();
+    }
+
+    @Test
+    void awardYearUsesCollectionTimeEvenWhenOnlyPresentInScope() {
+        var other = paper(2, "材料制备", null, List.of(), null);
+        var missing = paper(1, "成果检索", null, List.of(), null);
+        for (int year : List.of(1799, 1800, 2027, 2028)) {
+            String scope = "学会/" + year;
+            var left = identified(missing, AchievementType.AWARD, AWARD, scope, "01");
+            var right = identified(other, AchievementType.AWARD, AWARD, scope, "01");
+            if (year == 1800 || year == 2027) {
+                assertThat(matcher.compareWorks(left, right).strongEvidence())
+                        .containsExactly(StrongEvidence.AWARD);
+            } else {
+                assertThat(matcher.compareWorks(left, right).strongEvidence()).isEmpty();
+                assertThat(matcher.findWorks(left, List.of(right))).isEmpty();
+            }
+        }
+    }
+
+    @Test
     void sourceRecordIdsUseTheSameComparisonAsCleaning() {
         var original = withSource(BASE, "Ｄ０１", "Ｗ123");
         var revised = withSource(paper(2, "新标题", 2019, AUTHORS, null), "d01", "w123");
@@ -336,7 +434,7 @@ class WorkMatchingTest {
                 new SourceMetadata(
                         id == 3 ? "other" : "source",
                         URI.create("https://example.invalid/" + id),
-                        Instant.EPOCH,
+                        Instant.parse("2026-12-31T23:59:59Z"),
                         "模拟",
                         Optional.empty());
         var record =

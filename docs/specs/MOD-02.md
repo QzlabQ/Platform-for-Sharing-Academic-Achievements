@@ -17,7 +17,8 @@ R-02、R-03、R-06 · UC-01、UC-06 · [内部候选类型](../构件设计/数�
 [PROC-03 / #52](https://github.com/QzlabQ/ScholorFlow/issues/52) 使用 `scholar-processing` 的 `api.RecordMatcher`，由 `matching.MatchingService` 实现。算法版本为 `match-v1`。调用方提供待比较的对象和已有资料，服务只计算建议。
 
 - `findWorks` 优先返回强标识相同的成果，另按年份和题名筛选最多 50 项。传入 `Work` 时区分成果编号和原件编号。两端都缺期刊时取机构两两比较的最高相似度。只有一端有期刊时，另一端的期刊证据按缺项处理。
-- 奖励编号需与颁奖机构和奖项年度一同核对。发号范围已含年度时，若与成果年度矛盾，保留 `ISSUING_SCOPE` 冲突并交人工复核。颁奖机构未知时，即使年度和编号相同，也缺少认定强标识的依据。
+- `SOURCE_RECORD` 须同时匹配来源、发号范围和规范编号。元数据中的来源编号若与显式标识相同，沿用显式标识的范围。仅在元数据中出现的编号使用默认范围 `source`。
+- 奖励编号需与颁奖机构和奖项年度一同核对。发号范围中的年度与成果年度都按各自记录的采集时间校验，允许 1800 年至采集时的 UTC 年份加一。两处年度矛盾时，保留 `ISSUING_SCOPE` 冲突并交人工复核。颁奖机构未知或年度无效时，奖励编号不能作为强标识。
 - `findScholars` 和 `findContributors` 按规范姓名或有效 ORCID 查找学者。后者左端为署名，右端为学者。任职日期随两端证据保留，同一机构的多段任职在计算集合时只计一次。
 - 已指定两端时直接调用 `compareWorks`、`compareScholars` 或 `compareContribution`。结果保留两端版本、逐项分数、各端缺项、强标识和冲突原因。按精确分数判级后，`MatchCandidate.score` 保留五位小数。标识冲突优先列入 `conflict`。强标识相同但分数低于复核下限时仍列入 `review`。
 

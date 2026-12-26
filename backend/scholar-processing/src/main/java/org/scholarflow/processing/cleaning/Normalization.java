@@ -1,11 +1,21 @@
 package org.scholarflow.processing.cleaning;
 
 import java.text.Normalizer;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.Optional;
 
 public final class Normalization {
     private Normalization() {}
+
+    public static boolean validYear(Integer year, Instant collectedAt) {
+        if (year == null || year < 1800 || year > 9999) return false;
+        // 允许比采集时的 UTC 年份早或最多晚一年，包括采集时间为 Instant.MAX 的情况。
+        Instant earliest = LocalDate.of(year - 1, 1, 1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        return !collectedAt.isBefore(earliest);
+    }
 
     static String display(String value) {
         if (value == null) {

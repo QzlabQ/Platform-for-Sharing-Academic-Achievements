@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.DateTimeException;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -211,13 +210,7 @@ public final class CleaningService implements RecordCleaner {
             return null;
         }
         Integer value = parseYear(raw);
-        int maximum;
-        try {
-            maximum = source.collectedAt().atZone(ZoneOffset.UTC).getYear() + 1;
-        } catch (DateTimeException invalid) {
-            maximum = Integer.MAX_VALUE;
-        }
-        if (value == null || value < 1800 || value > maximum) {
+        if (!Normalization.validYear(value, source.collectedAt())) {
             warnings.add("INVALID_YEAR", "年份无效");
             return null;
         }
