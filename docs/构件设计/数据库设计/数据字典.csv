@@ -293,6 +293,7 @@ search_snapshot,有效期五分钟的检索记录,created_at,timestamp with time
 search_snapshot,有效期五分钟的检索记录,expires_at,timestamp with time zone,是,(((created_at AT TIME ZONE 'UTC'::text) + '00:05:00'::interval) AT TIME ZONE 'UTC'::text),,,失效时间
 cache_epoch,公开结果的缓存版本,namespace,text,否,,是,,分类或公开资料
 cache_epoch,公开结果的缓存版本,version,bigint,否,1,,,对应范围的当前版本
+cache_epoch,公开结果的缓存版本,updated_at,timestamp with time zone,否,clock_timestamp(),,,当前版本的更新时间
 access_session,登录会话,id,uuid,否,gen_random_uuid(),是,,内部会话编号
 access_session,登录会话,account_id,uuid,否,,,user_account.id,登录账号
 access_session,登录会话,token_digest,text,否,,,,不透明令牌的摘要
