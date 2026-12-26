@@ -302,18 +302,139 @@ class ReleaseTests(unittest.TestCase):
 
         def action(host, folder, name):
             events.append(name)
+            if name == "check-web":
+                return folder
+            if name.startswith("version-"):
+                return "a" * 40
             if name in ("deploy-worker", "rollback-worker"):
                 raise release.ReleaseError("worker unreachable")
 
         with self.assertRaisesRegex(release.ReleaseError, "worker unreachable.*worker 回退未确认"):
             release.deploy_sequence("web", "worker", "b" * 40, lambda host, tag: tag,
-                                    action, lambda host, folder: folder)
+                                    action)
         self.assertEqual(events[-2:], ["rollback-worker", "rollback-web"])
+
+    def test_redeploy_preserves_previous_for_manual_rollback(self):
+        old, new = "a" * 40, "b" * 40
+        for role in ("web", "worker"):
+            with self.subTest(role=role), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                packages = root / "releases"
+                (packages / old).mkdir(parents=True)
+                make_release(packages / new)
+                put(root / f"{role}.env", f"SF_IMAGE_TAG={old}\n".encode())
+                previous = root / f"previous-{role}-tag"
+                with patch.object(release, "STATE_ROOT", root), \
+                     patch.object(release, "INSTALL_ROOT", root), \
+                     patch.object(release, "RELEASE_ROOT", packages), \
+                     patch.object(release, "docker_compose"), patch.object(release, "host_migrate"), \
+                     patch.object(Path, "symlink_to", autospec=True) as link:
+                    link.side_effect = lambda path, target, **kw: path.write_text(str(target))
+                    for _ in range(2):
+                        release.host_deploy(SimpleNamespace(release=packages / new), role)
+                        self.assertEqual(previous.read_text().strip(), old)
+                    current = root / f"current-{role}"
+                    release.host_rollback(SimpleNamespace(release=current), role)
+                    self.assertEqual((root / f"active-{role}-sha").read_text().strip(), old)
+                    self.assertEqual(current.read_text(), str(packages / old))
+                    self.assertFalse(previous.exists())
+
+    def test_manual_rollback_rejects_same_version(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            put(root / "active-web-sha", b"a" * 40)
+            put(root / "previous-web-tag", b"a" * 40)
+            with patch.object(release, "STATE_ROOT", root), patch.object(release, "INSTALL_ROOT", root), \
+                 patch.object(release, "docker_compose") as compose:
+                with self.assertRaisesRegex(release.ReleaseError, "相同"):
+                    release.host_rollback(SimpleNamespace(release=root / "current-web"), "web")
+                compose.assert_not_called()
+
+    def test_web_only_command_never_contacts_worker(self):
+        tag = "b" * 40
+        with patch.object(release, "verify_archive", return_value={"commit": tag}), \
+             patch.object(release, "stage", return_value="folder") as stage, \
+             patch.object(release, "remote_action", side_effect=["", "", tag]) as action:
+            cmd = ["deploy", "--bundle", "test.tar.gz", "--web-host", "web"]
+            self.assertEqual(release.main(cmd + ["--web-only"]), 0)
+            stage.assert_called_once()
+            self.assertEqual(stage.call_args.args[0], "web")
+            self.assertEqual([c.args[2] for c in action.call_args_list],
+                             ["version-web", "deploy-web", "check-web"])
+            self.assertEqual(release.main(cmd + ["--worker-host", "worker"]), 2)
+            stage.assert_called_once()
+
+    def test_late_worker_requires_current_web_release(self):
+        with patch.object(release, "remote_action", side_effect=["a" * 40, ""]) as action:
+            with self.assertRaisesRegex(release.ReleaseError, "网站当前发布包"):
+                release.deploy_sequence("web", "worker", "b" * 40, lambda host, tag: tag, action)
+            self.assertEqual(action.call_count, 2)
+
+    def test_quick_check_compares_healthy_hosts(self):
+        cmd = ["quick-check", "--web-host", "site", "--worker-host", "jobs"]
+        web = "a" * 40 + " 12345"
+        for worker, code in ((web, 0), ("b" * 40 + " 12345", 2), ("a" * 40 + " 12346", 2), ("", 2)):
+            with self.subTest(worker=worker), \
+                 patch.object(release, "remote_action", side_effect=[web, worker]) as action:
+                self.assertEqual(release.main(cmd), code)
+                self.assertEqual([c.args[2] for c in action.call_args_list], ["inspect-web", "inspect-worker"])
+
+    def test_quick_check_reads_build_and_checks_current_link(self):
+        tag = "b" * 40
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            package = root / "releases" / tag
+            put(root / "worker.env", f"SF_IMAGE_TAG={tag}\n".encode())
+            put(root / "active-worker-sha", tag.encode())
+            put(package / "release.json", json.dumps({"commit": tag, "run_id": 12345}).encode())
+            cmd = ["host-inspect-worker", "--release", str(root / "current-worker")]
+            with patch.object(release, "STATE_ROOT", root), patch.object(release, "INSTALL_ROOT", root), \
+                 patch.object(release, "RELEASE_ROOT", root / "releases"), \
+                 patch.object(Path, "is_symlink", return_value=True), \
+                 patch.object(Path, "resolve", return_value=package) as resolve, \
+                 patch.object(release, "docker_compose") as compose, patch("sys.stdout", new=io.StringIO()) as out:
+                compose.return_value.stdout = json.dumps({"Service": "worker", "State": "running",
+                    "Health": "healthy", "Image": f"scholarflow/worker:{tag}"})
+                self.assertEqual(release.main(cmd), 0)
+                self.assertEqual(out.getvalue().strip(), f"{tag} 12345")
+                resolve.return_value = root / "releases" / ("a" * 40)
+                self.assertEqual(release.main(cmd), 2)
+
+    def test_same_commit_different_package_cannot_overwrite_installed_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            manifest = make_release(folder)
+            cmd = ["unpack", "--bundle", "test.tar.gz", "--target", temp]
+            with patch.object(release, "safe_extract") as extract, \
+                 patch.object(release, "verify_archive", return_value=manifest) as verify:
+                self.assertEqual(release.main(cmd), 0)
+                verify.return_value = dict(manifest, run_id=12346)
+                self.assertEqual(release.main(cmd), 2)
+                extract.assert_not_called()
+
+    def test_running_images_must_match_recorded_commit(self):
+        tag = "a" * 40
+        rows = [{"Service": name, "Image": f"scholarflow/{name}:{tag}",
+                 "State": "running", "Health": "healthy"} for name in ("web", "frontend")]
+        with patch.object(release, "installed_version", return_value=tag), \
+             patch.object(release, "docker_compose") as compose:
+            compose.return_value.stdout = "\n".join(map(json.dumps, rows))
+            self.assertEqual(release.check_running("web"), tag)
+            for bad in ([rows[0]], rows + rows, [rows[0], dict(rows[1], Health="unhealthy")],
+                        [rows[0], dict(rows[1], Image="scholarflow/frontend:" + "b" * 40)]):
+                compose.return_value.stdout = "\n".join(map(json.dumps, bad))
+                with self.assertRaises(release.ReleaseError):
+                    release.check_running("web")
 
     def test_mock_exercises_staging_and_failure_cases(self):
         report = release.run_mock()
         self.assertTrue(report["passed"])
-        self.assertEqual(len(report["scenarios"]), 7)
+        cases = {row["name"]: row["events"] for row in report["scenarios"]}
+        for name in ("web-reply-lost", "web-reply-and-check-lost"):
+            self.assertEqual(cases[name][-3:], ["deploy-web", "check-web", "rollback-web"])
+            self.assertNotIn("start-worker", cases[name])
+        self.assertNotIn("rollback-web", cases["late-worker-failure"])
+        self.assertEqual(cases["staged-open-and-match-version"].count("deploy-web"), 1)
         self.assertTrue(all(row["passed"] for row in report["scenarios"]))
 
 

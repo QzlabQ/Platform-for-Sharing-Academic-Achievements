@@ -4,9 +4,7 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import redirect_stderr
 import hashlib
-from io import StringIO
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -267,7 +265,7 @@ def stage(host: str, archive: Path, commit: str) -> str:
         )
     except (OSError, subprocess.CalledProcessError) as error:
         raise ReleaseError(f"无法传送发布包到 {host}") from error
-    release_dir = f"{RELEASE_ROOT}/{commit}"
+    release_dir = f"{RELEASE_ROOT.as_posix()}/{commit}"
     command = (
         f"sudo -n mkdir -p {shlex.quote(release_dir)} && "
         f"sudo -n python3 /tmp/scholarflow-release.py unpack --bundle {shlex.quote(path)} --target {shlex.quote(release_dir)} && "
@@ -289,32 +287,43 @@ def remote_action(host: str, release_dir: str, action: str) -> str:
 
 def deploy_sequence(
     web_host: str,
-    worker_host: str,
+    worker_host: str | None,
     commit: str,
     stage_host: Any,
     action: Any,
-    check_web: Any,
 ) -> None:
     web_dir = stage_host(web_host, commit)
-    worker_dir = stage_host(worker_host, commit)
-    action(worker_host, worker_dir, "stop-worker")
+    web_before = action(web_host, web_dir, "version-web")
+    if worker_host:
+        worker_dir = stage_host(worker_host, commit)
+        worker_before = action(worker_host, worker_dir, "version-worker")
+        if not worker_before and web_before and web_before != commit:
+            raise ReleaseError("首次开通采集主机必须使用网站当前发布包")
+        action(worker_host, worker_dir, "stop-worker")
+
+    updated: list[tuple[str, str, str]] = []
     try:
-        action(web_host, web_dir, "deploy-web")
-    except ReleaseError:
-        try:
-            action(worker_host, worker_dir, "start-worker")
-        except ReleaseError:
-            print("网站发布失败，采集仍为旧版且保持停止。请检查主机后再恢复任务领取。", file=sys.stderr)
-            raise
-        print("网站发布失败，已尝试恢复旧版采集程序。", file=sys.stderr)
-        raise
-    updated = [(web_host, web_dir, "web")]
-    try:
-        if check_web(web_host, web_dir) != commit:
+        if web_before != commit:
+            updated.append((web_host, web_dir, "web"))
+            try:
+                action(web_host, web_dir, "deploy-web")
+            except ReleaseError as failure:
+                # SSH 断开后远端可能仍在执行，不凭旧版记录重启采集。
+                try:
+                    actual = action(web_host, web_dir, "check-web")
+                except ReleaseError:
+                    actual = None
+                if actual and actual == web_before:
+                    updated.clear()
+                raise ReleaseError(f"{failure}，网站复核结果为 {actual or '未确认'}") from failure
+        if action(web_host, web_dir, "check-web") != commit:
             raise ReleaseError("网站主机已部署版本与发布包不一致")
-        # SSH 断开时，远端可能已经完成更新。按本次提交核对后再回退。
-        updated.append((worker_host, worker_dir, "worker"))
-        action(worker_host, worker_dir, "deploy-worker")
+        if worker_host:
+            if worker_before != commit:
+                updated.append((worker_host, worker_dir, "worker"))
+            action(worker_host, worker_dir, "deploy-worker")
+            if action(worker_host, worker_dir, "check-worker") != commit:
+                raise ReleaseError("采集主机已部署版本与发布包不一致")
     except ReleaseError as failure:
         failed = []
         for host, folder, role in reversed(updated):
@@ -322,58 +331,58 @@ def deploy_sequence(
                 action(host, folder, "rollback-" + role)
             except ReleaseError:
                 failed.append(role)
-        result = f"{'、'.join(failed)} 回退未确认" if failed else "已执行回退"
-        raise ReleaseError(f"{failure}。{result}，请核对双机状态后再恢复任务领取") from failure
+        result = "已执行回退" if updated else "未执行回退"
+        if failed:
+            result = f"{'、'.join(failed)} 回退未确认"
+        raise ReleaseError(f"{failure}。{result}，请核对主机状态后再恢复任务领取") from failure
 
 
 def deploy(args: argparse.Namespace) -> None:
-    if not args.worker_drained:
+    if not args.web_only and not args.worker_host:
+        raise ReleaseError("采集主机地址不能为空")
+    if args.worker_host and not args.worker_drained:
         raise ReleaseError("请先暂停任务领取并确认当前批次已提交或回滚，再传入 --worker-drained")
     manifest = verify_archive(args.bundle)
     commit = manifest["commit"]
     bundle = args.bundle.resolve()
-    deploy_sequence(
-        args.web_host,
-        args.worker_host,
-        commit,
-        lambda host, tag: stage(host, bundle, tag),
-        remote_action,
-        lambda host, release_dir: ssh(
-            host,
-            f"sudo -n python3 {shlex.quote(release_dir + '/scripts/release.py')} host-assert-version",
-            capture=True,
-        ).stdout.strip(),
-    )
-    print(f"网站与采集均已验证，版本 {commit}")
+    deploy_sequence(args.web_host, args.worker_host, commit,
+                    lambda host, tag: stage(host, bundle, tag), remote_action)
+    scope = "网站与采集均" if args.worker_host else "仅网站"
+    print(f"{scope}已验证，版本 {commit}")
 
 
 def quick_check(args: argparse.Namespace) -> None:
-    if args.role == "web":
-        script = "cd /opt/scholarflow/current-web && docker compose --env-file /etc/scholarflow/web.env -f deploy/web/compose.yaml ps --format json"
+    if args.web_host and args.worker_host and not (args.host or args.role):
+        hosts = {"web": args.web_host, "worker": args.worker_host}
+    elif args.role and args.host and not (args.web_host or args.worker_host):
+        hosts = {args.role: args.host}
     else:
-        script = "cd /opt/scholarflow/current-worker && docker compose --env-file /etc/scholarflow/worker.env -f deploy/worker/compose.yaml ps --format json"
-    result = ssh(args.host, script, capture=True)
-    try:
-        rows = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
-    except json.JSONDecodeError as error:
-        raise ReleaseError("远端 Compose 状态格式无效") from error
-    expected_services = {"frontend", "web"} if args.role == "web" else {"worker"}
-    services = {row.get("Service") for row in rows}
-    if services != expected_services or any(
-        row.get("State") != "running" or row.get("Health") != "healthy" for row in rows
-    ):
-        raise ReleaseError("部署后快速验证失败")
-    print(f"{args.role} 主机 Compose 状态通过")
+        raise ReleaseError("请同时指定 --web-host 和 --worker-host，或用 --role 和 --host 核验单机")
+    versions = {}
+    for role, host in hosts.items():
+        result = remote_action(host, f"/opt/scholarflow/current-{role}", "inspect-" + role)
+        tag, _, run_id = result.partition(" ")
+        if not HEX_40.fullmatch(tag) or not run_id.isdigit():
+            raise ReleaseError(f"{role} 版本或构建编号无效")
+        versions[role] = (tag, run_id)
+        print(f"{role} 健康检查通过，版本 {tag}，Actions 运行 {run_id}")
+    if len(set(versions.values())) != 1:
+        raise ReleaseError("网站与采集版本或构建编号不一致")
+    print("双机版本一致" if len(hosts) == 2 else "仅核验单机，未比较双机版本")
+
+
+def env_tag(path: Path) -> str:
+    if not path.is_file():
+        raise ReleaseError(f"主机环境文件不存在：{path}")
+    matches = re.findall(r"(?m)^SF_IMAGE_TAG=(.*)$", path.read_text(encoding="utf-8"))
+    if len(matches) != 1:
+        raise ReleaseError("主机环境文件必须且只能包含一个 SF_IMAGE_TAG")
+    return matches[0].strip()
 
 
 def update_env_tag(path: Path, commit: str) -> str:
-    if not path.is_file():
-        raise ReleaseError(f"主机环境文件不存在：{path}")
+    previous = env_tag(path)
     content = path.read_text(encoding="utf-8")
-    matches = re.findall(r"(?m)^SF_IMAGE_TAG=(.*)$", content)
-    if len(matches) != 1:
-        raise ReleaseError("主机环境文件必须且只能包含一个 SF_IMAGE_TAG")
-    previous = matches[0].strip()
     updated = re.sub(r"(?m)^SF_IMAGE_TAG=.*$", f"SF_IMAGE_TAG={commit}", content)
     temp = path.with_name(path.name + ".release-tmp")
     temp.write_text(updated, encoding="utf-8")
@@ -480,8 +489,9 @@ def host_deploy(args: argparse.Namespace, role: str) -> None:
         if restored:
             raise ReleaseError(f"{role} 健康验证失败，已恢复原镜像配置或停止未验证服务")
         raise ReleaseError(f"{role} 健康验证失败，未能确认旧版恢复状态")
-    previous_file.write_text(prior_tag + "\n", encoding="utf-8")
-    previous_file.chmod(0o600)
+    if prior_tag != commit:
+        previous_file.write_text(prior_tag + "\n", encoding="utf-8")
+        previous_file.chmod(0o600)
     current = INSTALL_ROOT / f"current-{role}"
     temporary_link = current.with_name(current.name + ".new")
     temporary_link.unlink(missing_ok=True)
@@ -489,8 +499,6 @@ def host_deploy(args: argparse.Namespace, role: str) -> None:
     temporary_link.replace(current)
     active.write_text(commit + "\n", encoding="utf-8")
     active.chmod(0o600)
-    if role == "worker":
-        (STATE_ROOT / "worker-was-running").unlink(missing_ok=True)
     print(f"{role} 已验证并记录版本 {commit}")
 
 
@@ -525,6 +533,8 @@ def host_rollback(args: argparse.Namespace, role: str) -> None:
         return
     if not HEX_40.fullmatch(tag):
         raise ReleaseError("先前版本标记无效")
+    if tag == active_tag:
+        raise ReleaseError("上一版本与当前版本相同，拒绝回退")
     target = RELEASE_ROOT / tag
     if not target.is_dir():
         raise ReleaseError("先前版本的发布包已不存在")
@@ -545,24 +555,50 @@ def host_rollback(args: argparse.Namespace, role: str) -> None:
     temporary_link.symlink_to(target, target_is_directory=True)
     temporary_link.replace(current)
     active_file.write_text(tag + "\n", encoding="utf-8")
+    previous.unlink()
     print(f"{role} 已恢复到 {tag}。数据库迁移不会自动降级")
 
 
-def host_assert_version() -> None:
-    path = STATE_ROOT / "active-web-sha"
-    if not path.is_file():
-        raise ReleaseError("网站主机尚无可核验的已部署版本")
-    commit = path.read_text(encoding="utf-8").strip()
-    if not HEX_40.fullmatch(commit):
-        raise ReleaseError("网站主机版本记录无效")
-    print(commit)
+def installed_version(role: str) -> str:
+    path = STATE_ROOT / f"active-{role}-sha"
+    current = INSTALL_ROOT / f"current-{role}"
+    tag = env_tag(STATE_ROOT / f"{role}.env")
+    if not path.exists() and not current.is_symlink() and not current.exists() and not tag:
+        return ""
+    if (not HEX_40.fullmatch(tag) or not path.is_file()
+            or path.read_text(encoding="utf-8").strip() != tag
+            or not current.is_symlink() or current.resolve() != RELEASE_ROOT / tag):
+        raise ReleaseError(f"{role} 版本记录、配置或发布目录不一致")
+    return tag
+
+
+def check_running(role: str) -> str:
+    tag = installed_version(role)
+    if not tag:
+        raise ReleaseError(f"{role} 尚未部署")
+    result = docker_compose(role, tag, ["ps", "--format", "json"])
+    try:
+        rows = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+    except json.JSONDecodeError as error:
+        raise ReleaseError("远端 Compose 状态格式无效") from error
+    remaining = {"frontend", "web"} if role == "web" else {"worker"}
+    for row in rows:
+        service = row.get("Service") if isinstance(row, dict) else None
+        if (not isinstance(service, str) or service not in remaining
+                or row.get("State") != "running" or row.get("Health") != "healthy"
+                or row.get("Image") != f"scholarflow/{service}:{tag}"):
+            raise ReleaseError(f"{role} 容器状态或镜像版本不符")
+        remaining.remove(service)
+    if remaining:
+        raise ReleaseError(f"{role} 缺少运行中的服务")
+    return tag
 
 
 class MockHost:
     def __init__(self, role: str, version: str) -> None:
         self.role = role
         self.version = version
-        self.running = True
+        self.running = bool(version)
         self.previous = version
 
 
@@ -582,9 +618,12 @@ def run_mock() -> dict[str, Any]:
     for name in (
         "web-failure-keeps-worker-old", "web-version-mismatch-keeps-worker-stopped",
         "staged-open-and-match-version", "worker-failure-rolls-back-both",
-        "web-version-read-failure", "worker-reply-lost",
+        "web-version-read-failure", "worker-reply-lost", "web-reply-lost",
+        "web-reply-and-check-lost", "dual-update", "late-worker-failure",
     ):
-        web, worker = MockHost("web", old), MockHost("worker", old)
+        staged = name in ("staged-open-and-match-version", "late-worker-failure")
+        initial = "" if staged else old
+        web, worker = MockHost("web", initial), MockHost("worker", initial)
         events: list[str] = []
 
         def mock_stage(host: str, tag: str) -> str:
@@ -595,55 +634,65 @@ def run_mock() -> dict[str, Any]:
             del folder
             events.append(action_name)
             target = web if host == "web" else worker
+            if action_name.startswith("version-"):
+                return target.version
+            if action_name.startswith("check-"):
+                if name in ("web-version-read-failure", "web-reply-and-check-lost"):
+                    raise ReleaseError("simulated version read failure")
+                if name == "web-version-mismatch-keeps-worker-stopped":
+                    return old
+                return target.version if target.running else ""
             if action_name == "stop-worker":
                 target.running = False
-            elif action_name == "start-worker":
-                target.running = True
             elif action_name == "deploy-web":
                 if name == "web-failure-keeps-worker-old":
                     raise ReleaseError("simulated web health failure")
                 target.previous = target.version
                 target.version = new
+                target.running = True
+                if name in ("web-reply-lost", "web-reply-and-check-lost"):
+                    raise ReleaseError("simulated lost web response")
             elif action_name in ("rollback-web", "rollback-worker"):
                 if target.version == new:
                     target.version = target.previous
+                    target.running = bool(target.version)
             elif action_name == "deploy-worker":
-                if name == "worker-failure-rolls-back-both":
-                    target.previous = target.version
-                    target.version = old
-                    target.running = True
-                    raise ReleaseError("simulated worker update failure and rollback")
                 target.previous = target.version
                 target.version = new
                 target.running = True
-                if name == "worker-reply-lost":
+                if name in ("worker-reply-lost", "late-worker-failure"):
                     raise ReleaseError("simulated lost worker response")
+                if name == "worker-failure-rolls-back-both":
+                    target.version = old
+                    raise ReleaseError("simulated worker update failure and rollback")
+            else:
+                raise AssertionError(action_name)
             return ""
 
-        def mock_check(host: str, folder: str) -> str:
-            del host, folder
-            events.append("web-health-check")
-            if name == "web-version-read-failure":
-                raise ReleaseError("simulated version read failure")
-            if name == "web-version-mismatch-keeps-worker-stopped":
-                return old
-            return web.version
-
-        with redirect_stderr(StringIO()):
-            try:
-                deploy_sequence("web", "worker", new, mock_stage, mock_action, mock_check)
-            except ReleaseError:
-                pass
+        failed = False
+        try:
+            if staged:
+                deploy_sequence("web", None, new, mock_stage, mock_action)
+                if worker.running or worker.version or any("worker" in event for event in events):
+                    raise AssertionError("网站单独部署时不应访问采集主机")
+            deploy_sequence("web", "worker", new, mock_stage, mock_action)
+        except ReleaseError:
+            failed = True
         if name == "web-failure-keeps-worker-old":
-            passed = web.version == old and worker.version == old and worker.running
-        elif name in ("web-version-mismatch-keeps-worker-stopped", "web-version-read-failure"):
+            passed = web.version == worker.version == old and not worker.running and events[-1] == "check-web"
+        elif name.startswith("web-"):
             passed = (web.version == worker.version == old and not worker.running
-                      and events[-1] == "rollback-web" and "deploy-worker" not in events)
-        elif name == "staged-open-and-match-version":
-            passed = web.version == new and worker.version == new and worker.running
+                      and events[-2:] == ["check-web", "rollback-web"] and "deploy-worker" not in events)
+        elif name in ("staged-open-and-match-version", "dual-update"):
+            passed = (web.version == worker.version == new and worker.running and web.running
+                      and events.count("deploy-web") == 1 and events[-1] == "check-worker")
+        elif name == "late-worker-failure":
+            passed = (web.version == new and web.running and not worker.version and not worker.running
+                      and "rollback-web" not in events and events.count("deploy-web") == 1)
         else:
             passed = (web.version == worker.version == old and worker.running
                       and events[-3:] == ["deploy-worker", "rollback-worker", "rollback-web"])
+        passed = passed and failed == (name not in ("staged-open-and-match-version", "dual-update"))
         report["scenarios"].append({"name": name, "passed": passed, "events": events})
     report["passed"] = all(row["passed"] for row in report["scenarios"])
     return report
@@ -661,23 +710,28 @@ def parser() -> argparse.ArgumentParser:
     deploy_parser = commands.add_parser("deploy", help="停止采集、迁移、部署网站并验证后部署采集")
     deploy_parser.add_argument("--bundle", required=True, type=Path)
     deploy_parser.add_argument("--web-host", required=True)
-    deploy_parser.add_argument("--worker-host", required=True)
+    scope = deploy_parser.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--worker-host")
+    scope.add_argument("--web-only", action="store_true", help="采集主机尚未开通时只发布网站")
     deploy_parser.add_argument("--worker-drained", action="store_true")
     unpack_parser = commands.add_parser("unpack", help=argparse.SUPPRESS)
     unpack_parser.add_argument("--bundle", required=True, type=Path)
     unpack_parser.add_argument("--target", required=True, type=Path)
-    check = commands.add_parser("quick-check", help="核对指定主机的 Compose 健康状态")
-    check.add_argument("--role", choices=("web", "worker"), required=True)
-    check.add_argument("--host", required=True)
+    check = commands.add_parser("quick-check", help="核对容器健康状态与运行版本")
+    check.add_argument("--role", choices=("web", "worker"))
+    check.add_argument("--host")
+    check.add_argument("--web-host")
+    check.add_argument("--worker-host")
     rollback = commands.add_parser("rollback", help="恢复指定主机的上一软件版本")
     rollback.add_argument("--role", choices=("web", "worker"), required=True)
     rollback.add_argument("--host", required=True)
     mock = commands.add_parser("mock", help="运行本地双机发布与失败恢复模拟")
     mock.add_argument("--output", type=Path)
-    for name in ("host-verify", "host-stop-worker", "host-start-worker", "host-deploy-web", "host-deploy-worker", "host-rollback-web", "host-rollback-worker"):
+    for name in ("host-verify", "host-stop-worker", "host-version-web", "host-version-worker",
+                 "host-check-web", "host-check-worker", "host-inspect-web", "host-inspect-worker",
+                 "host-deploy-web", "host-deploy-worker", "host-rollback-web", "host-rollback-worker"):
         host = commands.add_parser(name, help=argparse.SUPPRESS)
         host.add_argument("--release", type=Path, required=True)
-    commands.add_parser("host-assert-version", help=argparse.SUPPRESS)
     return root
 
 
@@ -690,8 +744,12 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "package":
             pack(args)
         elif args.command == "unpack":
-            safe_extract(args.bundle, args.target)
-            validate_manifest(args.target)
+            if (args.target / "release.json").exists():
+                if validate_manifest(args.target) != verify_archive(args.bundle):
+                    raise ReleaseError("同一提交已存在不同的发布包，拒绝覆盖")
+            else:
+                safe_extract(args.bundle, args.target)
+                validate_manifest(args.target)
         elif args.command == "deploy":
             deploy(args)
         elif args.command == "quick-check":
@@ -712,25 +770,22 @@ def main(argv: list[str] | None = None) -> int:
             host_verify(args)
         elif args.command == "host-stop-worker":
             result = docker_compose("worker", "unused", ["ps", "--status", "running", "--services"])
-            marker = STATE_ROOT / "worker-was-running"
             if "worker" in result.stdout.splitlines():
                 docker_compose("worker", "unused", ["stop", "--timeout", "90", "worker"])
-                marker.write_text("yes\n", encoding="utf-8")
-                marker.chmod(0o600)
-            else:
-                marker.write_text("no\n", encoding="utf-8")
-                marker.chmod(0o600)
-        elif args.command == "host-start-worker":
-            marker = STATE_ROOT / "worker-was-running"
-            if marker.is_file() and marker.read_text(encoding="utf-8").strip() == "yes":
-                docker_compose("worker", "unused", ["start", "worker"])
-            marker.unlink(missing_ok=True)
+        elif args.command.startswith("host-version-"):
+            print(installed_version(args.command.removeprefix("host-version-")))
+        elif args.command.startswith("host-check-"):
+            print(check_running(args.command.removeprefix("host-check-")))
+        elif args.command.startswith("host-inspect-"):
+            tag = check_running(args.command.removeprefix("host-inspect-"))
+            manifest = load_json(RELEASE_ROOT / tag / "release.json")
+            if manifest.get("commit") != tag or not str(manifest.get("run_id", "")).isdigit():
+                raise ReleaseError("正在运行的版本与发布清单不符或缺少构建编号")
+            print(tag, manifest["run_id"])
         elif args.command == "host-deploy-web":
             host_deploy(args, "web")
         elif args.command == "host-deploy-worker":
             host_deploy(args, "worker")
-        elif args.command == "host-assert-version":
-            host_assert_version()
         elif args.command.startswith("host-rollback-"):
             host_rollback(args, args.command.removeprefix("host-rollback-"))
     except ReleaseError as error:
