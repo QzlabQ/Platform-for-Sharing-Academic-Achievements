@@ -54,15 +54,20 @@ class PublicPortalTest {
     }
 
     private UUID source() throws Exception {
+        return source("https://example.invalid/public");
+    }
+
+    private UUID source(String url) throws Exception {
         try (var worker = database.openConnection(RoleDatabase.Role.WORKER);
                 var insert =
                         worker.prepareStatement(
                                 """
                 INSERT INTO source_record(source_id,source_record_id,source_url,collected_at,last_seen_at,license_note,raw_ref,digest)
-                VALUES (?,?,'https://example.invalid/public',now(),now(),'allowed','private-key',repeat('b',64)) RETURNING id
+                VALUES (?,?,?,now(),now(),'allowed','private-key',repeat('b',64)) RETURNING id
                 """)) {
             insert.setObject(1, origin);
             insert.setString(2, UUID.randomUUID().toString());
+            insert.setString(3, url);
             try (var rows = insert.executeQuery()) {
                 assertThat(rows.next()).isTrue();
                 return rows.getObject(1, UUID.class);
@@ -360,5 +365,86 @@ class PublicPortalTest {
         }
         get("invalid", 400);
         get(UUID.randomUUID().toString(), 404);
+    }
+
+    @Test
+    void privateSourcesAreOmittedAndCountsRequireOnePublicSource() throws Exception {
+        var p = portal("Test");
+        var work = publish("paper", 2025, p);
+        var record = source("https://example.invalid/item?contact=reader%40example.invalid");
+        jdbc.sql("INSERT INTO achievement_source(achievement_id,record_id) VALUES (?,?)")
+                .params(work, record)
+                .update();
+        var page = get(p + "/achievements", 200);
+        assertThat(page.at("/items/0/sources").size()).isOne();
+        assertThat(page.toString()).doesNotContain("reader");
+        var scholar =
+                jdbc.sql("SELECT scholar_id FROM scholar_portal WHERE id=?")
+                        .param(p)
+                        .query(UUID.class)
+                        .single();
+        jdbc.sql("UPDATE profile_source SET display_allowed=false WHERE scholar_id=?")
+                .param(scholar)
+                .update();
+        for (String url :
+                java.util.List.of(
+                        "https://example.invalid/item?token=private",
+                        "https://example.invalid/item#reader@example.invalid",
+                        "https://example.invalid/reader%40example.invalid")) {
+            jdbc.sql(
+                            "INSERT INTO profile_source(scholar_id,record_id,display_allowed) VALUES (?,?,true)")
+                    .params(scholar, source(url))
+                    .update();
+        }
+        get(p.toString(), 404);
+        get(p + "/achievements", 404);
+    }
+
+    @Test
+    void malformedRequiredNamesCannotBreakSchemaOrPagination() throws Exception {
+        var invalid = portal("名".repeat(201));
+        get(invalid.toString(), 404);
+        get(invalid + "/achievements", 404);
+        var p = portal("Test");
+        var work = publish("paper", 2025, p);
+        jdbc.sql("UPDATE contribution SET raw_name=repeat('x',201) WHERE achievement_id=?")
+                .param(work)
+                .update();
+        assertThat(get(p + "/achievements", 200).path("total").asLong()).isZero();
+        assertThat(get(p.toString(), 200).path("visible_count").asLong()).isZero();
+        try {
+            jdbc.sql(
+                            "UPDATE data_source SET config_version=gen_random_uuid()::text,source_name=repeat('x',201) WHERE id=?")
+                    .param(origin)
+                    .update();
+            get(p.toString(), 404);
+            get(p + "/achievements", 404);
+        } finally {
+            jdbc.sql(
+                            "UPDATE data_source SET config_version=gen_random_uuid()::text,source_name='fixture' WHERE id=?")
+                    .param(origin)
+                    .update();
+        }
+    }
+
+    @Test
+    void flattensNestedArraysWithoutLosingValidLabels() throws Exception {
+        var p = portal("Test");
+        var work = publish("paper", 2025, p);
+        tx.executeWithoutResult(
+                status -> {
+                    identity();
+                    jdbc.sql(
+                                    "UPDATE contribution SET roles=ARRAY[['first',NULL],['','last']] WHERE achievement_id=?")
+                            .param(work)
+                            .update();
+                    jdbc.sql(
+                                    "UPDATE achievement SET quality_flags=ARRAY[['ok',NULL]],record_version=record_version+1 WHERE id=?")
+                            .param(work)
+                            .update();
+                });
+        var page = get(p + "/achievements", 200);
+        assertThat(page.at("/items/0/authors/0/roles/1").asString()).isEqualTo("last");
+        assertThat(page.at("/items/0/quality_flags/0").asString()).isEqualTo("ok");
     }
 }

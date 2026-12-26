@@ -14,6 +14,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 class JdbcPublicPortals implements PublicPortals {
     // 门户展示项不能替代署名核实。计数和分页使用同一条件和数据库快照。
+    // 所有出处共用同一公开条件，避免计数、分页和详情采用不同的过滤范围。
+    // 仅保留标准 HTTP(S) 主机、公开路径和可选编号，拒绝用户信息、片段和编码参数。
+    private static final String PUBLIC_SOURCE =
+            """
+        char_length(d.source_name) BETWEEN 1 AND 200 AND char_length(r.source_url) BETWEEN 1 AND 2048
+        AND r.source_url ~ '^https?://[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(/[a-zA-Z0-9_./~():+,-]*)?([?]id=[a-zA-Z]?[0-9]{1,10})?$'
+        """;
     private static final String VISIBLE =
             """
             FROM public_portal_item w
@@ -21,7 +28,14 @@ class JdbcPublicPortals implements PublicPortals {
             WHERE w.portal_id=:portal AND EXISTS (
               SELECT 1 FROM contribution c WHERE c.achievement_id=w.id
               AND c.confirmed AND c.scholar_id=p.scholar_id)
-            """;
+            AND char_length(w.title) BETWEEN 1 AND 500
+            AND NOT EXISTS (SELECT FROM contribution c WHERE c.achievement_id=w.id
+                AND char_length(c.raw_name) NOT BETWEEN 1 AND 200)
+            AND EXISTS (SELECT FROM achievement_source a JOIN source_record r ON r.id=a.record_id
+                JOIN data_source d ON d.id=r.source_id WHERE a.achievement_id=w.id AND
+            """
+                    + PUBLIC_SOURCE
+                    + ") ";
     private final JdbcClient jdbc;
 
     JdbcPublicPortals(JdbcClient jdbc) {
@@ -54,9 +68,10 @@ class JdbcPublicPortals implements PublicPortals {
                 FROM scholar_portal p JOIN scholar s ON s.id=p.scholar_id
                 JOIN profile_source ps ON ps.scholar_id=s.id
                 JOIN source_record r ON r.id=ps.record_id JOIN data_source d ON d.id=r.source_id
-                WHERE p.id=? AND s.is_public AND ps.display_allowed
+                WHERE p.id=? AND s.is_public AND char_length(s.name) BETWEEN 1 AND 200 AND ps.display_allowed AND %s
                 ORDER BY r.collected_at DESC,r.id
-                """)
+                """
+                                .formatted(PUBLIC_SOURCE))
                 .param(id)
                 .query((rs, n) -> source(rs))
                 .list();
@@ -186,7 +201,7 @@ class JdbcPublicPortals implements PublicPortals {
                         (rs, n) -> named(rs));
         return grouped(
                 """
-                SELECT c.achievement_id parent_id,c.raw_name,c.position_no,c.roles,c.id,
+                SELECT c.achievement_id parent_id,c.raw_name,c.position_no,ARRAY(SELECT unnest(c.roles)) AS roles,c.id,
                        s.id scholar_id,p.id portal_id
                 FROM contribution c LEFT JOIN scholar s ON s.id=c.scholar_id AND c.confirmed AND s.is_public
                 LEFT JOIN scholar_portal p ON p.scholar_id=s.id AND EXISTS (
@@ -233,8 +248,9 @@ class JdbcPublicPortals implements PublicPortals {
                 SELECT a.achievement_id parent_id,d.source_name,r.source_url,r.collected_at
                 FROM achievement_source a JOIN source_record r ON r.id=a.record_id
                 JOIN data_source d ON d.id=r.source_id
-                WHERE a.achievement_id IN (:ids) ORDER BY r.collected_at DESC,r.id
-                """,
+                WHERE a.achievement_id IN (:ids) AND %s ORDER BY r.collected_at DESC,r.id
+                """
+                                .formatted(PUBLIC_SOURCE),
                         ids,
                         (rs, n) -> source(rs));
         var identifiers =
@@ -253,7 +269,7 @@ class JdbcPublicPortals implements PublicPortals {
                         (rs, n) -> rs.getString("identifier"));
         return jdbc.sql(
                         """
-                SELECT id,type,title,year,record_version,updated_at,quality_flags FROM achievement
+                SELECT id,type,title,year,record_version,updated_at,ARRAY(SELECT unnest(quality_flags)) AS quality_flags FROM achievement
                 WHERE id IN (:ids) ORDER BY year DESC NULLS LAST,id
                 """)
                 .param("ids", ids)
