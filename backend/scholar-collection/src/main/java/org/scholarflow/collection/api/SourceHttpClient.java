@@ -64,7 +64,7 @@ public final class SourceHttpClient {
                                 info.statusCode() >= 400
                                         ? discardBody()
                                         : HttpResponse.BodySubscribers.ofByteArray());
-        try {
+        try (var completion = new RequestCompletion(requests, lease)) {
             HttpResponse<byte[]> response = pending.get(30, TimeUnit.SECONDS);
             String retryAfter = response.headers().firstValue("Retry-After").orElse(null);
             if (response.statusCode() == 429) {
@@ -88,7 +88,13 @@ public final class SourceHttpClient {
             pending.cancel(true);
             throw new CollectionFailure(
                     new TaskLeases.Failure(TaskLeases.FailureKind.NETWORK, null));
-        } finally {
+        }
+    }
+
+    private record RequestCompletion(SourceRequests requests, TaskLeases.Lease lease)
+            implements AutoCloseable {
+        @Override
+        public void close() {
             requests.afterRequest(lease);
         }
     }

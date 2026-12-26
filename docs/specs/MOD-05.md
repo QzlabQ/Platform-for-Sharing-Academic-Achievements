@@ -24,7 +24,7 @@ R-01 · UC-01 · [任务与进度](../构件设计/接口设计/接口设计说�
 
 COL-06 在 `scholar-collection` 提供内部 `SourceRequests` 接口，供后续读取程序调用。`beforeRequest(Lease)` 在短事务中锁定任务及来源，核对执行权、许可、配置版本及同源最早可访问时刻，返回 `Ready`、`WaitUntil(Instant)` 或 `Stop`。`SourceHttpClient` 在 `Ready` 后发出 GET 请求；收到 `WaitUntil` 时由读取程序等待并重新申请。预约及请求结束时间和来源编号写入 `audit_log`，不同任务按同一来源的最近记录计算间隔。连接超时为 10 秒，完整响应体读取限时 30 秒，HTTP 跳转交给读取程序核实许可后处理。
 
-`TaskLeases.fail(Lease, Failure)` 接收错误类别和可选的 `Retry-After`，在现有失败事务中记录失败步骤、结束尝试并安排下一次领取。网络错误、HTTP 429 和临时 5xx 使用同一重试次数；等待时间取 30、60、120 秒与有效 `Retry-After` 中较长者。HTTP 日期按数据库当前时间计算非负秒数。同源恢复期限写入可由下一次 `beforeRequest` 读取的审计记录。许可、认证或整体结构错误直接停止，并保留失败依据。人工重试继续使用同一 `retry_count`。
+`TaskLeases.fail(Lease, Failure)` 接收错误类别和可选的 `Retry-After`，在现有失败事务中记录失败步骤、结束尝试并安排下一次领取。网络错误、HTTP 429 和临时 5xx 使用同一重试次数；等待时间取 30、60、120 秒与有效 `Retry-After` 中较长者。HTTP 日期按数据库当前时间计算非负秒数；超出约定的四位年份范围时按无效值处理，使用通常的重试间隔。请求结束记录写入失败时保留已识别的 HTTP 失败类别。同源恢复期限写入可由下一次 `beforeRequest` 读取的审计记录。许可、认证或整体结构错误直接停止，并保留失败依据。人工重试继续使用同一 `retry_count`。
 
 首批验收样本：
 

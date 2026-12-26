@@ -362,6 +362,36 @@ class TaskLeasesIT {
     }
 
     @Test
+    void outOfRangeRetryAfterFallsBackToTheNormalRateLimitWait() {
+        UUID source = source();
+        UUID task = enqueue(source, -1);
+        Lease lease = leases.claim().orElseThrow();
+        assertThat(
+                        leases.fail(
+                                lease,
+                                new TaskLeases.Failure(
+                                        TaskLeases.FailureKind.RATE_LIMITED, "10000000000000")))
+                .isTrue();
+        assertThat(state(task)).isEqualTo("retry");
+        assertThat(
+                        worker.sql(
+                                        "SELECT next_run_at < clock_timestamp() + interval '5 minutes' "
+                                                + "FROM collection_task WHERE id=?")
+                                .param(task)
+                                .query(Boolean.class)
+                                .single())
+                .isTrue();
+        assertThat(
+                        worker.sql(
+                                        "SELECT count(*) FROM audit_log WHERE object_type='data_source' "
+                                                + "AND object_id=? AND action='source_wait'")
+                                .param(source)
+                                .query(Integer.class)
+                                .single())
+                .isOne();
+    }
+
+    @Test
     void appliesSourceSpecificRequestInterval() {
         UUID source = source();
         web.sql("UPDATE data_source SET min_interval_ms=1500, config_version='2' WHERE id=?")

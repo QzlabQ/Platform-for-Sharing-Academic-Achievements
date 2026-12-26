@@ -2,6 +2,7 @@ package org.scholarflow.worker.jobs;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -82,6 +83,37 @@ class SourceHttpClientTest {
                                 assertThat(error.failure().kind())
                                         .isEqualTo(TaskLeases.FailureKind.RATE_LIMITED);
                                 assertThat(error.failure().retryAfter()).isEqualTo("90");
+                            });
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void keepsRateLimitFailureWhenCompletionAuditFails() throws Exception {
+        var requests = mock(SourceRequests.class);
+        when(requests.beforeRequest(lease)).thenReturn(new SourceRequests.Ready());
+        var auditFailure = new IllegalStateException("completion audit unavailable");
+        doThrow(auditFailure).when(requests).afterRequest(lease);
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/",
+                exchange -> {
+                    exchange.getResponseHeaders().add("Retry-After", "90");
+                    exchange.sendResponseHeaders(429, -1);
+                    exchange.close();
+                });
+        server.start();
+        try {
+            URI address = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/");
+            assertThatThrownBy(() -> new SourceHttpClient(requests).get(lease, address))
+                    .isInstanceOfSatisfying(
+                            CollectionFailure.class,
+                            error -> {
+                                assertThat(error.failure().kind())
+                                        .isEqualTo(TaskLeases.FailureKind.RATE_LIMITED);
+                                assertThat(error.failure().retryAfter()).isEqualTo("90");
+                                assertThat(error.getSuppressed()).containsExactly(auditFailure);
                             });
         } finally {
             server.stop(0);
