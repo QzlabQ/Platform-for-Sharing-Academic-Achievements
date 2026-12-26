@@ -1,4 +1,4 @@
-import { isProblem, successResponses } from 'virtual:api-responses'
+import { isProblem, responseHeaders, successResponses } from 'virtual:api-responses'
 import type { ApiResult } from './contract'
 import type { components } from './generated/schema'
 
@@ -90,15 +90,30 @@ export async function readResponse(
   requestId: string,
 ): Promise<ApiResult<unknown>> {
   const { headers, status } = response
+  const operation = method + ' ' + path
+  const key = response.ok ? operation + ' ' + status : String(status)
   const seconds = headers.get('Retry-After')
   const retryAfter =
     seconds && /^\d+$/.test(seconds) && Number.isSafeInteger(Number(seconds))
       ? Number(seconds)
       : null
+  // Fetch 将响应头名称转成小写，只有 Retry-After 需要按接口要求转成整数。
+  const fields: Record<string, unknown> = Object.fromEntries(headers)
+  if (seconds !== null) fields['retry-after'] = retryAfter
   const type = headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase()
-  const invalid = new ApiError(status, 'INVALID_RESPONSE', requestId)
+  const correction = operation === 'POST /corrections'
+  const invalid = new ApiError(
+    status,
+    'INVALID_RESPONSE',
+    requestId,
+    correction
+      ? '纠错可能已受理，请凭请求编号 ' + requestId + ' 核实结果，避免重复提交。'
+      : undefined,
+  )
   const matches =
-    headers.get('X-Request-Id') === requestId && headers.get('X-Schema-Version') === '1.0'
+    headers.get('X-Request-Id') === requestId &&
+    headers.get('Location') !== '' &&
+    responseHeaders[key]?.(fields)
   let data: unknown
   if (matches && status !== 204 && type === 'application/json') {
     try {
@@ -109,9 +124,8 @@ export async function readResponse(
     if (!isRecord(data) || data.request_id !== requestId || data.schema_version !== '1.0')
       data = undefined
   }
-  const operation = method + ' ' + path
   if (!response.ok) throw problem(status, requestId, operation, retryAfter, data)
-  const expected = successResponses[operation + ' ' + status]
+  const expected = successResponses[key]
   if (!matches || expected === undefined) throw invalid
   if (typeof expected === 'function') {
     if (!expected(data)) throw invalid
@@ -125,7 +139,7 @@ export async function readResponse(
     requestId,
     retryAfter,
     location: headers.get('Location'),
-    receiptToken: headers.get('Receipt-Token'),
+    receiptToken: correction ? headers.get('Receipt-Token') : null,
     contentDisposition: headers.get('Content-Disposition'),
   }
 }

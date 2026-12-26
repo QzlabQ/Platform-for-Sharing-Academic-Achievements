@@ -5,6 +5,48 @@ import { createMockFetch } from './mock'
 
 const body = { expected_version: 1, display_name: '研究员甲' }
 
+it.each(['登录', '注册', '退出'])('%s前获取防伪值失败可用同一提交显式重试', async (kind) => {
+  const mock = createMockFetch('success')
+  const csrf = '/api/v1/sessions/csrf'
+  const transport = vi.fn<typeof fetch>(async (url, init) => {
+    if (url === csrf) return mock(url, init)
+    const location = '/api/v1/sessions/current'
+    const session = await mock(location, { headers: new Headers(init?.headers) })
+    const headers = session.headers
+    if (init?.method === 'DELETE') {
+      headers.delete('Content-Type')
+      return new Response(null, { status: 204, headers })
+    }
+    headers.set('Location', location)
+    return new Response(session.body, { status: 201, headers })
+  })
+  transport
+    .mockRejectedValueOnce(new TypeError('断网'))
+    .mockImplementationOnce(async (url, init) => {
+      const { headers } = await mock(url, init)
+      return Response.json({}, { headers })
+    })
+  const api = createApiClient({ fetch: transport })
+  const action =
+    kind === '退出'
+      ? api.prepare('delete', '/sessions/current', {})
+      : api.prepare('post', kind === '登录' ? '/sessions' : '/registrations', {
+          body: { login_name: 'reader', password: '模拟输入' },
+        })
+  await expect(action.send()).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  await expect(action.send()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  expect(transport.mock.calls.map(([url]) => url)).toEqual([csrf, csrf])
+  const retry = action.send()
+  expect(action.send()).toBe(retry)
+  await expect(retry).resolves.toMatchObject({ status: kind === '退出' ? 204 : 201 })
+  expect(transport.mock.calls.map(([, init]) => init?.method)).toEqual([
+    'GET',
+    'GET',
+    'GET',
+    kind === '退出' ? 'DELETE' : 'POST',
+  ])
+})
+
 it.each(['调用前', '等待防伪值时'])('%s取消可用新信号继续原提交', async (phase) => {
   const transport = vi.fn(createMockFetch('success'))
   const action = createApiClient({ fetch: transport }).prepare('patch', '/accounts/me', { body })

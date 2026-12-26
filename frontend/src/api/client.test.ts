@@ -32,7 +32,12 @@ const uuid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/
 function reply(init: RequestInit | undefined, data: object = {}, status = 200, extra = {}) {
   const id = new Headers(init?.headers).get('X-Request-Id')
   if (!id) throw new Error('缺少请求编号')
-  const headers = { 'X-Request-Id': id, 'X-Schema-Version': '1.0', ...extra }
+  const headers = {
+    'X-Request-Id': id,
+    'X-Schema-Version': '1.0',
+    'Cache-Control': 'no-store',
+    ...extra,
+  }
   if (status === 204) return new Response(null, { status, headers })
   if (data instanceof Blob) return new Response(data, { headers })
   return Response.json({ request_id: id, schema_version: '1.0', ...data }, { status, headers })
@@ -135,7 +140,9 @@ it('注册、登录、改密和两种退出都更新防伪值，只有注册和�
   const { api, transport } = stub(async (_, init) => {
     if (init?.method === 'DELETE') return reply(init, {}, 204)
     if (init?.method === 'POST')
-      return reply(init, { account, expires_at: '2026-12-31T12:00:00Z' }, 201)
+      return reply(init, { account, expires_at: '2026-12-31T12:00:00Z' }, 201, {
+        Location: '/api/v1/sessions/current',
+      })
     return reply(init, { account_id: account.account_id, version: 2 })
   })
   const credentials = { login_name: 'reader', password: '示例输入' }
@@ -200,7 +207,9 @@ it('登录错误与过期分开处理，迟到的 401 不能注销新账号', as
   const onSessionExpired = vi.fn()
   let account = 'a'
   const { transport } = stub(async (_, init) =>
-    reply(init, { code: 'UNAUTHENTICATED', message: '请登录' }, 401),
+    reply(init, { code: 'UNAUTHENTICATED', message: '请登录' }, 401, {
+      'WWW-Authenticate': 'Session realm="ScholarFlow"',
+    }),
   )
   const api = createApiClient({ fetch: transport, readSession: () => account, onSessionExpired })
   const login = api.prepare('post', '/sessions', {
@@ -232,7 +241,8 @@ it('换账号后不能复用已完成的提交结果', async () => {
 it('登录收到 201 后遇到非法正文，下次提交仍要更新防伪值', async () => {
   const { api, transport } = stub(async (_, init) => {
     if (init?.method !== 'POST') return reply(init, profile)
-    return new Response('{', { status: 201, headers: reply(init).headers })
+    const headers = reply(init, {}, 201, { Location: '/api/v1/sessions/current' }).headers
+    return new Response('{', { status: 201, headers })
   })
   const login = api.prepare('post', '/sessions', {
     body: { login_name: 'a', password: '模拟输入' },
@@ -306,25 +316,50 @@ it('文件上传交由浏览器补充分隔符，下载返回 Blob 并保留文�
   expect(contentDisposition).toContain('sample.pdf')
 })
 
-it('回执凭据只发到对应的查询请求头', async () => {
-  const receiptToken = crypto.randomUUID()
+const correction = {
+  target_type: 'scholar',
+  target_id: crypto.randomUUID(),
+  issue_type: 'other',
+  expected_version: 1,
+  reason: '同名',
+  evidence_url: 'https://example.invalid',
+} satisfies components['schemas']['SubmitCorrection']
+
+it.each([undefined, 5, 15, 513])(
+  '回执凭据长度为 %s 时提示核实结果，重复点击不再写入',
+  async (length) => {
+    const receipt_no = crypto.randomUUID()
+    const { api, transport } = stub(async (_, init) =>
+      reply(init, { receipt_no, state: 'submitted' }, 201, {
+        Location: '/api/v1/receipts/' + receipt_no,
+        ...(length === undefined ? {} : { 'Receipt-Token': 'a'.repeat(length) }),
+      }),
+    )
+    const action = api.prepare('post', '/corrections', { body: correction })
+    const response = action.send()
+    await expect(response).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+      status: 201,
+      requestId: expect.stringMatching(uuid),
+      message: expect.stringMatching(/请求编号 .*核实结果，避免重复提交/),
+    })
+    expect(action.send()).toBe(response)
+    expect(transport).toHaveBeenCalledTimes(2)
+  },
+)
+
+it.each([16, 512])('长度为 %i 的回执凭据只发到对应的查询请求头', async (length) => {
+  const receiptToken = 'a'.repeat(length)
   const receipt = { receipt_no: crypto.randomUUID(), state: 'submitted' }
   const { api, transport } = stub(async (url, init) => {
-    if (init?.method === 'POST') return reply(init, receipt, 201, { 'Receipt-Token': receiptToken })
+    if (init?.method === 'POST')
+      return reply(init, receipt, 201, {
+        Location: '/api/v1/receipts/' + receipt.receipt_no,
+        'Receipt-Token': receiptToken,
+      })
     return reply(init, url === '/api/v1/search' ? searchPage : receipt)
   })
-  const result = await api
-    .prepare('post', '/corrections', {
-      body: {
-        target_type: 'scholar',
-        target_id: 'b',
-        issue_type: 'other',
-        expected_version: 1,
-        reason: '同名',
-        evidence_url: 'https://example.invalid',
-      },
-    })
-    .send()
+  const result = await api.prepare('post', '/corrections', { body: correction }).send()
   expectTypeOf(result.data).toEqualTypeOf<components['schemas']['CorrectionReceipt']>()
   expect(result.receiptToken).toBe(receiptToken)
   await api.get('/receipts/{receipt_no}', {
@@ -336,6 +371,91 @@ it('回执凭据只发到对应的查询请求头', async () => {
   expect(
     transport.mock.calls.map(([, init]) => new Headers(init?.headers).get('Receipt-Token')),
   ).toEqual([null, null, receiptToken, null])
+})
+
+it.each([undefined, '', 'not a uri'])(
+  '纠错成功响应拒绝缺失或无效的 Location（%s）',
+  async (location) => {
+    const { api } = stub(async (_, init) =>
+      reply(init, { receipt_no: crypto.randomUUID(), state: 'submitted' }, 201, {
+        'Receipt-Token': crypto.randomUUID(),
+        ...(location === undefined ? {} : { Location: location }),
+      }),
+    )
+    await expect(
+      api.prepare('post', '/corrections', { body: correction }).send(),
+    ).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+      status: 201,
+    })
+  },
+)
+
+it('文件响应缺少 Content-Disposition 时拒绝下载', async () => {
+  const { api } = stub(async (_, init) => reply(init, new Blob(['示例'], { type: 'image/png' })))
+  await expect(
+    api.get('/claims/{application_id}/attachments/{attachment_id}', {
+      path: { application_id: 'a', attachment_id: 'b' },
+    }),
+  ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+})
+
+it.each([undefined, '0', '-1', '2.5', '9007199254740992'])(
+  '限流响应拒绝无效的 Retry-After（%s）',
+  async (seconds) => {
+    const { api } = stub(async (_, init) =>
+      reply(
+        init,
+        { code: 'RATE_LIMITED', message: '请等待' },
+        429,
+        seconds === undefined ? {} : { 'Retry-After': seconds },
+      ),
+    )
+    await expect(api.get(me)).rejects.toMatchObject({ code: 'INVALID_RESPONSE', status: 429 })
+  },
+)
+
+it('已受理任务需要返回地址和正整数等待时间', async () => {
+  const task_id = crypto.randomUUID()
+  const location = '/api/v1/collection-tasks/' + task_id
+  const receipt = {
+    task_id,
+    state: 'running',
+    version: 2,
+    retry_count: 0,
+    stop_requested: true,
+    updated_at: '2026-12-01T00:00:00Z',
+  }
+  const { api, transport } = stub(async (_, init) =>
+    reply(init, receipt, 202, { Location: location, 'Retry-After': '1' }),
+  )
+  const stop = () =>
+    api
+      .prepare('post', '/collection-tasks/{task_id}/stop-requests', {
+        path: { task_id },
+        body: { expected_version: 1 },
+      })
+      .send()
+  transport.mockImplementationOnce(async (_, init) =>
+    reply(init, receipt, 202, { Location: location }),
+  )
+  await expect(stop()).rejects.toMatchObject({ status: 202, code: 'INVALID_RESPONSE' })
+  await expect(stop()).resolves.toMatchObject({ location, retryAfter: 1 })
+})
+
+it('校验禁止缓存指令和身份验证提示，忽略普通读取响应中的回执凭据', async () => {
+  const { api, transport } = stub(async (_, init) =>
+    reply(init, profile, 200, { 'Receipt-Token': crypto.randomUUID() }),
+  )
+  transport.mockImplementationOnce(async (_, init) =>
+    reply(init, profile, 200, { 'Cache-Control': 'public' }),
+  )
+  transport.mockImplementationOnce(async (_, init) =>
+    reply(init, { code: 'UNAUTHENTICATED', message: '请登录' }, 401),
+  )
+  await expect(api.get(me)).rejects.toMatchObject({ code: 'INVALID_RESPONSE', status: 200 })
+  await expect(api.get(me)).rejects.toMatchObject({ code: 'INVALID_RESPONSE', status: 401 })
+  await expect(api.get(me)).resolves.toMatchObject({ receiptToken: null })
 })
 
 it('错误只给出安全提示和必要的校验信息，限流读取 Retry-After', async () => {

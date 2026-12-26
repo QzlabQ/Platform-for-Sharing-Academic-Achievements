@@ -184,6 +184,7 @@ export function createApiClient({
     let sent = false
 
     async function submit(signal?: AbortSignal) {
+      sent = false
       signal?.throwIfAborted()
       checkSession(start)
       const value = await waitForToken(token(), signal)
@@ -217,8 +218,8 @@ export function createApiClient({
               (error instanceof DOMException && error.name === 'AbortError')
             const transient =
               error instanceof ApiError && (error.status === 0 || error.status >= 500)
-            if ((cancelled && !sent) || (replayable && (cancelled || transient)))
-              pending = undefined
+            // 获取防伪值失败时，业务请求还未发出，重试不涉及回执重放。
+            if (!sent || (replayable && (cancelled || transient))) pending = undefined
           },
         )
         return attempt
