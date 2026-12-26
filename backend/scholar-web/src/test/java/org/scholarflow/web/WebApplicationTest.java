@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.scholarflow.common.api.ObjectStorage;
 import org.scholarflow.common.testing.RoleDatabase;
 import org.scholarflow.search.api.SearchReader;
 import org.scholarflow.search.api.SearchWriter;
@@ -21,6 +22,13 @@ class WebApplicationTest {
             assertThat(context.isActive()).isTrue();
             assertThat(context.getBeansOfType(SearchReader.class)).hasSize(1);
             assertThat(context.getBeansOfType(SearchWriter.class)).isEmpty();
+            assertThat(
+                            org.slf4j.LoggerFactory.getLogger(
+                                            "com.obs.services.internal.RestStorageService")
+                                    .isWarnEnabled())
+                    .isFalse();
+            assertThat(context.getBeansOfType(ObjectStorage.class))
+                    .containsOnlyKeys("sourceStorage", "proofStorage");
             assertThat(context.getEnvironment().getProperty("server.address"))
                     .isEqualTo("127.0.0.1");
             assertThat(context.getEnvironment().getProperty("local.server.port", Integer.class))
