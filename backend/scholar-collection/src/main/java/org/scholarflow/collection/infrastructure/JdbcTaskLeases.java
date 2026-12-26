@@ -167,7 +167,8 @@ public final class JdbcTaskLeases implements TaskLeases, SourceRequests {
                                                 Timestamp value = row.getTimestamp(1);
                                                 return value == null ? null : value.toInstant();
                                             })
-                                    .single();
+                                    .optional()
+                                    .orElse(null);
                     if (next != null && next.isAfter(now)) return new WaitUntil(next);
                     jdbc.sql(
                                     """

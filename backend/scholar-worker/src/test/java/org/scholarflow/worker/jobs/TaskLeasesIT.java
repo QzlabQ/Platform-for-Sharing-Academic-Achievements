@@ -6,8 +6,11 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.*;
 
 import java.io.DataOutputStream;
+import java.io.File;
+import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -69,7 +72,7 @@ class TaskLeasesIT {
                 new ProcessBuilder(
                                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                                 "-cp",
-                                System.getProperty("java.class.path"),
+                                contenderClasspath(),
                                 LeaseContender.class.getName())
                         .redirectError(ProcessBuilder.Redirect.INHERIT)
                         .start();
@@ -93,6 +96,24 @@ class TaskLeasesIT {
         } finally {
             process.destroyForcibly();
         }
+    }
+
+    private static String contenderClasspath() throws Exception {
+        var entries = new ArrayList<String>();
+        for (ClassLoader loader = LeaseContender.class.getClassLoader();
+                loader != null;
+                loader = loader.getParent()) {
+            if (loader instanceof URLClassLoader urls) {
+                for (var url : urls.getURLs()) {
+                    if ("file".equals(url.getProtocol())) {
+                        entries.add(Path.of(url.toURI()).toString());
+                    }
+                }
+            }
+        }
+        return entries.isEmpty()
+                ? System.getProperty("java.class.path")
+                : String.join(File.pathSeparator, entries);
     }
 
     @Test
@@ -343,7 +364,9 @@ class TaskLeasesIT {
     @Test
     void appliesSourceSpecificRequestInterval() {
         UUID source = source();
-        web.sql("UPDATE data_source SET min_interval_ms=1500 WHERE id=?").param(source).update();
+        web.sql("UPDATE data_source SET min_interval_ms=1500, config_version='2' WHERE id=?")
+                .param(source)
+                .update();
         enqueue(source, -1);
         Lease lease = leases.claim().orElseThrow();
         var requests = (SourceRequests) leases;
@@ -366,7 +389,9 @@ class TaskLeasesIT {
         enqueue(source, -1);
         Lease lease = leases.claim().orElseThrow();
         var requests = (SourceRequests) leases;
-        web.sql("UPDATE data_source SET enabled=false WHERE id=?").param(source).update();
+        web.sql("UPDATE data_source SET enabled=false, config_version='2' WHERE id=?")
+                .param(source)
+                .update();
         assertThat(requests.beforeRequest(lease)).isInstanceOf(SourceRequests.Stop.class);
         assertThat(
                         worker.sql(
