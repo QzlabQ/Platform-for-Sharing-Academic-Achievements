@@ -209,7 +209,7 @@ def check_upgrade(folder: Path, settings: dict[str, str], expected: list[str]) -
     assert psql(env, account_state) == "0\n1\n2"
     compare(expected, env)
     current = history(env)
-    assert current.startswith(previous + "\n") and len(current.splitlines()) == 5
+    assert current.startswith(previous + "\n") and len(current.splitlines()) == 6
     psql(
         env,
         """
@@ -263,7 +263,7 @@ def run(folder: Path, settings: dict[str, str]) -> None:
         SELECT count(*) FROM public.flyway_schema_history
         WHERE installed_by=current_user AND success;
     """
-    assert psql(env, installed) == "5"
+    assert psql(env, installed) == "6"
     for role, can_read in (("WEB", "t"), ("WORKER", "f")):
         client = dict(
             env, PGUSER=settings[f"SF_DB_{role}_USER"], PGPASSWORD=settings[f"SF_DB_{role}_PASSWORD"]
