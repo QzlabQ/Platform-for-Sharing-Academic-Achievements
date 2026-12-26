@@ -165,7 +165,11 @@ class PublicIndexIT {
     }
 
     private UUID paper(Integer year) {
-        UUID source = source();
+        return paper(year, "https://example.invalid/item?id=1");
+    }
+
+    private UUID paper(Integer year, String sourceUrl) {
+        UUID source = source(sourceUrl);
         return new TransactionTemplate(worker.getBean(PlatformTransactionManager.class))
                 .execute(
                         status -> {
@@ -212,6 +216,7 @@ class PublicIndexIT {
                         "https://example.invalid/item#contact=reader@example.invalid",
                         "https://example.invalid/item?id=reader%2540example.invalid",
                         "https://example.invalid/item/reader%40example.invalid",
+                        "https://example.invalid/item/13800138000",
                         "https://example.invalid/item#signature=private")) {
             UUID id = insert("INSERT INTO scholar(name,is_public) VALUES ('王宁',true) RETURNING id");
             jdbc.sql(
@@ -224,6 +229,26 @@ class PublicIndexIT {
                     .hasMessageNotContaining("private");
             assertThat(hits(SCHOLAR, id).size()).isZero();
         }
+    }
+
+    @Test
+    void acceptsApprovedOpenAlexSourceAndRedactsEmailFromOriginalByline() throws Exception {
+        UUID work =
+                paper(
+                        2021,
+                        "https://api.openalex.org/works/https://doi.org/10.1145/3442188.3445922?select=id,doi,title,publication_year,publication_date");
+        jdbc.sql(
+                        "INSERT INTO contribution(achievement_id,raw_name,position_no) VALUES (?, 'Alice alice@example.invalid',1)")
+                .param(work)
+                .update();
+
+        JsonNode document = indexed(ACHIEVEMENT, work);
+
+        assertThat(document.path("source_url").asString())
+                .isEqualTo(
+                        "https://api.openalex.org/works/https://doi.org/10.1145/3442188.3445922?select=id,doi,title,publication_year,publication_date");
+        assertThat(document.at("/authors/0").asString()).isEqualTo("Alice");
+        assertThat(document.toString()).doesNotContain("alice@example.invalid");
     }
 
     @Test
