@@ -13,14 +13,41 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 class JdbcPublicPortals implements PublicPortals {
-    // 门户展示项不能替代署名核实。计数和分页使用同一条件和数据库快照。
-    // 所有出处共用同一公开条件，避免计数、分页和详情采用不同的过滤范围。
-    // 仅保留标准 HTTP(S) 主机、公开路径和可选编号，拒绝用户信息、片段和编码参数。
+    // 电话可带区号和分隔符。点分的 DOI 后缀（如 3442188.3445922）不能按连续号码处理。
+    private static final String CONTACT =
+            "@|[0-9]([-_()[:space:]]*[0-9]){9}|[0-9]{3}[.][0-9]{3,4}[.][0-9]{4}";
+
+    private static final String BOOK_FIELD = "(id|doi|title|publication_year|publication_date)";
+    private static final String SELECT_FIELDS =
+            "[?]select=" + BOOK_FIELD + "(," + BOOK_FIELD + ")*";
+
+    // 只在 OpenAlex 作品端点接受公开书目列选择，其他查询参数仍限于编号。
     private static final String PUBLIC_SOURCE =
             """
         char_length(d.source_name) BETWEEN 1 AND 200 AND char_length(r.source_url) BETWEEN 1 AND 2048
-        AND r.source_url ~ '^https?://[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(/[a-zA-Z0-9_./~():+,-]*)?([?]id=[a-zA-Z]?[0-9]{1,10})?$'
-        """;
+        AND normalize(d.source_name, NFKC) !~ '%1$s'
+        AND (
+          r.source_url ~ '^https://openalex[.]org/W[0-9]{1,10}$'
+          OR r.source_url ~ '^https://api[.]openalex[.]org/works/W[0-9]{1,10}(%2$s)?$'
+          OR (r.source_url !~ '%1$s' AND (
+            r.source_url ~ '^https?://[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(/[a-zA-Z0-9_./~():+,-]*)?([?]id=[a-zA-Z]?[0-9]{1,10})?$'
+            OR r.source_url ~ '^https://api[.]openalex[.]org/works/https://doi[.]org/10[.][0-9]{4,9}/[a-zA-Z0-9_./():+,-]+%2$s$'
+          ))
+        )
+        """
+                    .formatted(CONTACT, SELECT_FIELDS);
+
+    // 门户详情和合著者链接共用学者姓名、展示许可和公开出处条件。
+    private static final String PROFILE_SOURCES =
+            """
+        FROM profile_source ps JOIN scholar s ON s.id=ps.scholar_id
+        JOIN source_record r ON r.id=ps.record_id JOIN data_source d ON d.id=r.source_id
+        WHERE ps.display_allowed AND s.is_public AND char_length(s.name) BETWEEN 1 AND 200
+          AND normalize(s.name, NFKC) !~ '%s' AND %s
+        """
+                    .formatted(CONTACT, PUBLIC_SOURCE);
+
+    // 门户展示项不能替代署名核实。计数和分页使用同一条件和数据库快照。
     private static final String VISIBLE =
             """
             FROM public_portal_item w
@@ -65,13 +92,10 @@ class JdbcPublicPortals implements PublicPortals {
         return jdbc.sql(
                         """
                 SELECT d.source_name,r.source_url,r.collected_at
-                FROM scholar_portal p JOIN scholar s ON s.id=p.scholar_id
-                JOIN profile_source ps ON ps.scholar_id=s.id
-                JOIN source_record r ON r.id=ps.record_id JOIN data_source d ON d.id=r.source_id
-                WHERE p.id=? AND s.is_public AND char_length(s.name) BETWEEN 1 AND 200 AND ps.display_allowed AND %s
+                %s AND ps.scholar_id=(SELECT scholar_id FROM scholar_portal WHERE id=?)
                 ORDER BY r.collected_at DESC,r.id
                 """
-                                .formatted(PUBLIC_SOURCE))
+                                .formatted(PROFILE_SOURCES))
                 .param(id)
                 .query((rs, n) -> source(rs))
                 .list();
@@ -201,13 +225,16 @@ class JdbcPublicPortals implements PublicPortals {
                         (rs, n) -> named(rs));
         return grouped(
                 """
-                SELECT c.achievement_id parent_id,c.raw_name,c.position_no,ARRAY(SELECT unnest(c.roles)) AS roles,c.id,
+                SELECT c.achievement_id parent_id,
+                       CASE WHEN normalize(c.raw_name, NFKC) ~ '%s' THEN '署名已隐藏' ELSE c.raw_name END AS raw_name,
+                       c.position_no,ARRAY(SELECT unnest(c.roles)) AS roles,c.id,
                        s.id scholar_id,p.id portal_id
                 FROM contribution c LEFT JOIN scholar s ON s.id=c.scholar_id AND c.confirmed AND s.is_public
                 LEFT JOIN scholar_portal p ON p.scholar_id=s.id AND EXISTS (
-                    SELECT 1 FROM profile_source ps WHERE ps.scholar_id=s.id AND ps.display_allowed)
+                    SELECT 1 %s AND ps.scholar_id=p.scholar_id)
                 WHERE c.achievement_id IN (:ids) ORDER BY c.position_no NULLS LAST,c.id
-                """,
+                """
+                        .formatted(CONTACT, PROFILE_SOURCES),
                 ids,
                 (rs, n) ->
                         new Byline(

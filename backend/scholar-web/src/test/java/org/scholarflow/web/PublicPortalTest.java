@@ -105,7 +105,10 @@ class PublicPortalTest {
     }
 
     private UUID publish(String type, Integer year, UUID... portals) throws Exception {
-        UUID source = source();
+        return publishFrom(source(), type, year, portals);
+    }
+
+    private UUID publishFrom(UUID source, String type, Integer year, UUID... portals) {
         return tx.execute(
                 status -> {
                     identity();
@@ -425,6 +428,121 @@ class PublicPortalTest {
                     .param(origin)
                     .update();
         }
+    }
+
+    @Test
+    void openAlexFixtureCountsOnceAndOnlySafeSourcesAreReturned() throws Exception {
+        var p = portal("Li");
+        var sample =
+                app.getBean(ObjectMapper.class)
+                        .readTree(Path.of("../../tests/fixtures/sources/public.json").toFile())
+                        .path("D01");
+        String url = sample.path("source_url").asString();
+        var work = publishFrom(source(url), "paper", 2025, p);
+        for (String unsafe :
+                new String[] {
+                    url + "&token=private",
+                    url + ",private_key",
+                    url.replace("api.openalex.org", "example.invalid")
+                }) {
+            jdbc.sql("INSERT INTO achievement_source(achievement_id,record_id) VALUES (?,?)")
+                    .params(work, source(unsafe))
+                    .update();
+        }
+        assertThat(get(p.toString(), 200).path("visible_count").asLong()).isOne();
+        var page = get(p + "/achievements?type=paper&page_size=1", 200);
+        assertThat(page.path("total").asLong()).isOne();
+        assertThat(page.at("/items/0/sources").size()).isOne();
+        assertThat(page.at("/items/0/sources/0/source_url").asString()).isEqualTo(url);
+
+        // OpenAlex 作品编号含十位数字，公开链接仍应保留。
+        String canonical = sample.at("/raw/id").asString();
+        publishFrom(source(canonical), "paper", 2024, p);
+        publishFrom(source(canonical + "?token=private"), "paper", 2026, p);
+        var second = get(p + "/achievements?page_size=1&page=2", 200);
+        assertThat(second.path("total").asLong()).isEqualTo(2);
+        assertThat(second.at("/items/0/sources/0/source_url").asString()).isEqualTo(canonical);
+    }
+
+    @Test
+    void privatePhonePathsAreExcludedBeforeCountingAndPaging() throws Exception {
+        var p = portal("Li");
+        var safe = publish("paper", 2023, p);
+        for (String path : new String[] {"13800000000", "+86-138-0000-0000", "tel:010-12345678"}) {
+            var record = source("https://example.invalid/people/" + path + "/work");
+            publishFrom(record, "paper", 2025, p);
+            jdbc.sql(
+                            "INSERT INTO profile_source(scholar_id,record_id,display_allowed) SELECT scholar_id,?,true FROM scholar_portal WHERE id=?")
+                    .params(record, p)
+                    .update();
+        }
+        var profile = get(p.toString(), 200);
+        assertThat(profile.at("/scholar/sources").size()).isOne();
+        assertThat(profile.path("visible_count").asLong()).isOne();
+        var page = get(p + "/achievements?page_size=1", 200);
+        assertThat(page.path("total").asLong()).isOne();
+        assertThat(page.path("has_next").asBoolean()).isFalse();
+        assertThat(page.at("/items/0/achievement_id").asString()).isEqualTo(safe.toString());
+    }
+
+    @Test
+    void privateBylinesKeepPositionsWithoutPublishingContactDetails() throws Exception {
+        var p = portal("Li");
+        var work = publish("paper", 2025, p);
+        String email = "Chen <reader@example.invalid>";
+        String phone = "李 +86 138 0000 0000";
+        for (String name : new String[] {email, phone}) {
+            jdbc.sql("INSERT INTO contribution(achievement_id,raw_name) VALUES (?,?)")
+                    .params(work, name)
+                    .update();
+        }
+        var page = get(p + "/achievements", 200);
+        assertThat(page.toString()).doesNotContain("reader", "138 0000 0000");
+        var authors = page.at("/items/0/authors");
+        assertThat(authors.size()).isEqualTo(3);
+        assertThat(authors.at("/0/raw_name").asString()).isEqualTo("Li");
+        assertThat(authors.at("/1/raw_name").asString()).isEqualTo("署名已隐藏");
+        assertThat(authors.at("/2/raw_name").asString()).isEqualTo("署名已隐藏");
+        assertThat(
+                        jdbc.sql("SELECT raw_name FROM contribution WHERE achievement_id=?")
+                                .param(work)
+                                .query(String.class)
+                                .list())
+                .containsExactlyInAnyOrder("Li", email, phone);
+    }
+
+    @Test
+    void coauthorPortalLinkRequiresTheSamePublicProfileAsDetail() throws Exception {
+        var p = portal("Li");
+        var other = portal("Chen");
+        publish("paper", 2025, p, other);
+        String link = "/items/0/authors/1/portal_id";
+        String works = p + "/achievements";
+        assertThat(get(works, 200).at(link).asString()).isEqualTo(other.toString());
+        jdbc.sql(
+                        "UPDATE profile_source SET display_allowed=false WHERE scholar_id=(SELECT scholar_id FROM scholar_portal WHERE id=?)")
+                .param(other)
+                .update();
+        jdbc.sql(
+                        "INSERT INTO profile_source(scholar_id,record_id,display_allowed) SELECT scholar_id,?,true FROM scholar_portal WHERE id=?")
+                .params(source("https://example.invalid/?token=private"), other)
+                .update();
+        get(other.toString(), 404);
+        assertThat(get(works, 200).at(link).isMissingNode()).isTrue();
+        jdbc.sql(
+                        "UPDATE profile_source SET display_allowed=true WHERE scholar_id=(SELECT scholar_id FROM scholar_portal WHERE id=?)")
+                .param(other)
+                .update();
+        get(other.toString(), 200);
+        assertThat(get(works, 200).at(link).asString()).isEqualTo(other.toString());
+        jdbc.sql(
+                        "UPDATE scholar SET name=repeat('x',201) WHERE id=(SELECT scholar_id FROM scholar_portal WHERE id=?)")
+                .param(other)
+                .update();
+        get(other.toString(), 404);
+        var page = get(works, 200);
+        assertThat(page.at(link).isMissingNode()).isTrue();
+        assertThat(page.at("/items/0/authors/1/raw_name").asString()).isEqualTo("Chen");
     }
 
     @Test
