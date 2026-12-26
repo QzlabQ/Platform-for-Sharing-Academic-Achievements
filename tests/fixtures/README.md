@@ -2,6 +2,8 @@
 
 [DATA-02 / #29](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/29) 提供[最小集](minimal/data.json)和日常开发集。[DATA-03 / #30](https://github.com/QzlabQ/Platform-for-Sharing-Academic-Achievements/issues/30) 增加性能集和校验脚本。开发集与性能集的 `data.json` 在本机生成，清单、场景及异常样本随 Git 保存。
 
+[DATA-04 / #31](https://github.com/QzlabQ/ScholorFlow/issues/31) 的[双人标注说明](annotations/README.md)介绍独立模拟样本、分歧复议和按对象划分数据集的操作。成果与学者各 200 对，独立于下表中的数据集。
+
 [DATA-05 / #32](https://github.com/QzlabQ/ScholorFlow/issues/32) 的[导入目录](imports/README.md)单独保存获准 DBLP 筛选方法和模拟项目、专利、奖励文件，不把这些目录文件混入开发数据集。
 
 | 数据集 | 论文 | 专利 | 项目 | 奖励 | 公开成果 | 来源原件 | 署名位置 |
