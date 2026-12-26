@@ -1,0 +1,16 @@
+package org.scholarflow.statistics.api;
+
+import java.util.Objects;
+
+final class Text {
+    private Text() {}
+
+    static void require(String value, String field, int maximumCodePoints) {
+        Objects.requireNonNull(value, field);
+        int length = value.codePointCount(0, value.length());
+        if (value.isBlank() || length > maximumCodePoints) {
+            throw new IllegalArgumentException(
+                    field + " must contain 1 to " + maximumCodePoints + " code points");
+        }
+    }
+}
