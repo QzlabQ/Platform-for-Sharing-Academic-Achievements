@@ -10,7 +10,7 @@ import org.scholarflow.processing.cleaning.Normalization;
 
 /** 同一串编号只有在相同成果类型和发号范围中才有意义。 */
 record WorkIdentifiers(Set<StrongEvidence> strong, Set<Conflict> conflicts) {
-    private record Key(IdentifierKind kind, String scope, String value) {}
+    record Key(IdentifierKind kind, String scope, String value) {}
 
     static WorkIdentifiers compare(NormalizedRecord a, NormalizedRecord b) {
         Set<StrongEvidence> matches = new HashSet<>();
@@ -38,16 +38,10 @@ record WorkIdentifiers(Set<StrongEvidence> strong, Set<Conflict> conflicts) {
         return new WorkIdentifiers(matches, conflicts);
     }
 
-    private static Set<Key> keys(NormalizedRecord r, Set<Conflict> conflicts) {
+    static Set<Key> keys(NormalizedRecord r, Set<Conflict> conflicts) {
         Set<Key> keys = new HashSet<>();
         var sourceId = r.source().sourceRecordId().map(Normalization::comparison);
-        IdentifierKind expected =
-                switch (r.type()) {
-                    case PAPER -> IdentifierKind.DOI;
-                    case PROJECT -> IdentifierKind.PROJECT_APPROVAL;
-                    case PATENT -> IdentifierKind.PATENT_APPLICATION;
-                    case AWARD -> IdentifierKind.AWARD;
-                };
+        IdentifierKind expected = WorkNumber.kind(r.type());
         for (var id : r.identifiers()) {
             if (id.normalizedValue().isEmpty()) continue;
             String value = id.normalizedValue().get();
