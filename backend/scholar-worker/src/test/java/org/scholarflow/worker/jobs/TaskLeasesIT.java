@@ -384,6 +384,29 @@ class TaskLeasesIT {
     }
 
     @Test
+    void waitsFromRequestCompletionRatherThanReservation() {
+        UUID source = source();
+        web.sql("UPDATE data_source SET min_interval_ms=1500, config_version='2' WHERE id=?")
+                .param(source)
+                .update();
+        enqueue(source, -1);
+        Lease lease = leases.claim().orElseThrow();
+        var requests = (SourceRequests) leases;
+        assertThat(requests.beforeRequest(lease)).isInstanceOf(SourceRequests.Ready.class);
+        requests.afterRequest(lease);
+        var wait = (SourceRequests.WaitUntil) requests.beforeRequest(lease);
+        var expected =
+                worker.sql(
+                                "SELECT max(created_at) + interval '1500 milliseconds' "
+                                        + "FROM audit_log WHERE object_type='data_source' "
+                                        + "AND object_id=? AND action='request_completed'")
+                        .param(source)
+                        .query((row, number) -> row.getTimestamp(1).toInstant())
+                        .single();
+        assertThat(wait.at()).isEqualTo(expected);
+    }
+
+    @Test
     void revokedSourceCannotReserveAnotherRequest() {
         UUID source = source();
         enqueue(source, -1);

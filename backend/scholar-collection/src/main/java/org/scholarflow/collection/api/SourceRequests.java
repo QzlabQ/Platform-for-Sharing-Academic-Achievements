@@ -13,4 +13,6 @@ public interface SourceRequests {
     record Stop() implements Decision {}
 
     Decision beforeRequest(TaskLeases.Lease lease);
+
+    void afterRequest(TaskLeases.Lease lease);
 }

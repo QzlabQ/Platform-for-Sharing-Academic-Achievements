@@ -1,9 +1,9 @@
 package org.scholarflow.collection.infrastructure;
 
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.Optional;
 
 /** 将 HTTP Retry-After 解析为来源恢复时间。 */
@@ -20,7 +20,7 @@ public final class RetryAfter {
             Instant date =
                     ZonedDateTime.parse(trimmed, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
             return Optional.of(date.isAfter(now) ? date : now);
-        } catch (DateTimeParseException | ArithmeticException | NumberFormatException error) {
+        } catch (DateTimeException | ArithmeticException | NumberFormatException error) {
             return Optional.empty();
         }
     }

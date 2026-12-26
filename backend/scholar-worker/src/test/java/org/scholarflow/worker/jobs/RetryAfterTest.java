@@ -22,5 +22,6 @@ class RetryAfterTest {
         assertThat(RetryAfter.parse("-10", NOW)).isEmpty();
         assertThat(RetryAfter.parse("not-a-date", NOW)).isEmpty();
         assertThat(RetryAfter.parse("999999999999999999999999", NOW)).isEmpty();
+        assertThat(RetryAfter.parse(Long.toString(Long.MAX_VALUE), NOW)).isEmpty();
     }
 }

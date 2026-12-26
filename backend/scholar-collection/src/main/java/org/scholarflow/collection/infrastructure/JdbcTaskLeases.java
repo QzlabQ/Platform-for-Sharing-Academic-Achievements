@@ -156,7 +156,7 @@ public final class JdbcTaskLeases implements TaskLeases, SourceRequests {
                     SELECT greatest(
                         (SELECT max(created_at + (? * interval '1 millisecond'))
                            FROM audit_log WHERE object_type='data_source' AND object_id=?
-                            AND action='request_reserved'),
+                            AND action IN ('request_reserved','request_completed')),
                         (SELECT max((after_ref->>'resume_at')::timestamptz)
                            FROM audit_log WHERE object_type='data_source' AND object_id=?
                             AND action='source_wait'))
@@ -180,6 +180,26 @@ public final class JdbcTaskLeases implements TaskLeases, SourceRequests {
                             .params(UUID.randomUUID(), lease.sourceId(), now.toString())
                             .update();
                     return new Ready();
+                });
+    }
+
+    @Override
+    public void afterRequest(Lease lease) {
+        transaction.executeWithoutResult(
+                status -> {
+                    jdbc.sql("SELECT id FROM data_source WHERE id=? FOR UPDATE")
+                            .param(lease.sourceId())
+                            .query(UUID.class)
+                            .single();
+                    jdbc.sql(
+                                    """
+                    INSERT INTO audit_log(request_id,object_type,object_id,system_actor,
+                                          action,reason,created_at)
+                    VALUES (?,'data_source',?,'collection-worker','request_completed',
+                            'source_request',clock_timestamp())
+                    """)
+                            .params(UUID.randomUUID(), lease.sourceId())
+                            .update();
                 });
     }
 

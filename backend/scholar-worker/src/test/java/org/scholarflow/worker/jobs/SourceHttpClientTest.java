@@ -10,6 +10,8 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.scholarflow.collection.api.CollectionFailure;
@@ -53,6 +55,70 @@ class SourceHttpClientTest {
                             });
             assertThat(received).hasValue(1);
         } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void keepsRateLimitHeadersWhenResponseBodyBreaks() throws Exception {
+        var requests = mock(SourceRequests.class);
+        when(requests.beforeRequest(lease)).thenReturn(new SourceRequests.Ready());
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/",
+                exchange -> {
+                    exchange.getResponseHeaders().add("Retry-After", "90");
+                    exchange.sendResponseHeaders(429, 100);
+                    exchange.getResponseBody().write(1);
+                    exchange.close();
+                });
+        server.start();
+        try {
+            URI address = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/");
+            assertThatThrownBy(() -> new SourceHttpClient(requests).get(lease, address))
+                    .isInstanceOfSatisfying(
+                            CollectionFailure.class,
+                            error -> {
+                                assertThat(error.failure().kind())
+                                        .isEqualTo(TaskLeases.FailureKind.RATE_LIMITED);
+                                assertThat(error.failure().retryAfter()).isEqualTo("90");
+                            });
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void boundsTheWholeResponseBodyRead() throws Exception {
+        var requests = mock(SourceRequests.class);
+        when(requests.beforeRequest(lease)).thenReturn(new SourceRequests.Ready());
+        var release = new CountDownLatch(1);
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/",
+                exchange -> {
+                    exchange.sendResponseHeaders(200, 100);
+                    exchange.getResponseBody().write(1);
+                    exchange.getResponseBody().flush();
+                    try {
+                        release.await(40, TimeUnit.SECONDS);
+                    } catch (InterruptedException error) {
+                        Thread.currentThread().interrupt();
+                    } finally {
+                        exchange.close();
+                    }
+                });
+        server.start();
+        try {
+            URI address = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/");
+            assertThatThrownBy(() -> new SourceHttpClient(requests).get(lease, address))
+                    .isInstanceOfSatisfying(
+                            CollectionFailure.class,
+                            error ->
+                                    assertThat(error.failure().kind())
+                                            .isEqualTo(TaskLeases.FailureKind.NETWORK));
+        } finally {
+            release.countDown();
             server.stop(0);
         }
     }
