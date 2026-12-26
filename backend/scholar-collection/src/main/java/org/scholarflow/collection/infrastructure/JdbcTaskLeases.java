@@ -1,0 +1,303 @@
+package org.scholarflow.collection.infrastructure;
+
+import java.util.Optional;
+import java.util.UUID;
+import org.scholarflow.collection.api.TaskLeases;
+import org.scholarflow.common.api.AuditTrail;
+import org.scholarflow.common.api.Operator;
+import org.scholarflow.common.api.RequestContext;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** 仅在短事务内调度。task_version_guard 同时维护版本和 task_attempt。 */
+public final class JdbcTaskLeases implements TaskLeases {
+    private static final String TASK =
+            """
+            SELECT t.id, t.source_id, t.lease_id, t.checkpoint, t.retry_count,
+                   t.stop_requested, t.lease_until <= clock_timestamp() AS expired,
+                   s.enabled AND s.config_version=t.config_version AS approved
+              FROM collection_task t JOIN data_source s ON s.id=t.source_id
+            """;
+
+    private record Task(Lease lease, int retries, boolean stop, boolean expired, boolean approved) {
+        boolean usable() {
+            return approved && !stop && !expired;
+        }
+    }
+
+    private final JdbcClient jdbc;
+    private final AuditTrail audit;
+    private final TransactionTemplate transaction;
+    private final int limit;
+
+    public JdbcTaskLeases(
+            JdbcClient jdbc, PlatformTransactionManager manager, AuditTrail audit, int limit) {
+        if (limit < 1 || limit > 2) {
+            throw new IllegalArgumentException(
+                    "scholarflow.collection.max-concurrency must be 1 or 2");
+        }
+        this.jdbc = jdbc;
+        this.audit = audit;
+        this.limit = limit;
+        transaction = new TransactionTemplate(manager);
+        transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
+    @Override
+    public Optional<Lease> claim() {
+        return transaction.execute(
+                status -> {
+                    // 同一数据库的所有领取者共用事务锁。取得锁后用下一条语句的新快照统计名额。
+                    if (!jdbc.sql(
+                                            "SELECT pg_try_advisory_xact_lock(hashtext('scholar.collection.claim'))")
+                                    .query(Boolean.class)
+                                    .single()
+                            || jdbc.sql(
+                                                    "SELECT count(*) FROM collection_task WHERE state='running'")
+                                            .query(Integer.class)
+                                            .single()
+                                    >= limit) {
+                        return Optional.empty();
+                    }
+                    return find(TASK
+                                    + """
+                    WHERE t.state IN ('queued','retry') AND t.next_run_at <= clock_timestamp()
+                      AND NOT EXISTS (SELECT FROM collection_task a
+                                      WHERE a.source_id=t.source_id AND a.state='running')
+                    ORDER BY t.next_run_at,t.id LIMIT 1 FOR UPDATE OF t,s SKIP LOCKED
+                    """)
+                            .flatMap(this::start);
+                });
+    }
+
+    private Optional<Lease> start(Task task) {
+        if (!task.approved() || task.stop()) {
+            stop(task);
+            return Optional.empty();
+        }
+        Lease lease =
+                jdbc.sql(
+                                """
+                UPDATE collection_task SET state='running', lease_id=gen_random_uuid(),
+                       lease_until=clock_timestamp()+interval '90 seconds',
+                       started_at=coalesce(started_at,clock_timestamp()),
+                       failure_stage=NULL,error_code=NULL,failed_at=NULL,last_error=NULL,
+                       retryable=false,failed_batch_id=NULL
+                 WHERE id=?
+                 RETURNING id AS task_id,source_id,lease_id,checkpoint
+                """)
+                        .param(task.lease().taskId())
+                        .query(Lease.class)
+                        .single();
+        audit(task, "claim", "task_due");
+        return Optional.of(lease);
+    }
+
+    @Override
+    public boolean recoverOne() {
+        return transaction.execute(
+                status ->
+                        find(TASK
+                                        + """
+                WHERE t.state='running' AND (t.lease_until <= clock_timestamp()
+                      OR t.stop_requested OR NOT s.enabled OR s.config_version<>t.config_version)
+                ORDER BY t.lease_until,t.id LIMIT 1 FOR UPDATE OF t,s SKIP LOCKED
+                """)
+                                .map(
+                                        task -> {
+                                            if (task.stop() || !task.approved()) {
+                                                stop(task);
+                                            } else if (task.expired()) {
+                                                retry(task, "lease_expired");
+                                            } else {
+                                                return false;
+                                            }
+                                            return true;
+                                        })
+                                .orElse(false));
+    }
+
+    @Override
+    public boolean active(Lease lease) {
+        return find(
+                        TASK
+                                + """
+                WHERE t.state='running' AND t.id=? AND t.lease_id=? AND t.source_id=?
+                """,
+                        lease.taskId(),
+                        lease.leaseId(),
+                        lease.sourceId())
+                .filter(Task::usable)
+                .isPresent();
+    }
+
+    @Override
+    public boolean lockForBatch(Lease lease, String startPosition) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("Batch transaction required");
+        }
+        return locked(lease)
+                .filter(Task::usable)
+                .filter(task -> java.util.Objects.equals(task.lease().checkpoint(), startPosition))
+                .isPresent();
+    }
+
+    private Optional<Task> locked(Lease lease) {
+        return find(
+                TASK
+                        + """
+                WHERE t.state='running' AND t.id=? AND t.lease_id=? AND t.source_id=?
+                FOR UPDATE OF t,s
+                """,
+                lease.taskId(),
+                lease.leaseId(),
+                lease.sourceId());
+    }
+
+    @Override
+    public boolean renew(Lease lease) {
+        return change(lease, Action.RENEW);
+    }
+
+    @Override
+    public boolean complete(Lease lease) {
+        return change(lease, Action.COMPLETE);
+    }
+
+    @Override
+    public boolean fail(Lease lease) {
+        return change(lease, Action.FAIL);
+    }
+
+    private enum Action {
+        RENEW,
+        COMPLETE,
+        FAIL
+    }
+
+    private boolean change(Lease lease, Action action) {
+        return transaction.execute(
+                status -> {
+                    Optional<Task> owned = locked(lease);
+                    if (owned.isEmpty() || owned.get().expired()) {
+                        return false;
+                    }
+                    Task task = owned.get();
+                    if (!task.usable()) {
+                        stop(task);
+                        return false;
+                    }
+                    switch (action) {
+                        case RENEW -> {
+                            return jdbc.sql(
+                                                    """
+                            UPDATE collection_task SET lease_until=clock_timestamp()+interval '90 seconds'
+                             WHERE id=? AND lease_id=? AND lease_until>clock_timestamp()
+                            """)
+                                            .params(lease.taskId(), lease.leaseId())
+                                            .update()
+                                    == 1;
+                        }
+                        case COMPLETE -> {
+                            jdbc.sql(
+                                            """
+                            UPDATE collection_task SET state='success',finished_at=clock_timestamp(),
+                                   lease_id=NULL,lease_until=NULL WHERE id=?
+                            """)
+                                    .param(lease.taskId())
+                                    .update();
+                            audit(task, "complete", "collection_synced");
+                        }
+                        case FAIL -> retry(task, "execution_failed");
+                    }
+                    return true;
+                });
+    }
+
+    private void stop(Task task) {
+        String reason = task.stop() ? "已收到停止请求" : "来源许可或配置版本已失效";
+        jdbc.sql(
+                        """
+                UPDATE collection_task SET state='stopped',finished_at=clock_timestamp(),
+                       lease_id=NULL,lease_until=NULL,retryable=false,last_error=?,
+                       failure_stage=CASE WHEN stop_requested THEN NULL ELSE 'fetch' END,
+                       error_code=CASE WHEN stop_requested THEN NULL ELSE 'SOURCE_NOT_APPROVED' END,
+                       failed_at=CASE WHEN stop_requested THEN NULL ELSE clock_timestamp() END
+                 WHERE id=?
+                """)
+                .params(reason, task.lease().taskId())
+                .update();
+        audit(task, "stop", task.stop() ? "stop_requested" : "source_not_approved");
+    }
+
+    private void retry(Task task, String reason) {
+        UUID id = task.lease().taskId();
+        jdbc.sql(
+                        """
+                UPDATE collection_task SET state='failed',lease_id=NULL,lease_until=NULL,
+                       failed_at=clock_timestamp(),failure_stage='fetch',error_code='SERVICE_UNAVAILABLE',
+                       retryable=retry_count<3,last_error=? WHERE id=?
+                """)
+                .params(reason.equals("lease_expired") ? "执行权已过期" : "采集执行中断", id)
+                .update();
+        if (task.retries() < 3) {
+            jdbc.sql(
+                            """
+                    UPDATE collection_task SET state='retry',retry_count=retry_count+1,
+                           next_run_at=greatest(next_run_at,
+                               failed_at+make_interval(secs=>30*(1<<retry_count)))
+                     WHERE id=?
+                    """)
+                    .param(id)
+                    .update();
+            audit(task, "retry", reason);
+        } else {
+            jdbc.sql(
+                            """
+                    UPDATE collection_task SET state='stopped',finished_at=clock_timestamp()
+                     WHERE id=?
+                    """)
+                    .param(id)
+                    .update();
+            audit(task, "retry_exhausted", reason);
+            System.getLogger(JdbcTaskLeases.class.getName())
+                    .log(
+                            System.Logger.Level.WARNING,
+                            "Collection task {0} exhausted all retries",
+                            id);
+        }
+    }
+
+    private Optional<Task> find(String sql, Object... args) {
+        return jdbc.sql(sql)
+                .params(args)
+                .query(
+                        (row, n) ->
+                                new Task(
+                                        new Lease(
+                                                row.getObject("id", UUID.class),
+                                                row.getObject("source_id", UUID.class),
+                                                row.getObject("lease_id", UUID.class),
+                                                row.getString("checkpoint")),
+                                        row.getInt("retry_count"),
+                                        row.getBoolean("stop_requested"),
+                                        row.getBoolean("expired"),
+                                        row.getBoolean("approved")))
+                .optional();
+    }
+
+    private void audit(Task task, String action, String reason) {
+        var request =
+                new RequestContext(
+                        UUID.randomUUID(),
+                        "1.0",
+                        Optional.of(new Operator.SystemActor("collection-worker")));
+        audit.record(
+                new AuditTrail.Context(request, reason, null, null, null),
+                new AuditTrail.Action("collection_task", task.lease().taskId(), action));
+    }
+}
