@@ -1,10 +1,12 @@
 package org.scholarflow.web.application;
 
+import java.sql.SQLException;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -103,10 +105,23 @@ public class WriteReceipts {
 
         receipts.begin(principal, request, digest);
         if (request.expectedVersion() != null
-                && request.expectedVersion() != lockAndReadVersion.getAsLong())
+                && request.expectedVersion() != readVersion(lockAndReadVersion))
             throw new Conflict("对象版本已变化，请重新读取后提交");
         Result result = Objects.requireNonNull(perform.apply(businessKey));
         receipts.finish(principal, request, result);
         return new Outcome(request.requestId(), result, false);
+    }
+
+    private static long readVersion(LongSupplier lockAndReadVersion) {
+        try {
+            return lockAndReadVersion.getAsLong();
+        } catch (DataAccessException failure) {
+            // 外层可重复读快照已过期时，PostgreSQL 在锁行阶段拒绝继续。让事务整体回滚。
+            if (failure.getMostSpecificCause() instanceof SQLException sql
+                    && "40001".equals(sql.getSQLState())) {
+                throw new Conflict("对象版本已变化，请重新读取后提交");
+            }
+            throw failure;
+        }
     }
 }

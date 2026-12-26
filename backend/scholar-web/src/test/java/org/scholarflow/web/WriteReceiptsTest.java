@@ -387,4 +387,91 @@ class WriteReceiptsTest {
                 .isInstanceOf(Conflict.class)
                 .hasMessageContaining("内容不一致");
     }
+
+    @Test
+    void staleSnapshotWithIndependentKeysRollsBackOnlyLosingReceipt() {
+        var target =
+                jdbc.sql("INSERT INTO institution(name) VALUES ('snapshot') RETURNING id")
+                        .query(UUID.class)
+                        .single();
+        var manager = context.getBean(PlatformTransactionManager.class);
+        var outer = new TransactionTemplate(manager);
+        outer.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        var other = new TransactionTemplate(manager);
+        other.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        var first = request(UUID.randomUUID());
+        var second = request(UUID.randomUUID());
+        var reviewer = new Account(UUID.randomUUID());
+        var body = json("{}");
+        java.util.function.LongSupplier lock =
+                () ->
+                        jdbc.sql("SELECT version FROM institution WHERE id=? FOR UPDATE")
+                                .param(target)
+                                .query(Long.class)
+                                .single();
+        assertThatThrownBy(
+                        () ->
+                                outer.executeWithoutResult(
+                                        status -> {
+                                            assertThat(version(target)).isEqualTo(1);
+                                            other.executeWithoutResult(
+                                                    inner ->
+                                                            service.execute(
+                                                                    first,
+                                                                    body,
+                                                                    () -> reviewer,
+                                                                    lock,
+                                                                    k -> {
+                                                                        jdbc.sql(
+                                                                                        "UPDATE institution SET version=version+1 WHERE id=?")
+                                                                                .param(target)
+                                                                                .update();
+                                                                        return new Result(
+                                                                                200, target);
+                                                                    }));
+                                            service.execute(
+                                                    second,
+                                                    body,
+                                                    () -> actor,
+                                                    lock,
+                                                    this::unexpected);
+                                        }))
+                .isInstanceOf(Conflict.class)
+                .hasMessageContaining("版本");
+        assertThat(version(target)).isEqualTo(2);
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT request_key FROM request_receipt WHERE request_key IN (?,?)")
+                                .params(first.key(), second.key())
+                                .query(UUID.class)
+                                .list())
+                .containsExactly(first.key());
+        assertThat(service.execute(first, body, () -> reviewer, lock, this::unexpected).replayed())
+                .isTrue();
+    }
+
+    private long version(UUID target) {
+        return jdbc.sql("SELECT version FROM institution WHERE id=?")
+                .param(target)
+                .query(Long.class)
+                .single();
+    }
+
+    @Test
+    void unrelatedDatabaseFailureStillPropagates() {
+        var unavailable =
+                new org.springframework.dao.DataAccessResourceFailureException(
+                        "offline", new java.sql.SQLException("offline", "08006"));
+        assertThatThrownBy(
+                        () ->
+                                service.execute(
+                                        request(UUID.randomUUID()),
+                                        json("{}"),
+                                        () -> actor,
+                                        () -> {
+                                            throw unavailable;
+                                        },
+                                        this::unexpected))
+                .isSameAs(unavailable);
+    }
 }
