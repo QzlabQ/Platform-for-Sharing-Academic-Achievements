@@ -1,0 +1,14 @@
+{
+  "counts": {
+    "achievement": 200,
+    "scholar": 200
+  },
+  "license_note": "独立虚构资料，仅供离线模拟标注和测试",
+  "seed": 20261231,
+  "sha256": {
+    "pairs.jsonl": "e4e326d33a780b10867221a384912d020790e4722a86b8160b93d45b989f022d"
+  },
+  "simulated": true,
+  "source_records": 600,
+  "version": "sim-annotations-v1"
+}

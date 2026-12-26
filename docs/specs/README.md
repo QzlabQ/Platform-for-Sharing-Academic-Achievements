@@ -33,6 +33,8 @@
 [STAT-01 / #63](https://github.com/QzlabQ/ScholorFlow/issues/63) 已在 `backend/scholar-statistics` 提供公开统计服务、成果和关系去重、筛选、年度覆盖和一致读取入口；回归测试覆盖 T-12、T-27。机构排名、合作网络与缓存仍由 STAT-02、STAT-03 实现。
 [DEV-12 / #24](https://github.com/QzlabQ/ScholorFlow/issues/24) 的[后端检查](../测试与验证指南.md#后端检查与报告)包含 T-20 事务回滚（`backend/scholar-web/src/test/java/org/scholarflow/web/TransactionIT.java`）、T-22 [并发验证](../构件设计/数据库设计/tests/concurrency.py)和 MOD-03 检索测试（`tests/integration/test_local_search.py`）。[覆盖率测试](../../scripts/test_backend_coverage.py)核对各模块的最低要求与报告缺失时的处理。
 
+[DATA-04 / #31](https://github.com/QzlabQ/ScholorFlow/issues/31) 为 [MOD-02](MOD-02.md) 提供模拟配对样本。复核说明见 `tests/fixtures/annotations/README.md`。[生成脚本](../../scripts/data/annotation_samples.py)准备成果与学者各 200 对，[标注工具](../../scripts/data/annotations.py)保存双人判断及复议依据，按对象分开调参集和留出集。[流程测试](../../scripts/data/test_annotations.py)核对 T-02、T-04、T-28 相关输入及分组隔离。人工复核进度和算法评估结果另行记录。
+
 ## 共同约定
 
 - [SRS](../需求/SRS.md) 规定用例和权限，[批次数据类型](../构件设计/数据处理与查询/清洗与匹配.md#批次数据类型)定义清洗和比对程序交换的内容。[验收场景](验收场景.md)按 T 编号记录输入与预期结果。请求与响应按 OpenAPI 声明的类型、必填项、可空性和枚举校验。数据库约束按 [SQL 初始化顺序](../构件设计/数据库设计/README.md#初始化)核对。设计相互冲突时列出具体差异，交负责人确认受影响的行为。

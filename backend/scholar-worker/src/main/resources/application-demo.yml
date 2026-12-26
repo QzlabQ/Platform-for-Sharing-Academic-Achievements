@@ -13,6 +13,7 @@ scholarflow:
     enabled: ${SF_COLLECTION_ENABLED:false}
   storage:
     type: obs
+    versioning: ${SF_OBS_VERSIONING}
   notification:
     mode: ${SF_NOTIFICATION_MODE:mock}
   search:
