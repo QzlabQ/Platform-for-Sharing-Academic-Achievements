@@ -162,6 +162,31 @@ class ApiContractTest {
     }
 
     @Test
+    void rejectsNullRememberMeOnSessionLogin() throws Exception {
+        String name = "null_remember_" + UUID.randomUUID().toString().replace("-", "");
+        String loginName = name.substring(0, 32);
+        String password = UUID.randomUUID().toString();
+        context.getBean(org.scholarflow.auth.api.Accounts.class)
+                .createResearcher(loginName, password);
+
+        mvc.perform(
+                        post(SESSIONS)
+                                .secure(true)
+                                .header("Origin", "https://localhost")
+                                .cookie(guestCookie())
+                                .header("X-CSRF-Token", csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"login_name\":\""
+                                                + loginName
+                                                + "\",\"password\":\""
+                                                + password
+                                                + "\",\"remember_me\":null}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    }
+
+    @Test
     void rejectsCsrfTokenThatIsNotBoundToGuestContext() throws Exception {
         mvc.perform(
                         post("https://localhost:443/api/v1/test-sessions")

@@ -71,7 +71,8 @@ class AccountPersistenceTest {
                         "V002__business_rules.sql",
                         "V003__queries.sql",
                         "V004__api_contract.sql",
-                        "V005__accounts.sql"
+                        "V005__accounts.sql",
+                        "V006__session_revocation_clock.sql"
                     }) {
                 statement.execute(Files.readString(Path.of("../db/migration", file)));
                 connection.commit();
@@ -239,6 +240,71 @@ class AccountPersistenceTest {
                         jdbc.sql(
                                         "SELECT bool_and(revoked_at >= issued_at) FROM scholar.access_session WHERE account_id=?")
                                 .param(account.id())
+                                .query(Boolean.class)
+                                .single())
+                .isTrue();
+    }
+
+    @Test
+    void accountDisableRevokesSessionsWhenApplicationClockIsAhead() {
+        String name = name();
+        Account account = accounts.createResearcher(name, "example-password");
+        var grant = sessions.login(name, "example-password", false);
+        moveSessionIssueIntoFuture(account.id());
+
+        jdbc.sql("UPDATE scholar.user_account SET enabled=false WHERE id=?")
+                .param(account.id())
+                .update();
+
+        assertRevokedAfterIssue(account.id());
+        assertThat(sessions.resolve(grant.token())).isEmpty();
+    }
+
+    @Test
+    void roleChangeRevokesSessionsWhenApplicationClockIsAhead() {
+        String name = name();
+        Account account = accounts.createResearcher(name, "example-password");
+        var grant = sessions.login(name, "example-password", false);
+        moveSessionIssueIntoFuture(account.id());
+
+        jdbc.sql("UPDATE scholar.user_account SET roles=ARRAY['researcher','reviewer'] WHERE id=?")
+                .param(account.id())
+                .update();
+
+        assertRevokedAfterIssue(account.id());
+        assertThat(sessions.resolve(grant.token())).isEmpty();
+    }
+
+    @Test
+    void passwordChangeRevokesSessionsWhenApplicationClockIsAhead() {
+        String name = name();
+        Account account = accounts.createResearcher(name, "example-password");
+        var grant = sessions.login(name, "example-password", false);
+        moveSessionIssueIntoFuture(account.id());
+
+        jdbc.sql("UPDATE scholar.account_credential SET password_hash=? WHERE account_id=?")
+                .param("$argon2id$test-password-change")
+                .param(account.id())
+                .update();
+
+        assertRevokedAfterIssue(account.id());
+        assertThat(sessions.resolve(grant.token())).isEmpty();
+    }
+
+    private static void moveSessionIssueIntoFuture(UUID accountId) {
+        jdbc.sql(
+                        "UPDATE scholar.access_session SET issued_at=clock_timestamp()+interval '1 second' "
+                                + "WHERE account_id=? AND revoked_at IS NULL")
+                .param(accountId)
+                .update();
+    }
+
+    private static void assertRevokedAfterIssue(UUID accountId) {
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT bool_and(revoked_at IS NOT NULL AND revoked_at >= issued_at) "
+                                                + "FROM scholar.access_session WHERE account_id=?")
+                                .param(accountId)
                                 .query(Boolean.class)
                                 .single())
                 .isTrue();

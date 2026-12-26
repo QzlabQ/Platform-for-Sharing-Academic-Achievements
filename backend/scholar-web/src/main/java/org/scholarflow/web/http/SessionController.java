@@ -2,6 +2,8 @@ package org.scholarflow.web.http;
 
 import static org.scholarflow.common.api.ApplicationError.Code.UNAUTHENTICATED;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -67,7 +69,7 @@ public class SessionController {
                                     sessions.login(
                                             input.loginName(),
                                             input.password(),
-                                            Boolean.TRUE.equals(input.rememberMe())));
+                                            input.rememberMe()));
         } catch (LoginAttempts.Limited limited) {
             throw ApiFailure.rateLimited(limited.seconds());
         }
@@ -159,8 +161,40 @@ public class SessionController {
                 "roles", account.roles().stream().map(Enum::name).sorted().toList());
     }
 
-    record Credentials(
-            @NotBlank @Size(max = 128) String loginName,
-            @NotBlank @Size(max = 1024) String password,
-            Boolean rememberMe) {}
+    static final class Credentials {
+        @NotBlank
+        @Size(max = 128)
+        private String loginName;
+
+        @NotBlank
+        @Size(max = 1024)
+        private String password;
+
+        private boolean rememberMe;
+
+        String loginName() {
+            return loginName;
+        }
+
+        String password() {
+            return password;
+        }
+
+        boolean rememberMe() {
+            return rememberMe;
+        }
+
+        public void setLoginName(String loginName) {
+            this.loginName = loginName;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
+        }
+
+        @JsonSetter(nulls = Nulls.FAIL)
+        public void setRememberMe(Boolean rememberMe) {
+            this.rememberMe = rememberMe;
+        }
+    }
 }
