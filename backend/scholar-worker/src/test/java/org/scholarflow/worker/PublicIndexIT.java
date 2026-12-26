@@ -207,6 +207,11 @@ class PublicIndexIT {
                 List.of(
                         "https://private@example.invalid/item",
                         "https://example.invalid/item?id=1&access_%74oken=private",
+                        "https://example.invalid/item?contact=reader%40example.invalid",
+                        "https://example.invalid/item?email_address=reader%40example.invalid",
+                        "https://example.invalid/item#contact=reader@example.invalid",
+                        "https://example.invalid/item?id=reader%2540example.invalid",
+                        "https://example.invalid/item/reader%40example.invalid",
                         "https://example.invalid/item#signature=private")) {
             UUID id = insert("INSERT INTO scholar(name,is_public) VALUES ('王宁',true) RETURNING id");
             jdbc.sql(
@@ -226,6 +231,8 @@ class PublicIndexIT {
         UUID work = paper(2024);
         request("DELETE", "/sf-achievement-v1/_alias/sf-achievement", "");
         try {
+            assertThatThrownBy(() -> writer.remove(ACHIEVEMENT, work))
+                    .isInstanceOf(org.springframework.web.client.RestClientException.class);
             assertThatThrownBy(() -> writer.index(ACHIEVEMENT, work))
                     .isInstanceOf(org.springframework.web.client.RestClientException.class);
         } finally {
@@ -330,6 +337,7 @@ class PublicIndexIT {
                                     .isInstanceOf(IllegalStateException.class);
                         });
         assertThat(writer.index(ACHIEVEMENT, work)).isFalse();
+        writer.remove(ACHIEVEMENT, work);
         writer.remove(ACHIEVEMENT, work);
         assertThat(hits(ACHIEVEMENT, work).size()).isZero();
         assertThat(indexed(SCHOLAR, author).path("year").isMissingNode()).isTrue();

@@ -63,11 +63,21 @@ final class SearchConnection {
 
     // CSS 错误正文可能包含查询词或索引内容，不随异常向上传递。
     static JsonNode send(RestClient.RequestHeadersSpec<?> request) {
+        return send(request, false);
+    }
+
+    static JsonNode send(RestClient.RequestHeadersSpec<?> request, boolean deletion) {
         try {
-            var result = request.retrieve().toEntity(JsonNode.class);
+            var response = request.retrieve();
+            if (deletion) response.onStatus(status -> status.value() == 404, (req, res) -> {});
+            var result = response.toEntity(JsonNode.class);
             var body = result.getBody();
-            if (result.getStatusCode().is2xxSuccessful()
-                    && body != null
+            if (body != null
+                    && !body.has("error")
+                    && (result.getStatusCode().is2xxSuccessful()
+                            || (deletion
+                                    && result.getStatusCode().value() == 404
+                                    && "not_found".equals(body.path("result").asString(""))))
                     && body.at("/_shards/failed").asInt(-1) == 0
                     && body.at("/_shards/successful").asInt(0) > 0) return body;
         } catch (RestClientException failed) {

@@ -58,6 +58,7 @@ class SearchConnectionTest {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         var seen = new ConcurrentLinkedQueue<String>();
         var reply = new AtomicReference<String>();
+        var status = new java.util.concurrent.atomic.AtomicInteger(200);
         server.createContext(
                 "/",
                 exchange -> {
@@ -72,7 +73,7 @@ class SearchConnectionTest {
                         byte[] data = reply.get().getBytes(StandardCharsets.UTF_8);
                         exchange.getResponseHeaders().set("Content-Type", "application/json");
                         exchange.sendResponseHeaders(
-                                reply.get().contains("private") ? 503 : 200, data.length);
+                                reply.get().contains("private") ? 503 : status.get(), data.length);
                         exchange.getResponseBody().write(data);
                     }
                 });
@@ -121,6 +122,23 @@ class SearchConnectionTest {
                         .isInstanceOf(RestClientException.class)
                         .hasMessageNotContaining("private")
                         .hasNoCause();
+            }
+            for (int code : List.of(403, 404, 503)) {
+                status.set(code);
+                reply.set(
+                        """
+                    {"_id":"%s","result":"not_found","_shards":{"failed":0,"successful":1}}
+                    """
+                                .formatted(id));
+                if (code == 404) writer.remove(SCHOLAR, id);
+                else
+                    assertThatThrownBy(() -> writer.remove(SCHOLAR, id))
+                            .isInstanceOf(RestClientException.class);
+                assertThatThrownBy(() -> writer.remove(SCHOLAR, UUID.randomUUID()))
+                        .isInstanceOf(RestClientException.class);
+                reply.set("{\"error\":\"index_not_found_exception\"}");
+                assertThatThrownBy(() -> writer.remove(SCHOLAR, id))
+                        .isInstanceOf(RestClientException.class);
             }
         } finally {
             server.stop(0);

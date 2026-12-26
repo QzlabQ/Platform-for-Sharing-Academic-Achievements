@@ -34,19 +34,23 @@ final class PublicDocuments {
                 .optional();
     }
 
-    // 出处会进入公共索引，带身份信息或临时签名的链接不得随文档发往 CSS。
-    private static final Pattern PRIVATE_PARAMETER =
+    // 来源链接只允许公开路径和明确的记录编号。拒绝片段、联系方式和再次编码的内容。
+    private static final Pattern PUBLIC_PATH = Pattern.compile("[A-Za-z0-9_./~():+,-]*");
+    private static final Pattern PUBLIC_QUERY =
             Pattern.compile(
-                    "(?i)(?:^|[?&#;])[^?&#;=]*(?:token|key|signature|credential|password|secret|authorization|session|email|phone|sig|auth)=");
+                    "id=(?:[A-Za-z]?[0-9]{1,10}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})");
 
     private static void checkSource(String url) {
         try {
             URI uri = URI.create(url);
-            if (uri.getHost() != null
+            if (url.length() <= 2048
+                    && ("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))
+                    && uri.getHost() != null
                     && uri.getUserInfo() == null
-                    && !PRIVATE_PARAMETER.matcher(uri.getSchemeSpecificPart()).find()
-                    && (uri.getFragment() == null
-                            || !PRIVATE_PARAMETER.matcher(uri.getFragment()).find())) return;
+                    && uri.getRawFragment() == null
+                    && PUBLIC_PATH.matcher(uri.getPath()).matches()
+                    && (uri.getRawQuery() == null
+                            || PUBLIC_QUERY.matcher(uri.getQuery()).matches())) return;
         } catch (IllegalArgumentException ignored) {
             // URI 异常中含原始地址。
         }

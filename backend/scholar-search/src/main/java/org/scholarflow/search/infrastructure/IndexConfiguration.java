@@ -51,9 +51,11 @@ public class IndexConfiguration {
         public void remove(IndexKind kind, UUID id) {
             requireOutsideTransaction();
             var body =
-                    SearchConnection.send(connection.client().delete().uri(PATH, kind.alias(), id));
+                    SearchConnection.send(
+                            connection.client().delete().uri(PATH, kind.alias(), id), true);
             if (!id.toString().equals(body.path("_id").asString(""))
-                    || !"deleted".equals(body.path("result").asString("")))
+                    || !java.util.Set.of("deleted", "not_found")
+                            .contains(body.path("result").asString("")))
                 throw SearchConnection.unavailable();
         }
     }
